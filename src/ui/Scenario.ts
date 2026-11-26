@@ -7,6 +7,11 @@ export interface Scenario { id: string; title: string; phone: string; channel: "
 
 export const SCENARIOS: Scenario[] = [
   {
+    id: "messy", title: "Labourer, unsure answers", phone: "99340 12345", channel: "call",
+    acts: [{ say: "हां जी बोलिए" }, { say: "आधार नहीं है पास में" }, { say: "गांव जाना है दिवाली पे" }, { say: "दरभंगा" }, { say: "पता नहीं" }, { say: "दिल्ली" },
+      { say: "मैं, मेरी घरवाली और दो बच्चे" }, { say: "रात की" }, { say: "कितने का है?" }, { say: "सस्ता वाला" }, { say: "हां" }, { say: "हां" }, { dl: true }, { say: "हाँ" }, { keys: "1234" }, { pay: true }],
+  },
+  {
     id: "returning", title: "Returning caller, Hindi, basic phone", phone: "98350 00001", channel: "call",
     acts: [
       { say: "हाँ, छठ से पहले" }, { say: "रात की, कोई भी" }, { say: "दूसरी वाली" }, { say: "हाँ" }, { say: "हाँ" }, { say: "हाँ" },
@@ -14,19 +19,20 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: "newcaller", title: "New caller, Hinglish, smartphone app", phone: "98100 00003", channel: "app",
+    id: "newcaller", title: "New caller: Aadhaar, family, waitlist", phone: "98100 00003", channel: "call",
     acts: [
-      { say: "Patna jaana hai Chhath se pehle, teen log, maa ko neeche ki seat" }, { say: "Delhi se" }, { say: "subah ki koi bhi" },
-      { say: "pehli" }, { say: "haan" }, { say: "haan" }, { wait: 1200 }, { dl: true }, { say: "haan" }, { keys: "1234" }, { wait: 900 }, { pay: true },
+      { keys: "234567891234" }, { wait: 900 }, { keys: "OTP" }, { keys: "5555" }, { keys: "5555" },
+      { say: "Patna jaana hai Chhath se pehle, main, meri wife aur meri mummy, mummy ko neeche ki seat" }, { say: "Delhi se" }, { say: "subah ki koi bhi" },
+      { say: "pehli" }, { say: "haan" }, { say: "haan" }, { wait: 1200 }, { dl: true }, { say: "haan" }, { keys: "5555" }, { wait: 900 }, { pay: true },
     ],
   },
   {
     id: "bengali", title: "Bengali caller, Kolkata to Patna", phone: "98300 00004", channel: "call",
-    acts: [{ say: "আমি কলকাতা থেকে পাটনা যাব কাল, দুজন" }, { say: "রাতের" }, { say: "প্রথম" }, { say: "হ্যাঁ" }, { dl: true }, { say: "হ্যাঁ" }, { keys: "1234" }, { pay: true }],
+    acts: [{ say: "আধার নেই" }, { say: "আমি কলকাতা থেকে পাটনা যাব কাল, দুজন" }, { say: "রাতের" }, { say: "প্রথম" }, { say: "হ্যাঁ" }, { dl: true }, { say: "হ্যাঁ" }, { keys: "1234" }, { pay: true }],
   },
   {
     id: "noisy", title: "Noisy station, misheard place", phone: "98100 00003", channel: "call",
-    acts: [{ noise: true }, { say: "patna jana hai", conf: 0.4 }, { say: "patna jana hai", conf: 0.4 }, { keys: "1" }, { noise: false }, { say: "Delhi se kal, do log" }],
+    acts: [{ say: "आधार नहीं है" }, { noise: true }, { say: "patna jana hai", conf: 0.4 }, { say: "patna jana hai", conf: 0.4 }, { keys: "1" }, { noise: false }, { say: "Delhi se kal, do log" }],
   },
 ];
 
@@ -42,7 +48,7 @@ export function useScenario(c: Conversation) {
     timer.current = window.setTimeout(async () => {
       const a = running.acts[idx.current++];
       if ("say" in a) await c.sendText(a.say, a.conf ?? 0.92);
-      else if ("keys" in a) await c.sendDigits(a.keys);
+      else if ("keys" in a) await c.sendDigits(a.keys === "OTP" ? c.session?.otp ?? "" : a.keys);
       else if ("pay" in a) await c.pay(a.pay);
       else if ("dl" in a) await c.approveDigilocker();
       else if ("wa" in a) await c.waSend(a.wa);

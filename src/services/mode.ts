@@ -22,7 +22,7 @@ export function setMode(m: Mode): void {
   window.history.replaceState(null, "", url);
 }
 
-export interface Health { llm: boolean; stt: boolean; tts: boolean; checked: boolean }
+export interface Health { llm: boolean; llmName?: string; stt: boolean; tts: boolean; checked: boolean }
 let health: Health = { llm: false, stt: false, tts: false, checked: false };
 
 export async function checkHealth(): Promise<Health> {
@@ -33,7 +33,7 @@ export async function checkHealth(): Promise<Health> {
     const r = await fetch("/api/health", { signal: ctrl.signal });
     clearTimeout(timer);
     const j = await r.json();
-    health = { llm: !!j.llm, stt: !!j.sarvam, tts: !!j.sarvam, checked: true };
+    health = { llm: !!j.llm, llmName: j.llmName ?? undefined, stt: !!j.sarvam, tts: !!j.sarvam, checked: true };
   } catch {
     health = { llm: false, stt: false, tts: false, checked: true };
   }

@@ -13,7 +13,8 @@ export type Channel = "call" | "app" | "wa";
 export type Step =
   | "greet" | "resume_q" | "returning_q" | "collect" | "confirm_place" | "pref" | "options" | "alt" | "tatkal_q"
   | "pax_saved_q" | "digilocker_q" | "digilocker_wait" | "pax_name" | "pax_age" | "pax_gender" | "readback" | "change"
-  | "pin" | "paying" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard";
+  | "pin" | "paying" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard"
+  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick";
 
 export interface Slots { from?: string; to?: string; date?: string; pax?: number; lower?: boolean; cls?: ClassCode; time?: TimeOfDay | "any"; kind?: TrainKind }
 
@@ -45,6 +46,14 @@ export interface Session {
   wa: WaMessage[];
   lastUser?: string;
   lastParsed?: Parsed;
+  lastSay: string[];
+  slow: boolean;
+  otp?: string;
+  otpTries: number;
+  pinDraft?: string;
+  regionChoices?: string[];
+  relations: NonNullable<Parsed["relations"]>;
+  sms?: { text: string; at: number };
 }
 
 export interface Turn { say: string[]; end?: boolean }
@@ -60,6 +69,7 @@ export function newSession(phoneRaw: string, device: "feature" | "smart"): Sessi
   return {
     phone: profile.phone, device, lang: profile.lang ?? reg.lang, region: reg.region, profile, step: "greet",
     slots: {}, options: [], allOptions: [], alts: [], altIndex: 0, passengers: [], lowConf: 0, silences: 0, pinTries: 0, wa: [],
+    lastSay: [], slow: false, otpTries: 0, relations: [],
   };
 }
 
@@ -76,7 +86,19 @@ export function dateLabel(isoDate: string, lang: Lang): string {
     return isoDate;
   }
 }
+export function seatColour(o: Option): "green" | "yellow" | "red" {
+  const a = o.avail;
+  if (a.status === "AVL") return "green";
+  if (a.status === "RAC" || (a.status === "WL" && a.chance >= 0.6)) return "yellow";
+  return "red";
+}
 function statusText(o: Option, lang: Lang): string {
+  const c = seatColour(o);
+  if (c === "green") return t(lang, "st_avl");
+  if (c === "yellow") return t(lang, "st_maybe");
+  return t(lang, "st_hard");
+}
+export function statusDetail(o: Option, lang: Lang): string {
   const a = o.avail;
   if (a.status === "AVL") return t(lang, "st_avl");
   if (a.status === "RAC") return t(lang, "st_rac", { n: a.count });
@@ -85,6 +107,33 @@ function statusText(o: Option, lang: Lang): string {
 }
 const CLASS_LABEL: Record<ClassCode, string> = { SL: "Sleeper", "3A": "3AC", "2A": "2AC", "1A": "1AC", CC: "Chair Car" };
 export function classLabel(c: ClassCode): string { return CLASS_LABEL[c]; }
+// Times and train names said the way a person would say them.
+export function spokenTime(min: number, lang: Lang): string {
+  const m = ((min % 1440) + 1440) % 1440;
+  const h24 = Math.floor(m / 60), mm = m % 60;
+  if (lang !== "hi" && lang !== "bho" && lang !== "mr") return hhmm(min);
+  const part = h24 < 4 ? "रात" : h24 < 12 ? "सुबह" : h24 < 16 ? "दोपहर" : h24 < 19 ? "शाम" : "रात";
+  const h12 = h24 % 12 || 12;
+  if (mm === 0) return `${part} ${h12} बजे`;
+  if (mm === 30) return `${part} साढ़े ${h12} बजे`;
+  return `${part} ${h12} बजकर ${mm} मिनट पर`;
+}
+const HI_WORDS: Record<string, string> = {
+  express: "एक्सप्रेस", exp: "एक्सप्रेस", mail: "मेल", sf: "सुपरफास्ट", superfast: "सुपरफास्ट", rajdhani: "राजधानी", duronto: "दुरंतो", shatabdi: "शताब्दी",
+  sampoorna: "संपूर्ण", kranti: "क्रांति", magadh: "मगध", poorva: "पूर्वा", farakka: "फरक्का", vikramshila: "विक्रमशिला", seemanchal: "सीमांचल",
+  shramjeevi: "श्रमजीवी", garib: "गरीब", rath: "रथ", north: "नॉर्थ", east: "ईस्ट", new: "न्यू", delhi: "दिल्ली", patna: "पटना", howrah: "हावड़ा",
+  gorakhdham: "गोरखधाम", vaishali: "वैशाली", sapt: "सप्त", lichchavi: "लिच्छवी", awadh: "अवध", assam: "असम", jansadharan: "जनसाधारण", humsafar: "हमसफ़र",
+  bihar: "बिहार", sampark: "संपर्क", brahmaputra: "ब्रह्मपुत्र", mahananda: "महानंदा", kashi: "काशी", vishwanath: "विश्वनाथ", lucknow: "लखनऊ", mahabodhi: "महाबोधी",
+  himgiri: "हिमगिरि", weekly: "वीकली", special: "स्पेशल", jn: "जंक्शन", anand: "आनंद", vihar: "विहार", terminal: "टर्मिनल", rajendra: "राजेंद्र", nagar: "नगर",
+};
+export function spokenTrain(o: Option, lang: Lang): string {
+  if (lang !== "hi" && lang !== "bho" && lang !== "mr") return trainLabel(o);
+  const words = o.train.name.replace(/[-()]/g, " ").split(/\s+/).filter(Boolean);
+  const known = words.filter((w) => HI_WORDS[w.toLowerCase()]).length;
+  if (known < Math.ceil(words.length / 2)) return `${o.train.number.split("").join(" ")} नंबर की ट्रेन`;
+  return words.map((w) => HI_WORDS[w.toLowerCase()] ?? w).join(" ");
+}
+
 function trainLabel(o: Option): string {
   const name = o.train.name.replace(/\s+/g, " ").trim();
   return name.length > 34 ? `${o.train.number} ${name.split(" ").slice(0, 3).join(" ")}` : name;
@@ -105,8 +154,35 @@ export function start(s: Session): Turn {
     const names = p.passengers.slice(0, 2).map((x) => x.name.split(" ")[0]).join(", ");
     return say(s, "greet_back", { name: p.name, from: placeLabel(p.lastRoute.from, s.lang), to: placeLabel(p.lastRoute.to, s.lang), pax: names || t(s.lang, "people", { n: 1 }) });
   }
-  s.step = "collect";
-  return say(s, "greet_new");
+  if (p.name && p.passengers.some((x) => x.verified)) {
+    s.step = "collect";
+    const hello = t(s.lang, "greet_new").split(/(?<=[।.!?])\s/)[0].replace(/,.*$/, "");
+    return { say: [`${hello} ${p.name} जी।`.replace(" जी।", s.lang === "hi" || s.lang === "bho" ? " जी।" : "."), t(s.lang, "ask_to")] };
+  }
+  // First call from this number: confirm identity once (Aadhaar OTP, then a PIN). Mocked UIDAI e-KYC.
+  s.step = "id_aadhaar";
+  const hello = t(s.lang, "greet_new").split(/(?<=[।.!?])\s/)[0];
+  return { say: [hello, t(s.lang, "aadhaar_ask")] };
+}
+
+const REGION_CITIES: Record<string, string[]> = {
+  bihar: ["patna", "darbhanga", "muzaffarpur"],
+  up: ["lucknow", "gorakhpur", "varanasi"],
+  bengal: ["kolkata", "kolkata", "kolkata"],
+};
+function homeCities(s: Session): string[] {
+  const r = s.region.toLowerCase();
+  if (r.includes("bihar")) return REGION_CITIES.bihar;
+  if (r.includes("uttar") || r.includes("lucknow")) return REGION_CITIES.up;
+  if (r.includes("kolkata")) return ["kolkata", "patna", "guwahati"];
+  return ["patna", "lucknow", "gorakhpur"];
+}
+
+function ekyc(s: Session, aadhaar: string): Passenger {
+  const pool = digilockerPeople(s.phone + aadhaar.slice(-1), 1)[0];
+  const first = ["Ramesh Kumar", "Suresh Yadav", "Vinod Paswan", "Mohammad Irfan", "Raju Mandal", "Arun Das"][Number(aadhaar.slice(-1)) % 6];
+  const female = /Devi|Bai/.test(first);
+  return { name: first, age: 25 + (Number(aadhaar.slice(-3)) % 40), gender: female ? "F" : "M", verified: true, lower: false, ...(pool ? {} : {}) };
 }
 
 function say(s: Session, key: StringKey, vars: Record<string, string | number> = {}): Turn {
@@ -125,7 +201,10 @@ function expecting(s: Session): string {
     case "pax_name": return "name";
     case "pax_age": return "age";
     case "pax_gender": return "gender";
-    case "pin": return "pin";
+    case "pin": case "id_pin1": case "id_pin2": return "pin";
+    case "id_aadhaar": return "aadhaar";
+    case "id_otp": return "otp";
+    case "region_pick": return "choice";
     default: return "yesno";
   }
 }
@@ -134,6 +213,12 @@ function expecting(s: Session): string {
 export interface UserInput { text?: string; digits?: string; confidence?: number }
 
 export async function handle(s: Session, input: UserInput, channel: Channel): Promise<Turn> {
+  const turn = await handleInner(s, input, channel);
+  if (turn.say.length) s.lastSay = turn.say;
+  return turn;
+}
+
+async function handleInner(s: Session, input: UserInput, channel: Channel): Promise<Turn> {
   if (input.text) {
     const detected = detectLanguage(input.text, s.lang);
     if (detected !== s.lang) { s.lang = detected; report("Language detected", "mock", LANGS[detected].name); }
@@ -151,7 +236,21 @@ export async function handle(s: Session, input: UserInput, channel: Channel): Pr
     return reprompt(s);
   }
   if (p.intent === "human") return handoff(s);
-  if (p.intent === "repeat") return reprompt(s);
+  // Things a caller can say at any moment.
+  if (p.intent === "repeat") { report("Repeated slowly", "mock"); s.slow = true; return { say: s.lastSay.length ? s.lastSay : reprompt(s).say }; }
+  if (p.intent === "slow") { s.slow = true; return { say: s.lastSay.length ? s.lastSay : reprompt(s).say }; }
+  if (p.intent === "wait") return say(s, "wait_ok");
+  if (p.intent === "stop" && !["booked", "ended"].includes(s.step)) {
+    if (s.slots.to) { s.profile.pending = { step: "collect", slots: s.slots }; saveProfile(s.profile); }
+    s.step = "ended";
+    return { say: [t(s.lang, "stop_ok")], end: true };
+  }
+  if (p.intent === "price" && !["paying", "booked"].includes(s.step)) {
+    const o = s.chosen ?? s.options[0];
+    if (!o) return join(say(s, "price_later"), reprompt(s));
+    return join(say(s, "price_info", { train: spokenTrain(o, s.lang), fare: o.fare }), reprompt(s));
+  }
+  if (p.intent === "dontknow") return help(s);
   if (channel === "wa" && (p.intent === "status" || p.intent === "cancel" || p.intent === "where") && !["collect", "options", "alt"].includes(s.step)) {
     return waService(s, p, text);
   }
@@ -163,14 +262,38 @@ export async function handle(s: Session, input: UserInput, channel: Channel): Pr
 function lowConfidence(s: Session): Turn {
   s.lowConf += 1;
   report("Low confidence", "mock", `attempt ${s.lowConf}`);
-  if (s.lowConf >= 3) return handoff(s);
+  if (s.lowConf >= 4) return handoff(s);
   if (s.lowConf === 2 && s.step === "options" && s.options.length >= 2) {
     return say(s, "keypad_two", { a: trainLabel(s.options[0]), b: trainLabel(s.options[1]) });
   }
   if (s.step === "confirm_place" && s.placeCandidates) {
     return say(s, "keypad_two", { a: placeLabel(s.placeCandidates[0], s.lang), b: placeLabel(s.placeCandidates[1], s.lang) });
   }
-  return join(say(s, "repeat"), reprompt(s));
+  return help(s);
+}
+
+// When the caller is stuck, explain the question with an example instead of "say again".
+function help(s: Session): Turn {
+  const key: StringKey | null =
+    s.step === "collect" || s.step === "greet" ? (!s.slots.to ? "help_to" : !s.slots.from ? "help_from" : !s.slots.date ? "help_date" : "help_pax")
+    : s.step === "pref" ? "help_pref"
+    : s.step === "options" || s.step === "region_pick" || s.step === "confirm_place" ? "help_choice"
+    : s.step === "pax_name" ? "help_name"
+    : s.step === "pax_age" ? "help_age"
+    : s.step === "id_aadhaar" ? "aadhaar_help"
+    : s.step === "id_otp" ? "otp_ask"
+    : ["readback", "pax_saved_q", "digilocker_q", "alt", "tatkal_q", "returning_q", "resume_q"].includes(s.step) ? "help_yesno"
+    : null;
+  if (s.step === "collect" && !s.slots.from && s.profile.lastRoute) return say(s, "ask_from_hint", { city: placeLabel(s.profile.lastRoute.from, s.lang) });
+  if (s.step === "collect" && !s.slots.to && s.lowConf >= 2) {
+    const c = homeCities(s);
+    s.regionChoices = c; s.step = "region_pick";
+    return say(s, "home_pick", { a: placeLabel(c[0], s.lang), b: placeLabel(c[1], s.lang), c: placeLabel(c[2], s.lang) });
+  }
+  if (s.step === "id_aadhaar" && s.lowConf >= 2) { s.step = "collect"; return join(say(s, "aadhaar_skip"), say(s, "ask_to")); }
+  if (s.step === "pref") { s.slots.time = "any"; return runSearch(s); }
+  if (!key) return join(say(s, "repeat"), reprompt(s));
+  return say(s, key);
 }
 
 function handoff(s: Session): Turn {
@@ -194,6 +317,11 @@ export function reprompt(s: Session): Turn {
     case "confirm_place": return say(s, "which_station", { a: placeLabel(s.placeCandidates?.[0], s.lang), b: placeLabel(s.placeCandidates?.[1], s.lang) });
     case "digilocker_q": return say(s, "digilocker_offer");
     case "pax_saved_q": return paxSavedQuestion(s);
+    case "id_aadhaar": return say(s, "aadhaar_ask");
+    case "id_otp": return say(s, "otp_ask");
+    case "id_pin1": return say(s, "pin_new");
+    case "id_pin2": return say(s, "pin_again");
+    case "region_pick": return say(s, "home_pick", { a: placeLabel(s.regionChoices?.[0], s.lang), b: placeLabel(s.regionChoices?.[1], s.lang), c: placeLabel(s.regionChoices?.[2], s.lang) });
     default: return say(s, "ok");
   }
 }
@@ -217,7 +345,31 @@ export function describeSlots(sl: Slots): string {
 }
 
 async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | null> {
+  if (p.relations?.length) s.relations = p.relations;
   switch (s.step) {
+    case "id_aadhaar": {
+      if (p.intent === "no" || /nahi hai|नहीं है|याद नहीं|nahi yaad|पास नहीं/.test(s.lastUser ?? "")) { s.step = "collect"; return join(say(s, "aadhaar_skip"), say(s, "ask_to")); }
+      if (p.digits) return keypad(s, p.digits, "call") as Turn;
+      if (p.to || p.from) { mergeSlots(s, p); s.step = "collect"; return join(say(s, "aadhaar_skip"), nextQuestion(s)); }
+      return null;
+    }
+    case "id_otp": {
+      if (p.digits) return say(s, "pin_no_speak");
+      if (/nahi aaya|नहीं आया|nahi mila|नहीं मिला|resend|dobara bhejo|फिर से भेजो/.test(s.lastUser ?? "")) return sendOtp(s, true);
+      return null;
+    }
+    case "id_pin1": case "id_pin2": case "pin":
+      if (p.digits || /\d{3,}/.test(s.lastUser ?? "")) return say(s, "pin_no_speak");
+      return null;
+    case "region_pick": {
+      const c = s.regionChoices ?? [];
+      let idx = p.choice ? p.choice - 1 : -1;
+      if (idx < 0 && p.to) idx = c.indexOf(p.to);
+      if (idx < 0 && p.to) { s.slots.to = p.to; s.step = "collect"; return nextQuestion(s); }
+      if (idx < 0 || !c[idx]) return null;
+      s.slots.to = c[idx]; s.step = "collect";
+      return nextQuestion(s);
+    }
     case "greet":
     case "collect":
     case "change": {
@@ -228,6 +380,17 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       }
       const before = JSON.stringify(s.slots);
       if (s.step === "collect" && !s.slots.to && p.intent === "yes") return null;
+      // "If no train was found for the to-place but the caller says only a state or 'gaon', offer three stations."
+      if (p.region && !p.to && !s.slots.to) {
+        mergeSlots(s, p);
+        const c = p.region === "home" ? homeCities(s) : REGION_CITIES[p.region] ?? homeCities(s);
+        if (c[0] === c[1]) { s.slots.to = c[0]; s.step = "collect"; return nextQuestion(s); }
+        s.regionChoices = c; s.step = "region_pick";
+        report("Asked which station", "mock", p.region === "home" ? `Home region ${s.region}` : p.region);
+        return p.region === "home"
+          ? say(s, "home_pick", { a: placeLabel(c[0], s.lang), b: placeLabel(c[1], s.lang), c: placeLabel(c[2], s.lang) })
+          : say(s, "region_pick", { region: p.region === "up" ? "यूपी" : p.region === "bihar" ? "बिहार" : "बंगाल", a: placeLabel(c[0], s.lang), b: placeLabel(c[1], s.lang), c: placeLabel(c[2], s.lang) });
+      }
       mergeSlots(s, p);
       if ((input.confidence ?? 1) < 0.55 && (p.to || p.from)) {
         const slot = p.to ? "to" : "from";
@@ -281,6 +444,15 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       return runSearch(s);
     }
     case "options": {
+      if (p.intent === "cheapest") { const o = [...s.options].sort((a, b) => a.fare - b.fare)[0]; return choose(s, o); }
+      if (p.intent === "fastest") { const o = [...s.options].sort((a, b) => a.durationMin - b.durationMin)[0]; return choose(s, o); }
+      if (p.intent === "anyone" || (p.intent === "yes" && !p.choice)) return choose(s, s.options[0]);
+      if (p.intent === "more" || /aur dikhao|और दिखाओ|koi aur|कोई और|dusri train|दूसरी ट्रेन दिखा/.test(s.lastUser ?? "")) {
+        const shown = new Set(s.options.map((o) => o.train.number));
+        const next = s.allOptions.filter((o) => !shown.has(o.train.number)).slice(0, 3);
+        if (next.length) { s.options = next; return join(say(s, "more_options"), presentOptions(s, false)); }
+      }
+      if (p.cls || p.time || p.kind) { mergeSlots(s, p); return join(say(s, "changed"), runSearch(s)); }
       let idx = p.choice ? p.choice - 1 : -1;
       if (idx < 0 && s.lastUser) {
         const lu = s.lastUser.toLowerCase();
@@ -310,8 +482,17 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       return null;
     }
     case "pax_saved_q": {
+      const lu = (s.lastUser ?? "").toLowerCase();
+      const saved = s.profile.passengers;
+      const byName = saved.filter((x) => { const f = x.name.split(" ")[0].toLowerCase(); return lu.includes(f) || lu.includes(devFirst(x.name)); });
+      if (byName.length) { s.passengers = byName; s.slots.pax = byName.length; report("Passengers picked by name", "mock", byName.map((x) => x.name).join(", ")); return readback(s); }
+      if (p.pax === 1 && p.self) { s.passengers = saved.slice(0, 1); s.slots.pax = 1; return readback(s); }
+      if (p.relations?.length) {
+        const extra = saved.filter((x) => p.relations!.some((r) => (r.senior && x.age >= 55) || (r.gender === x.gender && !s.passengers.includes(x))));
+        if (extra.length) { s.passengers = [...new Set([...s.passengers, ...extra.slice(0, p.relations.length)])]; s.slots.pax = s.passengers.length; s.slots.lower = s.slots.lower || p.lower; return readback(s); }
+      }
       if (p.intent === "yes") return readback(s);
-      if (p.intent === "no") { s.passengers = []; s.step = "digilocker_q"; return say(s, "digilocker_offer"); }
+      if (p.intent === "no") { s.step = "pax_name"; s.passengers = saved.slice(0, 1); return say(s, "pax_who", { names: saved.map((x) => x.name.split(" ")[0]).join(", ") }); }
       return null;
     }
     case "digilocker_q": {
@@ -321,20 +502,28 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         report("DigiLocker consent link sent", "mock", "Waiting for approval on WhatsApp");
         return say(s, "ok");
       }
-      if (p.intent === "no") { s.step = "pax_name"; return say(s, "pax_name"); }
+      if (p.intent === "no") return askNextPassenger(s);
       return null;
     }
     case "pax_name": {
+      if (p.intent === "yes" || p.intent === "no") return null;
+      if (!p.name && p.relations?.length) {
+        const r = p.relations[0];
+        s.draft = { gender: r.gender, lower: r.senior };
+        const female = ["maa", "wife", "behen", "beti", "dadi"].includes(r.rel);
+        return say(s, "relation_name", { rel: `${female ? "आपकी" : "आपके"} ${REL_HI[r.rel] ?? r.rel}` });
+      }
       const name = p.name ?? (s.lastUser ?? "").trim();
-      if (!name) return null;
-      s.draft = { name };
+      if (!name || name.split(" ").length > 5) return null;
+      s.draft = { ...s.draft, name };
       s.step = "pax_age";
       return say(s, "pax_age", { name });
     }
     case "pax_age": {
       if (!p.age) return null;
       s.draft = { ...s.draft, age: p.age };
-      if (p.gender) return addPassenger(s, p.gender);
+      const g = p.gender ?? s.draft.gender;
+      if (g) return addPassenger(s, g);
       s.step = "pax_gender";
       return say(s, "pax_gender", { name: s.draft.name! });
     }
@@ -346,11 +535,13 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       if (p.intent === "yes") { s.step = "pin"; report("Read-back confirmed", "mock"); return say(s, "pin_ask"); }
       if (p.intent === "no" || p.intent === "change") { s.step = "change"; return say(s, "change_what"); }
       if (p.date) { s.slots.date = p.date; return runSearch(s); }
+      if (p.choice || p.cls || p.time) { mergeSlots(s, p); return join(say(s, "changed"), runSearch(s)); }
       return null;
     }
-    case "pin": return null;
     case "digilocker_wait": return { say: [] };
-    case "paying": return say(s, s.device === "feature" ? "pay_123" : "pay_link", { total: total(s) });
+    case "paying":
+      if (/baad mein|बाद में|paise nahi|पैसे नहीं|abhi nahi|अभी नहीं|beta dega|बेटा देगा|later/.test(s.lastUser ?? "")) return say(s, "pay_later");
+      return say(s, s.device === "feature" ? "pay_123" : "pay_link", { total: total(s) });
     case "wa_cancel_q": {
       if (p.intent === "yes") return doCancel(s);
       if (p.intent === "no") { s.step = "booked"; s.cancelTarget = undefined; return say(s, "ok"); }
@@ -365,7 +556,47 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
   }
 }
 
+const DEV: Record<string, string> = {
+  ramesh: "रमेश", sunita: "सुनीता", kamla: "कमला", sunil: "सुनील", mohan: "मोहन", geeta: "गीता", shanti: "शांति", arjun: "अर्जुन", pooja: "पूजा",
+  suresh: "सुरेश", rekha: "रेखा", mohammad: "मोहम्मद", irfan: "इरफ़ान", lakshmi: "लक्ष्मी", arun: "अरुण",
+};
+function devFirst(name: string): string { return DEV[name.split(" ")[0].toLowerCase()] ?? "@@"; }
+const REL_HI: Record<string, string> = { maa: "माँ", papa: "पापा", wife: "पत्नी", husband: "पति", bhai: "भाई", behen: "बहन", beta: "बेटे", beti: "बेटी", bachcha: "बच्चे", dadi: "दादी", dada: "दादा", dost: "दोस्त" };
+
+function sendOtp(s: Session, resend: boolean): Turn {
+  s.otp = String(100000 + Math.floor(Math.random() * 900000));
+  s.sms = { text: `UIDAI: ${s.otp} is your Aadhaar OTP for Rail Saathi. Do not share it. (demo)`, at: Date.now() };
+  s.step = "id_otp";
+  report(resend ? "OTP sent again" : "Aadhaar OTP sent", "mock", "UIDAI e-KYC is simulated");
+  return say(s, resend ? "otp_resent" : "otp_ask");
+}
+
 function keypad(s: Session, d: string, channel: Channel): Turn | Promise<Turn> {
+  if (s.step === "id_aadhaar") {
+    if (d.length !== 12) return say(s, "aadhaar_retry");
+    report("Aadhaar number entered", "mock", `XXXX XXXX ${d.slice(-4)}`);
+    return sendOtp(s, false);
+  }
+  if (s.step === "id_otp") {
+    if (d !== s.otp) { s.otpTries += 1; return s.otpTries >= 3 ? (s.otpTries = 0, sendOtp(s, true)) : say(s, "otp_wrong"); }
+    const me = ekyc(s, d);
+    s.passengers = [];
+    s.profile.passengers = [me];
+    s.profile.name = me.name.split(" ")[0];
+    s.step = "id_pin1";
+    s.sms = undefined;
+    report("Aadhaar verified", "mock", `${me.name}, ${me.age}`);
+    return join(say(s, "id_done", { name: me.name, age: me.age }), say(s, "pin_new"));
+  }
+  if (s.step === "id_pin1") { if (d.length !== 4) return say(s, "pin_new"); s.pinDraft = d; s.step = "id_pin2"; return say(s, "pin_again"); }
+  if (s.step === "id_pin2") {
+    if (d !== s.pinDraft) { s.step = "id_pin1"; return say(s, "pin_mismatch"); }
+    s.profile.pin = d;
+    saveProfile(s.profile);
+    report("PIN set", "mock");
+    s.step = "collect";
+    return say(s, "id_ready");
+  }
   if (s.step === "pin") {
     if (d.length < 4) return { say: [] };
     if (d === s.profile.pin) { report("PIN verified", "mock"); return startPayment(s); }
@@ -410,9 +641,10 @@ function runSearch(s: Session): Turn {
 
 function presentOptions(s: Session, withIntro: boolean): Turn {
   const lines = s.options.map((o, i) =>
-    t(s.lang, "opt", { i: i + 1, train: trainLabel(o), time: hhmm(o.depMin), status: statusText(o, s.lang), fare: o.fare }),
+    t(s.lang, "opt", { i: i + 1, train: spokenTrain(o, s.lang), time: spokenTime(o.depMin, s.lang), status: statusText(o, s.lang), fare: o.fare }),
   );
-  return { say: [...(withIntro ? [t(s.lang, "searching"), t(s.lang, "found", { n: s.options.length })] : []), ...lines, t(s.lang, "pick")] };
+  const pick = s.options.length === 1 ? t(s.lang, "help_yesno") : s.options.length === 2 ? t(s.lang, "pick2") : t(s.lang, "pick");
+  return { say: [...(withIntro ? [t(s.lang, "searching"), t(s.lang, "found", { n: s.options.length })] : []), ...lines, pick] };
 }
 
 function choose(s: Session, o: Option): Turn {
@@ -433,7 +665,7 @@ function choose(s: Session, o: Option): Turn {
 function altLine(s: Session): Turn {
   const a = s.alts[s.altIndex];
   const base = s.chosen!;
-  const vars: Record<string, string | number> = { train: trainLabel(a), fare: a.fare, to: placeLabel(a.to, s.lang), from: placeLabel(a.from, s.lang) };
+  const vars: Record<string, string | number> = { train: spokenTrain(a, s.lang), fare: a.fare, to: placeLabel(a.to, s.lang), from: placeLabel(a.from, s.lang) };
   let key: StringKey = "alt_otherclass";
   if (a.reason === "nearby") { key = "alt_nearby"; vars.a = placeLabel(base.to, s.lang); vars.b = placeLabel(a.to, s.lang); }
   else if (a.reason === "further") { key = "alt_further"; vars.term = placeLabel(a.bookTo, s.lang); }
@@ -470,14 +702,26 @@ function startPassengers(s: Session): Turn {
     s.step = "pax_saved_q";
     return paxSavedQuestion(s);
   }
-  s.passengers = [];
+  s.passengers = [...s.profile.passengers];
   s.step = "digilocker_q";
   return say(s, "digilocker_offer");
 }
 
+function askNextPassenger(s: Session): Turn {
+  s.step = "pax_name";
+  const named = s.passengers.length - (s.profile.passengers.length ? 1 : 0);
+  const rel = s.relations[named];
+  if (rel && (s.lang === "hi" || s.lang === "bho")) {
+    s.draft = { gender: rel.gender, lower: rel.senior };
+    const female = ["maa", "wife", "behen", "beti", "dadi"].includes(rel.rel);
+    return say(s, "relation_name", { rel: `${female ? "आपकी" : "आपके"} ${REL_HI[rel.rel] ?? rel.rel}` });
+  }
+  return say(s, s.passengers.length ? "pax_next" : "pax_name");
+}
+
 export function digilockerApproved(s: Session): Turn {
   const n = s.slots.pax ?? 1;
-  s.passengers = digilockerPeople(s.phone, n);
+  s.passengers = [...s.passengers, ...digilockerPeople(s.phone, Math.max(0, n - s.passengers.length))];
   if (s.slots.lower && !s.passengers.some((p) => p.lower)) s.passengers[s.passengers.length - 1].lower = true;
   report("Names from DigiLocker", "mock", s.passengers.map((p) => p.name).join(", "));
   wa(s, "bot", t(s.lang, "digilocker_done", { names: s.passengers.map((p) => p.name).join(", ") }));
@@ -485,10 +729,10 @@ export function digilockerApproved(s: Session): Turn {
 }
 
 function addPassenger(s: Session, gender: "M" | "F"): Turn {
-  const p: Passenger = { name: s.draft!.name!, age: s.draft!.age!, gender };
+  const p: Passenger = { name: s.draft!.name!, age: s.draft!.age!, gender, lower: s.draft!.lower || s.draft!.age! >= 60 };
   s.passengers.push(p);
   s.draft = undefined;
-  if (s.passengers.length < (s.slots.pax ?? 1)) { s.step = "pax_name"; return say(s, "pax_next"); }
+  if (s.passengers.length < (s.slots.pax ?? 1)) return askNextPassenger(s);
   if (s.slots.lower) {
     const oldest = [...s.passengers].sort((a, b) => b.age - a.age)[0];
     oldest.lower = true;
@@ -505,7 +749,7 @@ function readback(s: Session): Turn {
   s.step = "readback";
   const lowerWanted = s.slots.lower || s.passengers.some((p) => p.lower);
   return say(s, "readback", {
-    train: trainLabel(o),
+    train: spokenTrain(o, s.lang),
     date: dateLabel(o.date, s.lang),
     from: placeLabel(o.from, s.lang),
     to: placeLabel(o.to, s.lang),
@@ -617,7 +861,7 @@ function waService(s: Session, p: Parsed, text: string): Turn {
   if (p.intent === "status") {
     const st = b.passengers.filter((x) => !x.cancelled).map((x) => `${x.name.split(" ")[0]} ${x.status === "CNF" ? `${x.coach}/${x.berth}` : x.status}`).join(", ");
     report("PNR status", "mock", b.pnr);
-    return say(s, "wa_status", { pnr: b.pnr, status: st, time: hhmm(b.depMin), from: placeLabel(b.from, s.lang) });
+    return say(s, "wa_status", { pnr: b.pnr, status: st, time: spokenTime(b.depMin, s.lang), from: placeLabel(b.from, s.lang) });
   }
   if (p.intent === "where") {
     report("Running status", "mock", b.trainNumber);
@@ -626,7 +870,7 @@ function waService(s: Session, p: Parsed, text: string): Turn {
   // cancel: match a passenger name if one was said, else the whole ticket
   const lower = text.toLowerCase();
   const live = b.passengers.filter((x) => !x.cancelled);
-  const named = live.filter((x) => lower.includes(x.name.split(" ")[0].toLowerCase()));
+  const named = live.filter((x) => lower.includes(x.name.split(" ")[0].toLowerCase()) || lower.includes(devFirst(x.name)));
   const everyone = /\b(sab|sabka|sabhi|all|everyone|poora|pura|whole)\b|सब|पूरा|সবার|সব|सर्व/.test(lower) || live.length === 1;
   if (!named.length && !everyone) {
     s.step = "booked";

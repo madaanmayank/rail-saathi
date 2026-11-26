@@ -6,7 +6,8 @@ import type { ClassCode, TimeOfDay, TrainKind } from "@/engine/rail";
 import { namedLanguage, type Lang } from "@/lang/languages";
 
 export type Intent =
-  | "book" | "yes" | "no" | "choose" | "status" | "cancel" | "where" | "human" | "change" | "repeat" | "more" | "lang" | "unknown";
+  | "book" | "yes" | "no" | "choose" | "status" | "cancel" | "where" | "human" | "change" | "repeat" | "more" | "lang"
+  | "wait" | "price" | "dontknow" | "stop" | "cheapest" | "fastest" | "anyone" | "slow" | "unknown";
 
 export interface Parsed {
   intent: Intent;
@@ -24,6 +25,10 @@ export interface Parsed {
   gender?: "M" | "F";
   lang?: Lang;
   candidates?: string[]; // station codes when a place was ambiguous
+  region?: string; // a state or "home" said instead of a city
+  relations?: { rel: string; gender: "M" | "F"; senior: boolean; child: boolean }[];
+  self?: boolean; // caller included themselves ("main", "hum")
+  digits?: string; // a long number said aloud (Aadhaar)
   source: "rules" | "llm";
 }
 
@@ -37,12 +42,41 @@ export function normalize(text: string): string {
 }
 
 const NUMBER_WORDS: [number, string[]][] = [
-  [1, ["ek", "one", "एक", "akela", "akele", "alone", "অকেলা", "এক", "একা", "ஒன்று", "ஒரு", "ఒకటి", "ఒక", "ಒಂದು", "એક", "ਇੱਕ", "ਇਕ"]],
+  [1, ["ek", "one", "एक", "akela", "akele", "alone", "अकेला", "अकेले", "अकेली", "sirf main", "bas main", "just me", "only me", "सिर्फ मैं", "बस मैं", "केवल मैं", "मैं अकेला", "मैं अकेली", "অকেলা", "এক", "একা", "ஒன்று", "ஒரு", "ఒకటి", "ఒక", "ಒಂದು", "એક", "ਇੱਕ", "ਇਕ"]],
   [2, ["do", "two", "दो", "दोन", "দুই", "দু", "இரண்டு", "రెండు", "ಎರಡು", "બે", "ਦੋ", "dono", "दोनों"]],
   [3, ["teen", "tin", "three", "तीन", "তিন", "மூன்று", "మూడు", "ಮೂರು", "ત્રણ", "ਤਿੰਨ"]],
   [4, ["char", "chaar", "four", "चार", "চার", "நான்கு", "నాలుగు", "ನಾಲ್ಕು", "ચાર", "ਚਾਰ"]],
   [5, ["paanch", "panch", "five", "पांच", "पाँच", "पाच", "পাঁচ", "ஐந்து", "ఐదు", "ಐದು", "પાંચ", "ਪੰਜ"]],
   [6, ["chhe", "chhah", "six", "छह", "छः", "सहा", "ছয়", "ஆறு", "ఆరు", "ಆರು", "છ", "ਛੇ"]],
+];
+
+const TENS: [number, string[]][] = [
+  [5, ["पांच", "पाँच"]], [8, ["आठ"]], [10, ["दस"]], [12, ["बारह"]], [15, ["पंद्रह"]], [18, ["अठारह"]], [20, ["बीस"]], [25, ["पच्चीस"]], [30, ["तीस"]],
+  [32, ["बत्तीस"]], [35, ["पैंतीस"]], [40, ["चालीस"]], [45, ["पैंतालीस"]], [50, ["पचास"]], [55, ["पचपन"]], [60, ["साठ"]], [62, ["बासठ"]], [65, ["पैंसठ"]],
+  [70, ["सत्तर"]], [75, ["पचहत्तर"]], [80, ["अस्सी"]], [85, ["पचासी"]],
+];
+function ageIn(text: string): number | undefined {
+  const d = text.match(/\b(\d{1,3})\b/);
+  if (d) return +d[1];
+  const words = text.split(" ");
+  for (const [n, list] of [...TENS].reverse()) if (list.some((w) => words.includes(w))) return n;
+  return numberIn(text);
+}
+
+// Family words -> gender and life stage. Lets us count people and skip questions we can infer.
+const RELATIONS: [RegExp, string, "M" | "F", boolean, boolean][] = [
+  [/(mummy|mumm?y|maa\b|mataji|amma|मम्मी|माँ|मां|माता|अम्मा|माई|মা|आई)/, "maa", "F", true, false],
+  [/(papa|pitaji|babuji|पापा|पिताजी|बाबूजी|बाबा|বাবা)/, "papa", "M", true, false],
+  [/(dadi|nani|दादी|नानी)/, "dadi", "F", true, false],
+  [/(dada|nana|दादा|नाना)/, "dada", "M", true, false],
+  [/(wife|patni|biwi|gharwali|पत्नी|बीवी|घरवाली|मिसेज|বউ)/, "wife", "F", false, false],
+  [/(husband|pati\b|पति|आदमी|घरवाला)/, "husband", "M", false, false],
+  [/(bhai|brother|भाई|भैया)/, "bhai", "M", false, false],
+  [/(behen|bahan|sister|बहन|दीदी)/, "behen", "F", false, false],
+  [/(beta\b|bete|son|बेटा|बेटे|लड़का)/, "beta", "M", false, true],
+  [/(beti|daughter|बेटी|बिटिया|लड़की)/, "beti", "F", false, true],
+  [/(bachch|bacch|baby|बच्च|बच्चा|बच्चे)/, "bachcha", "M", false, true],
+  [/(dost|friend|दोस्त|साथी)/, "dost", "M", false, false],
 ];
 
 const PEOPLE = /(\blog\b|\blogo\b|लोग|लोगों|\bpeople\b|\bpersons\b|\bpassengers\b|\bjan\b|\bjane\b|जन|जण|জন|பேர்|మంది|ಜನ|લોકો|ਲੋਕ|सवारी|आदमी|\bbacch)/;
@@ -164,8 +198,30 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   const switched = namedLanguage(raw);
   if (switched && text.split(" ").length <= 5) return { intent: "lang", lang: switched, source: "rules" };
 
+  // Long digit strings said aloud (Aadhaar, OTP): keep only the digits.
+  const allDigits = text.replace(/[^0-9]/g, "");
+  if (allDigits.length >= 4 && (expecting === "aadhaar" || expecting === "otp" || allDigits.length >= 10)) out.digits = allDigits;
+
+  if (has(text, ["dhire", "dheere", "slowly", "slow", "धीरे", "आराम से"])) return { intent: "slow", source: "rules" };
+  if (/(kya bola|kya kaha|samjha nahi|samajh nahi|phir se bolo|dobara bolo|क्या बोला|क्या कहा|समझा नहीं|समझ नहीं आया|फिर से बोलो|दोबारा बोलो|again|repeat|what did you say)/.test(text)) return { intent: "repeat", source: "rules" };
+  if (/(ruko|ruk jao|ek minute|ek min|wait|thoda ruk|poochh|puchh|रुको|रुकिए|एक मिनट|ज़रा रुक|जरा रुक|पूछ के|पूछकर|पूछता|पूछती)/.test(text)) return { intent: "wait", source: "rules" };
+  if (/(rehne do|chhodo|chodo|nahi karna|band karo|baad mein|रहने दो|छोड़ो|नहीं करना|बंद करो|बाद में करेंगे|stop|leave it)/.test(text) && expecting !== "yesno") return { intent: "stop", source: "rules" };
+  if (/(pata nahi|nahi pata|maloom nahi|malum nahi|yaad nahi|पता नहीं|नहीं पता|मालूम नहीं|याद नहीं|don't know|dont know|not sure)/.test(text)) out.intent = "dontknow";
+  if (/(kitna|kitne paise|kiraya|kitne ka|price|fare|cost|कितना|कितने पैसे|किराया|कितने का|कितने रुपये)/.test(text)) out.intent = "price";
+  if (/(sasta|sasti|cheap|kam paise|सस्ता|सस्ती|कम पैसे|कम किराया)/.test(text)) out.intent = "cheapest";
+  if (/(jaldi pahunch|jaldi wali|fast|जल्दी पहुँच|जल्दी पहुंच|जल्दी वाली|सबसे जल्दी)/.test(text) && expecting === "choice") out.intent = "fastest";
+  if (/(aap hi|aap chun|koi bhi|kuch bhi|jo theek|आप ही|आप चुन|कोई भी|कुछ भी|जो ठीक|any one|anyone|any)/.test(text) && expecting === "choice") out.intent = "anyone";
+  if (/(\bbihar\b|बिहार)/.test(text) && !/patna|पटना|दरभंगा|मुजफ्फरपुर|बरौनी|darbhanga|muzaffarpur/.test(text)) out.region = "bihar";
+  else if (/(\bup\b|u\.p|uttar pradesh|उत्तर प्रदेश|यूपी)/.test(text) && !/lucknow|लखनऊ|gorakhpur|गोरखपुर|varanasi|वाराणसी|बनारस|kanpur|कानपुर/.test(text)) out.region = "up";
+  else if (/(bengal|बंगाल|বাংলা)/.test(text) && !/kolkata|कोलकाता|কলকাতা|howrah|हावड़ा/.test(text)) out.region = "bengal";
+  else if (/(\bgaon\b|gaanv|\bghar\b|desh jaana|गांव|गाँव|घर जाना|घर जा|अपने घर|मुलुक)/.test(text)) out.region = "home";
+
+  const rels: NonNullable<Parsed["relations"]> = [];
+  for (const [re, rel, g, senior, child] of RELATIONS) if (re.test(text)) rels.push({ rel, gender: g, senior, child });
+  if (rels.length) out.relations = rels;
+  if (/(\bmain\b|\bmai\b|\bmujhe\b|\bhum\b|\bham\b|myself|\bme\b|\bi\b)/.test(text) || /(?:^|\s)(मैं|मै|मुझे|हम|हमें|हमलोग|खुद)(?=\s|$)/.test(text)) out.self = true;
+
   if (has(text, ["insaan", "insan", "aadmi se baat", "agent", "human", "person", "operator", "इंसान", "मनुष्य", "किसी से बात", "মানুষ", "माणसाशी"])) return { intent: "human", source: "rules" };
-  if (has(text, ["phir se bolo", "dobara", "repeat", "again", "दोबारा", "फिर से", "आবার বলুন", "पुन्हा", "மீண்டும்", "మళ్ళీ", "ಮತ್ತೆ", "ફરી", "ਦੁਬਾਰਾ"]) && text.split(" ").length <= 4) return { intent: "repeat", source: "rules" };
   if (has(text, ["cancel", "radd", "रद्द", "कैंसल", "কেনসেল", "বাতিল", "रद्द", "ரத்து", "రద్దు", "ರದ್ದು", "રદ", "ਰੱਦ"])) out.intent = "cancel";
   else if (has(text, ["confirm hua", "confirm hai", "confirm", "status", "pnr", "कन्फर्म", "स्टेटस", "কনফার্ম", "স্ট্যাটাস", "कन्फर्म", "உறுதி", "ஸ்டேட்டஸ்", "ఖరారు", "ಖಚಿತ", "કન્ફર્મ", "ਪੱਕੀ"])) out.intent = "status";
   else if (has(text, ["kahan hai", "kaha hai", "where is", "platform", "running", "late", "कहाँ है", "कहां है", "प्लेटफार्म", "কোথায়", "कुठे आहे", "எங்கே", "ఎక్కడ", "ಎಲ್ಲಿದೆ", "ક્યાં છે", "ਕਿੱਥੇ"])) out.intent = "where";
@@ -173,7 +229,7 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   else if (has(text, ["aur", "dusra raasta", "doosra raasta", "another", "other option", "और", "দুসরা", "अजून", "வேறு", "వేరే", "ಬೇರೆ", "બીજો", "ਹੋਰ"]) && expecting === "alt") out.intent = "more";
 
   for (const [n, words] of ORDINALS) if (has(text, words)) { out.choice = n; if (out.intent === "unknown") out.intent = "choose"; }
-  if (expecting === "choice" && !out.choice) { const n = text.match(/^\s*(\d)\s*$/); if (n) { out.choice = +n[1]; out.intent = "choose"; } }
+  if (expecting === "choice" && !out.choice) { const n = text.match(/\b([1-3])\b/); if (n) { out.choice = +n[1]; out.intent = "choose"; } }
 
   const places = findPlaces(text);
   if (places.length) {
@@ -187,9 +243,15 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   out.date = parseDate(text);
 
   const n = numberIn(text);
-  if (n && (PEOPLE.test(text) || expecting === "pax" || /\b(hum|ham)\b|हम|আমরা|आम्ही/.test(text))) out.pax = n;
-  if (expecting === "age" && n) out.age = n;
-  if (expecting === "age") { const a = text.match(/\b(\d{1,3})\b/); if (a) out.age = +a[1]; }
+  const solo = /सिर्फ मैं|बस मैं|केवल मैं|मैं अकेल|अकेला|अकेले|just me|only me|\bakela\b|\bakele\b/.test(text);
+  if (solo) out.pax = 1;
+  else if (rels.length && (expecting === "pax" || (out.self && /(aur|और|saath|साथ|with|and)/.test(text)))) {
+    // "main, meri gharwali aur do bachche" = me + wife + 2 children
+    const self = out.self || /(aur main|और मैं|main aur|मैं और)/.test(text) ? 1 : 0;
+    out.pax = self + rels.length + (n && n > 1 ? n - 1 : 0);
+  }
+  else if (n && (PEOPLE.test(text) || expecting === "pax" || /\b(hum|ham)\b|हम|আমরা|आम्ही/.test(text))) out.pax = n;
+  if (expecting === "age") { const a = ageIn(text); if (a) out.age = a; }
 
   if (has(text, ["neeche", "niche", "lower", "नीचे", "निचली", "नीचे वाली", "নিচে", "নিচের", "खालची", "खाली", "கீழ்", "కింద", "ಕೆಳಗಿನ", "ಕೆಳಗೆ", "નીચે", "ਹੇਠ", "ਥੱਲੇ"])) out.lower = true;
 
@@ -208,12 +270,13 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   if (has(text, ["rajdhani", "राजधानी", "রাজধানী", "ராஜதானி", "రాజధాని", "ರಾಜಧಾನಿ", "રાજધાની", "ਰਾਜਧਾਨੀ", "duronto", "दुरंतो"])) out.kind = "rajdhani";
   else if (has(text, ["tez", "fast", "jaldi", "तेज़", "तेज", "जल्दी", "দ্রুত", "जलद", "வேகம்", "వేగ", "ವೇಗ", "ઝડપી", "ਤੇਜ਼", "vande bharat", "वंदे भारत"])) out.kind = "fast";
 
+  if (rels.length === 1 && (expecting === "gender" || expecting === "age" || expecting === "name")) out.gender = rels[0].gender;
   if (expecting === "gender" || expecting === "age") {
     if (has(text, ["purush", "aadmi", "male", "man", "ladka", "पुरुष", "आदमी", "लड़का", "पुरूष", "পুরুষ", "ছেলে", "ஆண்", "పురుషుడు", "ಪುರುಷ", "પુરુષ", "ਮਰਦ"])) out.gender = "M";
     if (has(text, ["mahila", "aurat", "female", "woman", "ladki", "महिला", "औरत", "लड़की", "স্ত্রী", "মহিলা", "মেয়ে", "स्त्री", "பெண்", "స్త్రీ", "ಮಹಿಳೆ", "સ્ત્રી", "ਔਰਤ"])) out.gender = "F";
   }
 
-  if (expecting === "name") {
+  if (expecting === "name" && !(rels.length && raw.trim().split(/\s+/).length <= 3 && !/naam|नाम/.test(text))) {
     const cleaned = raw.replace(/(mera|meri|uska|uski|unka|naam|name|is|hai|ji|जी|नाम|है|मेरा|उसका|উনার|নাম|আমার|my|his|her)/gi, " ").replace(/\s+/g, " ").trim();
     if (cleaned) out.name = cleaned.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   }
@@ -223,7 +286,8 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   if (expecting === "yesno" && /^\s*1\s*$/.test(text)) out.intent = "yes";
   if (expecting === "yesno" && /^\s*2\s*$/.test(text)) out.intent = "no";
 
-  if (out.intent === "unknown" && (out.to || out.from || out.date || out.pax || out.cls || out.time || out.lower || out.kind)) out.intent = "book";
+  if (out.intent === "unknown" && (out.to || out.from || out.date || out.pax || out.cls || out.time || out.lower || out.kind || out.region)) out.intent = "book";
+  if (rels.some((r) => r.senior)) out.lower = true;
   return out;
 }
 

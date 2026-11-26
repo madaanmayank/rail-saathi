@@ -219,7 +219,7 @@ export function alternates(input: SearchInput, current: Option[]): Option[] {
     for (const s of o.train.stops) {
       if (!tos.includes(s.code) || s.code === o.to) continue;
       const alt = build(o.train, o.from, s.code, input.date, cls, "GN");
-      if (alt && certainty(alt) >= Math.min(3, certainty(o) + 0.3)) { alt.reason = "nearby"; out.push(alt); }
+      if (alt && alt.avail.status === "AVL") { alt.reason = "nearby"; out.push(alt); }
     }
   }
   // 3) Same train, book to a further station and get off at yours (longer tickets use a bigger quota).

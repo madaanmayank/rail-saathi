@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  digilockerApproved, handle, leaveForWhatsApp, newSession, paymentDone, silence, start,
+  digilockerApproved, handle, leaveForWhatsApp, newSession, paymentDone, start,
   type Channel, type Session, type Turn,
 } from "@/dialog/engine";
 import { listen, speak, stopListening, stopSpeaking } from "@/voice/speech";
@@ -24,6 +24,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   const [noisy, setNoisy] = useState(false);
   const [, force] = useState(0);
   const sRef = useRef<Session | null>(null);
+  const busyRef = useRef(false);
   const alive = useRef(false);
   const mutedRef = useRef(muted);
   const handsFreeRef = useRef(handsFree);
@@ -41,52 +42,86 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     setLines((l) => [...l.slice(-30), { id: ++lineId, who, text, lang }]);
   };
 
+  const lastBot = useRef("");
+  const retries = useRef(0);
+
+  // Speak the whole reply as one utterance, then (and only then) open the mic.
   const sayTurn = useCallback(async (turn: Turn) => {
     const s = sRef.current;
     if (!s) return;
     refresh();
-    for (const text of turn.say) {
-      if (!alive.current) return;
-      push("bot", text);
+    if (!alive.current && !turn.say.length) return;
+    for (const text of turn.say) push("bot", text);
+    const whole = turn.say.join(" ");
+    lastBot.current = whole;
+    if (whole) {
       setSpeaking(true);
-      await speak(text, s.lang, { muted: mutedRef.current, rate: 1.03 });
+      await speak(whole, s.lang, { muted: mutedRef.current, rate: s.slow ? 0.82 : 0.98 });
       setSpeaking(false);
     }
     refresh();
-    if (turn.end) { alive.current = s.step !== "ended" && s.step !== "handoff" ? alive.current : false; }
-    if (alive.current && handsFreeRef.current && !["paying", "digilocker_wait", "ended", "handoff", "pin"].includes(s.step)) startListening();
+    if (turn.end || s.step === "ended" || s.step === "handoff") { alive.current = false; refresh(); return; }
+    retries.current = 0;
+    if (alive.current && handsFreeRef.current && !["paying", "digilocker_wait", "pin"].includes(s.step)) {
+      await new Promise((r) => setTimeout(r, 400)); // let the speaker go quiet so the mic doesn't hear the app
+      startListening();
+    }
   }, []);
+
+  const looksLikeEcho = (heard: string) => {
+    const a = new Set(heard.toLowerCase().split(/\s+/).filter((w) => w.length > 1));
+    const b = new Set(lastBot.current.toLowerCase().split(/\s+/).filter((w) => w.length > 1));
+    if (a.size < 3) return false;
+    let overlap = 0;
+    a.forEach((w) => b.has(w) && overlap++);
+    return overlap / a.size > 0.6;
+  };
 
   const startListening = useCallback(() => {
     const s = sRef.current;
     if (!s || !alive.current) return;
+    stopSpeaking();
     setListening(true);
     setInterim("");
     let gotFinal = false;
     listen(s.lang, {
       onInterim: (t) => setInterim(t),
-      onFinal: (t, c) => { gotFinal = true; setListening(false); setInterim(""); void sendText(t, noisyRef.current ? Math.min(c, 0.45) : c); },
+      onFinal: (t, c) => {
+        gotFinal = true;
+        setListening(false);
+        setInterim("");
+        if (looksLikeEcho(t)) { report("Ignored own voice", "mock", t.slice(0, 40)); startListening(); return; }
+        void sendText(t, noisyRef.current ? Math.min(c, 0.45) : c);
+      },
       onEnd: () => {
         setListening(false);
-        if (!gotFinal && alive.current && handsFreeRef.current) {
-          const st = sRef.current;
-          if (st && !["paying", "digilocker_wait", "ended", "handoff", "booked", "pin"].includes(st.step)) void sayTurn(silence(st));
-        }
+        setInterim("");
+        // Nothing heard: listen once more, then wait for the user to tap Talk. Never move the conversation on by itself.
+        if (!gotFinal && alive.current && handsFreeRef.current && retries.current < 1) { retries.current += 1; setTimeout(startListening, 250); }
       },
-      onError: (m) => { setListening(false); if (m !== "no-speech" && m !== "aborted") report("Speech to text", "fallback", m === "no-stt" ? "This browser has no speech input, type instead" : m); },
+      onError: (m) => {
+        setListening(false);
+        if (m === "not-allowed" || m === "service-not-allowed") report("Microphone", "fallback", "Mic permission denied, type instead");
+        else if (m === "no-stt") report("Speech to text", "fallback", "This browser has no speech input, type instead");
+      },
     });
   }, []);
 
   const sendText = useCallback(async (text: string, confidence = 0.9) => {
     const s = sRef.current;
-    if (!s || !text.trim()) return;
+    if (!s || !text.trim() || busyRef.current) return;
+    busyRef.current = true;
     stopSpeaking();
     stopListening();
+    setListening(false);
     push("user", text);
     setBusy(true);
-    const turn = await handle(s, { text, confidence }, channel);
-    setBusy(false);
-    await sayTurn(turn);
+    try {
+      const turn = await handle(s, { text, confidence }, channel);
+      setBusy(false);
+      busyRef.current = false;
+      await sayTurn(turn);
+    } finally { busyRef.current = false; setBusy(false); }
   }, [channel]);
 
   const sendDigits = useCallback(async (digits: string) => {

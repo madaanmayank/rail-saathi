@@ -21,21 +21,45 @@ function pickVoice(lang: Lang): SpeechSynthesisVoice | undefined {
   return voices.find((v) => v.lang.toLowerCase() === bcp) ?? voices.find((v) => v.lang.toLowerCase().startsWith(short));
 }
 
-function browserSpeak(text: string, lang: Lang, rate: number): Promise<void> {
+let keepAlive: SpeechSynthesisUtterance | null = null; // Chrome drops onend if the utterance is garbage-collected
+
+function voicesReady(): Promise<void> {
+  if (!("speechSynthesis" in window) || window.speechSynthesis.getVoices().length) return Promise.resolve();
+  return new Promise((r) => {
+    const done = () => r();
+    window.speechSynthesis.addEventListener("voiceschanged", done, { once: true });
+    setTimeout(done, 1200);
+  });
+}
+
+async function browserSpeak(text: string, lang: Lang, rate: number): Promise<void> {
+  if (!("speechSynthesis" in window)) return;
+  await voicesReady();
+  const voice = pickVoice(lang);
+  if (!voice && lang !== "hi" && lang !== "en" && lang !== "bho" && lang !== "mr") {
+    report("Voice output", "fallback", `No ${LANGS[lang].name} voice on this device, showing text`);
+    await new Promise((r) => setTimeout(r, Math.min(3500, 500 + text.length * 40)));
+    return;
+  }
   return new Promise((resolve) => {
-    if (!("speechSynthesis" in window)) return resolve();
-    const voice = pickVoice(lang);
-    if (!voice && lang !== "hi" && lang !== "en") {
-      report("Voice output", "fallback", `No ${LANGS[lang].name} voice on this device, showing text`);
-      return setTimeout(resolve, Math.min(4000, 600 + text.length * 45));
-    }
+    window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
+    keepAlive = u;
     u.lang = voice?.lang ?? LANGS[lang].bcp;
     if (voice) u.voice = voice;
     u.rate = rate;
-    speakingResolve = resolve;
-    u.onend = () => { speakingResolve = null; resolve(); };
-    u.onerror = () => { speakingResolve = null; resolve(); };
+    let settled = false;
+    const finish = () => { if (settled) return; settled = true; clearInterval(poll); clearTimeout(safety); speakingResolve = null; keepAlive = null; resolve(); };
+    speakingResolve = finish;
+    u.onend = finish;
+    u.onerror = finish;
+    // Safety nets: Chrome sometimes never fires onend. Resolve when the engine goes quiet, or after a length-based limit.
+    let started = false;
+    const poll = setInterval(() => {
+      if (window.speechSynthesis.speaking) started = true;
+      else if (started) finish();
+    }, 250);
+    const safety = setTimeout(finish, 2500 + text.length * 110);
     window.speechSynthesis.speak(u);
   });
 }
