@@ -1,0 +1,116 @@
+// Users are keyed by phone number. Stored in localStorage so a returning caller is recognised.
+import type { Lang } from "@/lang/languages";
+import type { ClassCode, Quota } from "@/engine/rail";
+
+export interface Passenger { name: string; age: number; gender: "M" | "F"; verified?: boolean; lower?: boolean }
+export interface BookedPassenger extends Passenger { coach: string; berth: number; berthType: string; status: string; cancelled?: boolean }
+export interface Booking {
+  pnr: string;
+  trainNumber: string;
+  trainName: string;
+  date: string;
+  from: string;
+  to: string;
+  bookFrom: string;
+  bookTo: string;
+  depMin: number;
+  arrMin: number;
+  cls: ClassCode;
+  quota: Quota;
+  farePer: number;
+  total: number;
+  passengers: BookedPassenger[];
+  createdAt: number;
+}
+export interface Profile {
+  phone: string;
+  name?: string;
+  lang?: Lang;
+  pin: string;
+  lastRoute?: { from: string; to: string };
+  passengers: Passenger[];
+  bookings: Booking[];
+  pending?: unknown; // a saved, half-finished session
+  tatkalJobs: { train: string; date: string; at: string }[];
+}
+
+const KEY = "railsaathi.profiles.v1";
+
+export const DEMO_NUMBERS = [
+  { phone: "98350 00001", label: "Ramesh, returning, Bihar" },
+  { phone: "98350 00002", label: "Booking left halfway" },
+  { phone: "98100 00003", label: "New caller, Delhi" },
+  { phone: "98300 00004", label: "New caller, Kolkata" },
+  { phone: "98400 00005", label: "New caller, Chennai" },
+];
+
+function seed(): Record<string, Profile> {
+  return {
+    "9835000001": {
+      phone: "9835000001", name: "Ramesh", lang: "hi", pin: "1234",
+      lastRoute: { from: "delhi", to: "patna" },
+      passengers: [
+        { name: "Ramesh Kumar", age: 38, gender: "M", verified: true },
+        { name: "Sunita Devi", age: 34, gender: "F", verified: true },
+        { name: "Kamla Devi", age: 62, gender: "F", verified: true, lower: true },
+      ],
+      bookings: [], tatkalJobs: [],
+    },
+    "9835000002": {
+      phone: "9835000002", name: "Sunil", lang: "bho", pin: "1234",
+      lastRoute: { from: "delhi", to: "gorakhpur" },
+      passengers: [{ name: "Sunil Yadav", age: 29, gender: "M", verified: true }],
+      bookings: [], tatkalJobs: [],
+      pending: { step: "pref", slots: { from: "delhi", to: "gorakhpur", date: "2026-11-05", pax: 1 } },
+    },
+  };
+}
+
+export function digits(phone: string): string {
+  return phone.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+}
+
+function load(): Record<string, Profile> {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+  } catch { /* storage may be blocked */ }
+  return seed();
+}
+
+let cache: Record<string, Profile> | null = null;
+function all(): Record<string, Profile> {
+  if (!cache) cache = load();
+  return cache;
+}
+
+export function getProfile(phone: string): Profile | undefined {
+  return all()[digits(phone)];
+}
+
+export function saveProfile(p: Profile): void {
+  all()[digits(p.phone)] = p;
+  try { localStorage.setItem(KEY, JSON.stringify(all())); } catch { /* ignore */ }
+}
+
+export function ensureProfile(phone: string): Profile {
+  return getProfile(phone) ?? { phone: digits(phone), pin: "1234", passengers: [], bookings: [], tatkalJobs: [] };
+}
+
+export function resetDemo(): void {
+  cache = seed();
+  try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* ignore */ }
+}
+
+// Mock DigiLocker: returns verified names for the caller's family (demo data only).
+export function digilockerPeople(phone: string, count: number): Passenger[] {
+  const pool: Passenger[] = [
+    { name: "Mohan Lal", age: 41, gender: "M" },
+    { name: "Geeta Devi", age: 37, gender: "F" },
+    { name: "Shanti Devi", age: 64, gender: "F", lower: true },
+    { name: "Arjun Kumar", age: 15, gender: "M" },
+    { name: "Pooja Kumari", age: 12, gender: "F" },
+  ];
+  const start = Number(digits(phone).slice(-1)) % 2;
+  return pool.slice(start, start + count).map((p) => ({ ...p, verified: true }));
+}

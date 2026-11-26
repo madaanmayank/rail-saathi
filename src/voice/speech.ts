@@ -1,0 +1,208 @@
+// Speech in and out. Live: Sarvam through /api/stt and /api/tts. Fallback: the browser's own speech.
+// Last resort: typed input and on-screen text, so the demo never dead-ends.
+import { LANGS, type Lang } from "@/lang/languages";
+import { attempt, getHealth, getMode, report } from "@/services/mode";
+
+// ---------- text to speech ----------
+let currentAudio: HTMLAudioElement | null = null;
+let speakingResolve: (() => void) | null = null;
+
+export function stopSpeaking(): void {
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  speakingResolve?.();
+  speakingResolve = null;
+}
+
+function pickVoice(lang: Lang): SpeechSynthesisVoice | undefined {
+  const voices = window.speechSynthesis?.getVoices() ?? [];
+  const bcp = LANGS[lang].bcp.toLowerCase();
+  const short = bcp.slice(0, 2);
+  return voices.find((v) => v.lang.toLowerCase() === bcp) ?? voices.find((v) => v.lang.toLowerCase().startsWith(short));
+}
+
+function browserSpeak(text: string, lang: Lang, rate: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (!("speechSynthesis" in window)) return resolve();
+    const voice = pickVoice(lang);
+    if (!voice && lang !== "hi" && lang !== "en") {
+      report("Voice output", "fallback", `No ${LANGS[lang].name} voice on this device, showing text`);
+      return setTimeout(resolve, Math.min(4000, 600 + text.length * 45));
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice?.lang ?? LANGS[lang].bcp;
+    if (voice) u.voice = voice;
+    u.rate = rate;
+    speakingResolve = resolve;
+    u.onend = () => { speakingResolve = null; resolve(); };
+    u.onerror = () => { speakingResolve = null; resolve(); };
+    window.speechSynthesis.speak(u);
+  });
+}
+
+async function sarvamSpeak(text: string, lang: Lang, rate: number): Promise<void> {
+  const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang: LANGS[lang].bcp, pace: rate }) });
+  if (!r.ok) throw new Error("tts " + r.status);
+  const { audio } = await r.json();
+  if (!audio) throw new Error("tts empty");
+  return new Promise((resolve) => {
+    const a = new Audio(`data:audio/wav;base64,${audio}`);
+    currentAudio = a;
+    speakingResolve = resolve;
+    a.onended = () => { currentAudio = null; speakingResolve = null; resolve(); };
+    a.onerror = () => { currentAudio = null; speakingResolve = null; resolve(); };
+    a.play().catch(() => resolve());
+  });
+}
+
+export async function speak(text: string, lang: Lang, opts: { muted?: boolean; rate?: number } = {}): Promise<void> {
+  if (opts.muted || !text) return;
+  const rate = opts.rate ?? 1;
+  let liveFailed = false;
+  await attempt(
+    "Voice output",
+    getHealth().tts ? () => sarvamSpeak(text, lang, rate) : null,
+    () => { liveFailed = true; },
+    9000,
+    true,
+  );
+  if (liveFailed) await browserSpeak(text, lang, rate);
+}
+
+// ---------- speech to text ----------
+export interface ListenHandlers {
+  onInterim?: (text: string) => void;
+  onFinal: (text: string, confidence: number) => void;
+  onEnd?: () => void;
+  onError?: (msg: string) => void;
+}
+
+type Rec = { stop: () => void };
+let active: Rec | null = null;
+
+export function browserSttSupported(): boolean {
+  return "webkitSpeechRecognition" in window || "SpeechRecognition" in window;
+}
+
+function browserListen(lang: Lang, h: ListenHandlers): Rec {
+  const SR = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+  const rec = new SR();
+  rec.lang = LANGS[lang].bcp;
+  rec.interimResults = true;
+  rec.continuous = false;
+  rec.maxAlternatives = 1;
+  let finalText = "";
+  let conf = 0.9;
+  rec.onresult = (e: any) => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) { finalText += r[0].transcript; conf = r[0].confidence || 0.85; }
+      else interim += r[0].transcript;
+    }
+    if (interim) h.onInterim?.(finalText + interim);
+  };
+  rec.onerror = (e: any) => h.onError?.(e.error ?? "speech error");
+  rec.onend = () => {
+    report("Speech to text", "fallback", "Browser speech recognition");
+    if (finalText.trim()) h.onFinal(finalText.trim(), conf);
+    h.onEnd?.();
+  };
+  rec.start();
+  return { stop: () => rec.stop() };
+}
+
+function sarvamListen(lang: Lang, h: ListenHandlers): Rec {
+  let stopped = false;
+  let recorder: MediaRecorder | null = null;
+  let stream: MediaStream | null = null;
+  const chunks: Blob[] = [];
+  const finish = async () => {
+    stream?.getTracks().forEach((t) => t.stop());
+    const blob = new Blob(chunks, { type: recorder?.mimeType || "audio/webm" });
+    if (blob.size < 2000) { h.onEnd?.(); return; }
+    h.onInterim?.("…");
+    try {
+      const r = await fetch(`/api/stt?lang=${LANGS[lang].bcp}`, { method: "POST", headers: { "content-type": blob.type }, body: blob });
+      if (!r.ok) throw new Error("stt " + r.status);
+      const j = await r.json();
+      report("Speech to text", "live", `Sarvam, heard ${j.language_code ?? "?"}`);
+      if (j.transcript) h.onFinal(j.transcript, 0.9);
+    } catch (err) {
+      report("Speech to text", "fallback", String((err as Error).message));
+      h.onError?.("live-stt-failed");
+    }
+    h.onEnd?.();
+  };
+  navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => {
+    if (stopped) { s.getTracks().forEach((t) => t.stop()); return; }
+    stream = s;
+    recorder = new MediaRecorder(s);
+    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    recorder.onstop = finish;
+    recorder.start();
+    // Simple end-of-speech detection: stop after 1.3 s of quiet once speech was heard, or after 9 s.
+    const ctx = new AudioContext();
+    const src = ctx.createMediaStreamSource(s);
+    const an = ctx.createAnalyser();
+    an.fftSize = 512;
+    src.connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    let heard = false, quietSince = 0;
+    const startedAt = performance.now();
+    const tick = () => {
+      if (stopped || recorder?.state !== "recording") { ctx.close(); return; }
+      an.getByteTimeDomainData(buf);
+      let peak = 0;
+      for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+      const now = performance.now();
+      if (peak > 12) { heard = true; quietSince = 0; } else if (heard && !quietSince) quietSince = now;
+      if ((heard && quietSince && now - quietSince > 1300) || now - startedAt > 9000) { recorder?.stop(); ctx.close(); return; }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }).catch((e) => h.onError?.(String(e)));
+  return { stop: () => { stopped = true; if (recorder?.state === "recording") recorder.stop(); } };
+}
+
+export function listen(lang: Lang, h: ListenHandlers): void {
+  stopListening();
+  const useLive = getHealth().stt && getMode() !== "mock" && "MediaRecorder" in window;
+  if (useLive) {
+    active = sarvamListen(lang, {
+      ...h,
+      onError: (m) => {
+        if (m === "live-stt-failed" && browserSttSupported()) { active = browserListen(lang, h); return; }
+        h.onError?.(m);
+      },
+    });
+    return;
+  }
+  if (!browserSttSupported()) { h.onError?.("no-stt"); return; }
+  active = browserListen(lang, h);
+}
+
+export function stopListening(): void {
+  active?.stop();
+  active = null;
+}
+
+// ---------- background noise for the "noisy station" demo ----------
+let noiseCtx: AudioContext | null = null;
+export function setNoise(on: boolean): void {
+  if (!on) { noiseCtx?.close(); noiseCtx = null; return; }
+  if (noiseCtx) return;
+  noiseCtx = new AudioContext();
+  const len = noiseCtx.sampleRate * 2;
+  const buffer = noiseCtx.createBuffer(1, len, noiseCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; data[i] = last * 3.2; }
+  const src = noiseCtx.createBufferSource();
+  src.buffer = buffer;
+  src.loop = true;
+  const gain = noiseCtx.createGain();
+  gain.gain.value = 0.18;
+  src.connect(gain).connect(noiseCtx.destination);
+  src.start();
+}

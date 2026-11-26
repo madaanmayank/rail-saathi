@@ -1,0 +1,77 @@
+export type Lang = "hi" | "bho" | "en" | "bn" | "mr" | "ta" | "te" | "kn" | "gu" | "pa";
+
+export const LANGS: Record<Lang, { name: string; native: string; bcp: string; script: RegExp | null; fallback: Lang }> = {
+  hi: { name: "Hindi", native: "हिंदी", bcp: "hi-IN", script: /[ऀ-ॿ]/, fallback: "en" },
+  bho: { name: "Bhojpuri", native: "भोजपुरी", bcp: "hi-IN", script: /[ऀ-ॿ]/, fallback: "hi" },
+  en: { name: "English", native: "English", bcp: "en-IN", script: null, fallback: "hi" },
+  bn: { name: "Bengali", native: "বাংলা", bcp: "bn-IN", script: /[ঀ-৿]/, fallback: "en" },
+  mr: { name: "Marathi", native: "मराठी", bcp: "mr-IN", script: /[ऀ-ॿ]/, fallback: "hi" },
+  ta: { name: "Tamil", native: "தமிழ்", bcp: "ta-IN", script: /[஀-௿]/, fallback: "en" },
+  te: { name: "Telugu", native: "తెలుగు", bcp: "te-IN", script: /[ఀ-౿]/, fallback: "en" },
+  kn: { name: "Kannada", native: "ಕನ್ನಡ", bcp: "kn-IN", script: /[ಀ-೿]/, fallback: "en" },
+  gu: { name: "Gujarati", native: "ગુજરાતી", bcp: "gu-IN", script: /[઀-૿]/, fallback: "hi" },
+  pa: { name: "Punjabi", native: "ਪੰਜਾਬੀ", bcp: "pa-IN", script: /[਀-੿]/, fallback: "hi" },
+};
+
+// Words people use to switch language by saying its name, in any script.
+const LANG_WORDS: [Lang, RegExp][] = [
+  ["bn", /bangla|bengali|বাংলা|बांग्ला|बंगाली/i],
+  ["ta", /tamil|தமிழ்|तमिल/i],
+  ["te", /telugu|తెలుగు|तेलुगु/i],
+  ["kn", /kannada|ಕನ್ನಡ|कन्नड़|कन्नड/i],
+  ["gu", /gujarati|ગુજરાતી|गुजराती/i],
+  ["pa", /punjabi|ਪੰਜਾਬੀ|पंजाबी/i],
+  ["mr", /marathi|मराठी/i],
+  ["bho", /bhojpuri|भोजपुरी/i],
+  ["en", /\benglish\b|इंग्लिश|अंग्रेज़ी|अंग्रेजी/i],
+  ["hi", /\bhindi\b|हिंदी|हिन्दी/i],
+];
+
+export function namedLanguage(text: string): Lang | null {
+  if (!/(mein|me|में|bolo|boliye|baat|speak|talk|in |ಲ್ಲಿ|ல்|లో|তে|માં|ਵਿੱਚ|मध्ये)/i.test(text) && text.trim().split(/\s+/).length > 2) return null;
+  for (const [l, re] of LANG_WORDS) if (re.test(text)) return l;
+  return null;
+}
+
+const MARATHI = /(आहे|आहेत|जायचे|जायचंय|पाहिजे|किती|कुठे|मला|आम्ही|उद्या|नाही|हो\b)/;
+const BHOJPURI = /(बा\b|बानी|हवे|जाए के|जाये के|हमनी|रउआ|का हो|बाड़ी|बाड़े|जाइब|चाहीं)/;
+const HINGLISH = /\b(jaana|jana|hai|hain|kal|parso|log|mujhe|humein|chahiye|nahi|haan|ji|kahan|se|tak|wali|waala|neeche|upar|ki|ka|ke|koi|bhi|chalegi|chalega|karo|kya|hua|mera|meri|raat|subah|dopahar|shaam|doosri|pehli|teesri|theek|wala)\b/i;
+
+// Detect language from what the user actually said (script first, then word clues).
+export function detectLanguage(text: string, current: Lang): Lang {
+  const t = text.trim();
+  if (!t) return current;
+  for (const l of ["bn", "ta", "te", "kn", "gu", "pa"] as Lang[]) if (LANGS[l].script!.test(t)) return l;
+  if (LANGS.hi.script!.test(t)) {
+    if (MARATHI.test(t)) return "mr";
+    if (BHOJPURI.test(t)) return "bho";
+    return current === "mr" || current === "bho" ? current : "hi";
+  }
+  // Latin script: Hinglish keeps Hindi replies, plain English switches to English.
+  if (HINGLISH.test(t)) return current === "en" ? "hi" : current;
+  if (/[a-z]/i.test(t) && t.split(/\s+/).length >= 3) return "en";
+  return current;
+}
+
+// Mock map from mobile number prefix to home region and language (demo only).
+// Real numbering series map to the telecom circle that first issued the number, and people port numbers,
+// so this is only a first guess. The product switches as soon as the caller speaks.
+export const PREFIX_REGION: { prefix: string; region: string; lang: Lang }[] = [
+  { prefix: "9835", region: "Bihar", lang: "hi" },
+  { prefix: "9934", region: "Bihar", lang: "bho" },
+  { prefix: "9810", region: "Delhi", lang: "hi" },
+  { prefix: "9830", region: "Kolkata", lang: "bn" },
+  { prefix: "9840", region: "Chennai", lang: "ta" },
+  { prefix: "9820", region: "Mumbai", lang: "mr" },
+  { prefix: "9845", region: "Karnataka", lang: "kn" },
+  { prefix: "9848", region: "Telangana and Andhra", lang: "te" },
+  { prefix: "9825", region: "Gujarat", lang: "gu" },
+  { prefix: "9814", region: "Punjab", lang: "pa" },
+  { prefix: "9415", region: "Uttar Pradesh East", lang: "hi" },
+];
+
+export function regionFor(phone: string): { region: string; lang: Lang } {
+  const digits = phone.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+  const hit = PREFIX_REGION.find((p) => digits.startsWith(p.prefix));
+  return hit ? { region: hit.region, lang: hit.lang } : { region: "India", lang: "hi" };
+}
