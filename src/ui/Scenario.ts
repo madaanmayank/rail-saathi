@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import type { Conversation } from "./useConversation";
 
 export type Act = { say: string; conf?: number } | { keys: string } | { pay: boolean } | { dl: true } | { wa: string } | { noise: boolean } | { wait: number } | { yesUntil: string };
-export type CaseGroup = "Start here" | "Ticket help" | "Returning callers" | "We call you" | "Edge cases";
-export interface Scenario { id: string; title: string; blurb: string; group: CaseGroup; lang: string; phone: string; channel: "call" | "app"; acts: Act[]; actsEn?: Act[]; callback?: boolean }
+export type CaseGroup = "Start here" | "Your ticket" | "We call you" | "Tricky situations";
+export interface Scenario { id: string; title: string; blurb: string; group: CaseGroup; lang: string; phone: string; channel: "call" | "app"; acts: Act[]; actsEn?: Act[]; callback?: boolean; personal?: boolean }
 
 // The cases, in the order a viewer should watch them. Each is a phone number the app recognises differently.
 export const SCENARIOS: Scenario[] = [
   {
-    id: "first", group: "Start here", title: "First-time caller", lang: "Hindi", phone: "98100 00003", channel: "call",
+    id: "first", group: "Start here", title: "Book a ticket", lang: "Hindi", phone: "98765 43210", channel: "call",
     blurb: "Full booking, then a return call is set.",
     acts: [
       { say: "पटना जाना है छठ से पहले, मैं, मेरी पत्नी और मेरी माँ, माँ को नीचे की सीट" }, { say: "दिल्ली से" }, { say: "स्लीपर" }, { say: "सुबह की कोई भी" },
@@ -21,19 +21,19 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: "status", group: "Ticket help", title: "Check status", lang: "Hindi", phone: "98350 00003", channel: "call",
+    id: "status", group: "Your ticket", title: "Check status", lang: "Hindi", phone: "98350 00003", channel: "call", personal: true,
     blurb: "Is my ticket confirmed? Where is the train?",
     acts: [{ say: "मेरा टिकट कन्फर्म हुआ क्या?" }, { say: "ट्रेन कहाँ है अभी?" }],
     actsEn: [{ say: "Is my ticket confirmed?" }, { say: "Where is my train now?" }],
   },
   {
-    id: "cancel", group: "Ticket help", title: "Cancel a passenger", lang: "Hindi", phone: "98350 00003", channel: "call",
+    id: "cancel", group: "Your ticket", title: "Cancel a passenger", lang: "Hindi", phone: "98350 00003", channel: "call", personal: true,
     blurb: "One name, refund said first.",
-    acts: [{ say: "रोहित का टिकट कैंसल करना है" }, { say: "हाँ" }],
-    actsEn: [{ say: "I want to cancel Rohit's ticket" }, { say: "Yes" }],
+    acts: [{ say: "{name} का टिकट कैंसल करना है" }, { say: "हाँ" }],
+    actsEn: [{ say: "I want to cancel {name}'s ticket" }, { say: "Yes" }],
   },
   {
-    id: "returning", group: "Returning callers", title: "Returning caller", lang: "Hindi", phone: "98350 00001", channel: "call",
+    id: "returning", group: "Your ticket", title: "Book another ticket", lang: "Hindi", phone: "98350 00001", channel: "call", personal: true,
     blurb: "Known by number. Same trip, saved family.",
     acts: [
       { say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { say: "रात की" }, { say: "पहली वाली" }, { say: "हाँ" }, { say: "हाँ" },
@@ -42,13 +42,13 @@ export const SCENARIOS: Scenario[] = [
     actsEn: [{ say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
-    id: "resume", group: "Returning callers", title: "Unfinished booking", lang: "Hindi / Bhojpuri", phone: "98350 00002", channel: "call",
+    id: "resume", group: "Tricky situations", title: "Unfinished booking", lang: "Hindi / Bhojpuri", phone: "98350 00002", channel: "call",
     blurb: "Continues where the last call stopped.",
     acts: [{ say: "हाँ" }, { say: "रात की" }, { say: "पहली" }, { say: "हाँ" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
     actsEn: [{ say: "Yes" }, { say: "Night" }, { say: "The first one" }, { say: "Yes" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
-    id: "returnnow", group: "Returning callers", title: "Book the return too", lang: "Hindi", phone: "98350 00001", channel: "call",
+    id: "returnnow", group: "Your ticket", title: "Book the return too", lang: "Hindi", phone: "98350 00001", channel: "call", personal: true,
     blurb: "After booking, gives the return date and books it in the same call.",
     acts: [
       { say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { say: "रात की" }, { say: "पहली वाली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
@@ -66,37 +66,37 @@ export const SCENARIOS: Scenario[] = [
     actsEn: [{ say: "Yes, I come back on 3 November" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
-    id: "nostation", group: "Edge cases", title: "No station: Kashmir", lang: "Hindi", phone: "98350 00001", channel: "call",
+    id: "nostation", group: "Tricky situations", title: "No station: Kashmir", lang: "Hindi", phone: "98350 00001", channel: "call",
     blurb: "Offers the nearest stations.",
     acts: [{ say: "नहीं, दिल्ली से कश्मीर जाना है" }, { say: "जम्मू तवी" }, { say: "पच्चीस दिसंबर" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "कोई भी" }, { say: "सुबह की" }],
     actsEn: [{ say: "No, I want to go from Delhi to Kashmir" }, { say: "Jammu Tawi" }, { say: "25 December" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Any" }, { say: "Morning" }],
   },
   {
-    id: "messy", group: "Edge cases", title: "Unsure caller", lang: "Hindi", phone: "99340 12345", channel: "call",
+    id: "messy", group: "Tricky situations", title: "Unsure caller", lang: "Hindi", phone: "99340 12345", channel: "call",
     blurb: "Says 'I don't know'. It guides with examples.",
     acts: [{ say: "गांव जाना है दिवाली पे" }, { say: "दरभंगा" }, { say: "पता नहीं" }, { say: "दिल्ली" },
       { say: "मैं, मेरी घरवाली और दो बच्चे" }, { say: "स्लीपर" }, { say: "कोई भी" }, { say: "रात की" }, { say: "कितने का है?" }, { say: "सस्ता वाला" }, { say: "हां" }],
     actsEn: [{ say: "I want to go home for Diwali" }, { say: "Darbhanga" }, { say: "I don't know" }, { say: "Delhi" }, { say: "Me, my wife and two kids" }, { say: "Sleeper" }, { say: "Any" }, { say: "Night" }, { say: "How much is it?" }, { say: "The cheapest one" }, { say: "Yes" }],
   },
   {
-    id: "noisy", group: "Edge cases", title: "Noisy station", lang: "Hindi / English", phone: "98100 00003", channel: "call",
+    id: "noisy", group: "Tricky situations", title: "Noisy station", lang: "Hindi / English", phone: "98100 00003", channel: "call",
     blurb: "Misheard place. Offers two to pick.",
     acts: [{ noise: true }, { say: "patna jana hai", conf: 0.4 }, { say: "patna jana hai", conf: 0.4 }, { keys: "1" }, { noise: false }, { say: "Delhi se kal, do log" }],
   },
   {
-    id: "payfail", group: "Edge cases", title: "Payment fails, then works", lang: "Hindi", phone: "98350 00001", channel: "call",
+    id: "payfail", group: "Tricky situations", title: "Payment fails, then works", lang: "Hindi", phone: "98350 00001", channel: "call",
     blurb: "The UPI payment fails. The seat is held and a new request is sent.",
     acts: [{ say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { say: "रात की" }, { say: "पहली वाली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: false }, { wait: 1500 }, { pay: true }],
     actsEn: [{ say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: false }, { wait: 1500 }, { pay: true }],
   },
   {
-    id: "human", group: "Edge cases", title: "Asks for a person", lang: "Hindi", phone: "98350 00001", channel: "call",
+    id: "human", group: "Tricky situations", title: "Asks for a person", lang: "Hindi", phone: "98350 00001", channel: "call",
     blurb: "Hands over to a human, with the conversation so far.",
     acts: [{ say: "मुझे किसी इंसान से बात करनी है" }],
     actsEn: [{ say: "I want to talk to a person" }],
   },
   {
-    id: "bengali", group: "Edge cases", title: "Bengali caller", lang: "Bengali", phone: "98300 00004", channel: "call",
+    id: "bengali", group: "Tricky situations", title: "Bengali caller", lang: "Bengali", phone: "98300 00004", channel: "call",
     blurb: "Greeted and answered in Bengali.",
     acts: [{ say: "আমি কলকাতা থেকে পাটনা যাব কাল, দুজন" }, { say: "sleeper" }, { say: "any" }, { say: "রাতের" }, { say: "প্রথম" }, { say: "হ্যাঁ" }],
   },

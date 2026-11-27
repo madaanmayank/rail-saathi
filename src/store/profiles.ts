@@ -43,6 +43,9 @@ export interface Callback {
 
 const KEY = "railsaathi.profiles.v1";
 
+// The visitor's own number: a booking made here is saved in this browser, so the product knows them on the next call.
+export const YOUR_PHONE = "98765 43210";
+
 export const DEMO_NUMBERS = [
   { phone: "98350 00001", label: "Ramesh, returning, Bihar" },
   { phone: "98350 00002", label: "Booking left halfway" },

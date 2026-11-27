@@ -90,7 +90,7 @@ export default function Desk({ c }: { c: Conversation }) {
         {!s && (
           <div className="desk-empty">
             <b>No forms. The caller just talks.</b>
-            <span>Pick a case, then watch or call.</span>
+            <span>Start the call and just talk.</span>
           </div>
         )}
         {s && s.task === "service" ? <ServiceView s={s} /> : SECTIONS.map((name, i) => (

@@ -7,11 +7,12 @@ import { berthSummary, classLabel, dateLabel, journeyCard, localNames, placeLabe
 import { hhmm, type Option } from "@/engine/rail";
 import { LANGS, type Lang } from "@/lang/languages";
 import { ui } from "@/lang/ui";
-import { SCENARIOS, useScenario, type Scenario } from "./Scenario";
+import { SCENARIOS, useScenario, type Act, type Scenario } from "./Scenario";
+import { Intro, Languages, Stepper, type Stage } from "./Walk";
 import { setNoise } from "@/voice/speech";
 import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import Desk, { FeaturePanel } from "./Desk";
-import { resetNumber } from "@/store/profiles";
+import { YOUR_PHONE, getProfile, resetNumber } from "@/store/profiles";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
 const STAGES = [
@@ -37,77 +38,124 @@ const NEED_LEN: Partial<Record<Step, number>> = { id_aadhaar: 12, id_otp: 6, id_
 export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversation) => React.ReactNode; liveLabel: string }) {
   const c = useConversation("call", "feature");
   const sc = useScenario(c);
-  const [selId, setSelId] = useState(SCENARIOS[0].id);
-  const [lang, setLang] = useState<"hi" | "en">("hi");
+  const [stage, setStage] = useState<Stage>("intro");
+  const [selId, setSelId] = useState("first");
+  const [lang, setLang] = useState<"hi" | "en">("en");
   const sel = SCENARIOS.find((x) => x.id === selId) ?? SCENARIOS[0];
   useEffect(() => { setNoise(c.noisy); return () => setNoise(false); }, [c.noisy]);
 
+  // The visitor's own record lives in this browser: what they book here is what the next cases look up, cancel or rebook.
+  const mine = getProfile(YOUR_PHONE);
+  const hasTicket = !!mine?.bookings.length;
+  const first = mine?.bookings[0]?.passengers.find((p) => !p.cancelled)?.name.split(" ")[0] ?? "Rohit";
+  const phoneOf = (x: Scenario) => (x.id === "first" || (x.personal && hasTicket) ? YOUR_PHONE : x.phone);
+  const named = (acts?: Act[]) => acts?.map((a) => ("say" in a ? { ...a, say: a.say.replace("{name}", first) } : a));
+  const playable = (x: Scenario): Scenario => ({ ...x, phone: phoneOf(x), acts: named(x.acts)!, actsEn: named(x.actsEn) });
+  const prepare = (x: Scenario) => { if (x.id === "first" && stage !== "try") resetNumber(YOUR_PHONE); else if (phoneOf(x) !== YOUR_PHONE) resetNumber(x.phone); };
+  const lang2 = sel.actsEn || sel.id === "first" ? lang : undefined;
+
+  const go = (to: Stage) => {
+    if (to === stage) return;
+    sc.stop(); c.reset();
+    if (to === "more") setSelId("status"); else if (to === "try") setSelId("first");
+    setStage(to);
+  };
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
-  const lang2 = sel.actsEn ? lang : undefined; // only cases with an English script follow the toggle
-  const watch = () => { resetNumber(sel.phone); void sc.play(sel, lang); };
-  const callMe = () => { sc.stop(); resetNumber(sel.phone); void c.begin(sel.phone, { lang: lang2, callback: sel.callback }); }; // a live call always cancels any demo script
+  const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback }); };
+  const watch = () => { prepare(sel); void sc.play(playable(sel), lang); };
+  const startFresh = () => { sc.stop(); c.reset(); resetNumber(YOUR_PHONE); setSelId("first"); setStage("try"); };
   const busy = !!sc.running || (!!c.session && c.active);
-  // In a live call, show what the caller in this case would say next, so anyone can play along.
+
+  // What to say next, so anyone can play along.
   const turns = c.lines.filter((l) => l.who === "user").length;
-  const cues = (lang === "en" && sel.actsEn ? sel.actsEn : sel.acts).flatMap((a) => ("say" in a ? [a.say] : "keys" in a && a.keys === "OTP" ? ["Say any 6 digits (the SMS code)"] : []));
+  const cues = (named(lang === "en" && sel.actsEn ? sel.actsEn : sel.acts) ?? []).flatMap((a) => ("say" in a ? [a.say] : "keys" in a && a.keys === "OTP" ? ["Say any 6 digits (the SMS code)"] : []));
   const cue = c.session && c.active && !sc.running ? cues[turns] : undefined;
+  const booked = !!c.session?.crm.some((n) => n.kind === "booking");
+
+  const langToggle = (label: string) => (
+    <div className="seg-wrap"><span>{label}</span>
+      <div className="seg" role="group" aria-label="Language">
+        {(["en", "hi"] as const).map((l) => <button key={l} className={lang === l ? "on" : ""} disabled={busy} onClick={() => setLang(l)}>{l === "hi" ? "हिन्दी" : "English"}</button>)}
+      </div>
+    </div>
+  );
+  const phone = <IPhone><CallApp c={c} scenario={sel} onStart={callMe} /></IPhone>;
 
   return (
     <main className="exp2">
-      <div className="exp-top">
-        <div>
-          <h1>Everything about your train journey, by talking.</h1>
-          <p>Book, check status, cancel, track. On any phone, in any language.</p>
-        </div>
-        <div className="exp-actions">
-          <div className="seg" role="group" aria-label="Language">
-            {(["hi", "en"] as const).map((l) => <button key={l} className={lang === l ? "on" : ""} disabled={busy} onClick={() => setLang(l)}>{l === "hi" ? "हिन्दी" : "English"}</button>)}
-          </div>
-          <span className="live-pill">{liveLabel}</span>
-        </div>
-      </div>
+      <Stepper stage={stage} onGo={go} />
 
-      <div className="exp-layout">
-        <aside className="cases" aria-label="Cases">
-          <div className="cases-h"><b>Cases</b></div>
-          {(["Start here", "Ticket help", "Returning callers", "We call you", "Edge cases"] as const).map((g) => (
-            <div key={g} className="case-group">
-              <h3>{g}</h3>
-              {SCENARIOS.filter((x) => x.group === g).map((x) => {
-                const n = SCENARIOS.indexOf(x) + 1;
-                const on = x.id === selId;
-                return (
-                  <div key={x.id} className={`case ${on ? "on" : ""}`}>
-                    <button className="case-main" onClick={() => choose(x.id)} disabled={!!sc.running && !on}>
-                      <span className="case-n">{n}</span>
-                      <span className="case-t"><b>{x.title}</b></span>
-                      <span className="case-l">{x.actsEn ? (lang === "en" ? "English" : "Hindi") : x.lang}</span>
-                    </button>
-                    {on && (
-                      <div className="case-open">
-                        <p>{x.blurb}</p>
-                        <div className="case-actions">
-                          {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button> : (
-                            <>
-                              <button className="btn-primary" onClick={callMe} disabled={busy}><PhoneIcon size={14} /> {x.callback ? "Receive call" : "Start call"}</button>
-                              <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch demo</button>
-                            </>
-                          )}
-                        </div>
+      {stage === "intro" && <Intro onNext={() => go("lang")} />}
+      {stage === "lang" && <Languages onNext={() => go("try")} />}
+
+      {stage === "try" && (
+        <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+          <header className="stage-head">
+            <div><h2>Book a ticket</h2><p>Say where you are going. Halfway, try another language.</p></div>
+            {langToggle("Start in")}
+          </header>
+          <div className="try-grid">
+            <section className="device-col">
+              {phone}
+              {cue && <div className="cue"><span>You could say</span><b>{cue}</b></div>}
+              {!c.session && <p className="fresh">{hasTicket ? <>You already have a record here. <button onClick={startFresh}>Start fresh</button> · </> : null}Prefer to watch? <button onClick={watch}>Play a demo</button></p>}
+            </section>
+            <section className="desk-col"><Desk c={c} /></section>
+          </div>
+          {booked && (
+            <motion.div className="done-bar" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+              <div><b>Ticket booked.</b><span>A record was saved in this browser, so it knows you next time.</span></div>
+              <button className="btn-primary" onClick={() => go("more")}>See what else it can do</button>
+            </motion.div>
+          )}
+        </motion.div>
+      )}
+
+      {stage === "more" && (
+        <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+          <header className="stage-head">
+            <div><h2>What else it handles</h2><p>{hasTicket ? "These use the ticket you just booked." : "Book a ticket first, and these use yours."}</p></div>
+            {langToggle("Language")}
+          </header>
+          <div className="exp-layout">
+            <aside className="cases" aria-label="Cases">
+              {(["Your ticket", "We call you", "Tricky situations"] as const).map((g) => (
+                <div key={g} className="case-group">
+                  <h3>{g}</h3>
+                  {SCENARIOS.filter((x) => x.group === g).map((x) => {
+                    const on = x.id === selId;
+                    return (
+                      <div key={x.id} className={`case ${on ? "on" : ""}`}>
+                        <button className="case-main" onClick={() => choose(x.id)} disabled={!!sc.running && !on}>
+                          <span className="case-t"><b>{x.title}</b></span>
+                        </button>
+                        {on && (
+                          <div className="case-open">
+                            <p>{x.blurb}</p>
+                            <div className="case-actions">
+                              {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button> : (
+                                <>
+                                  <button className="btn-primary" onClick={callMe} disabled={busy}><PhoneIcon size={14} /> {x.callback ? "Receive call" : "Start call"}</button>
+                                  <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch demo</button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </aside>
-        <section className="device-col">
-          <IPhone><CallApp c={c} scenario={sel} onStart={callMe} /></IPhone>
-          {cue && <div className="cue"><span>Your turn</span><b>{cue}</b></div>}
-        </section>
-        <section className="desk-col"><Desk c={c} /><FeaturePanel c={c} /></section>
-      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </aside>
+            <section className="device-col">
+              {phone}
+              {cue && <div className="cue"><span>You could say</span><b>{cue}</b></div>}
+            </section>
+            <section className="desk-col"><Desk c={c} /><FeaturePanel c={c} /></section>
+          </div>
+        </motion.div>
+      )}
       {drawer(c)}
     </main>
   );
@@ -260,9 +308,9 @@ function Idle({ scenario, onCall }: { scenario: Scenario; onCall: () => void }) 
         <h2>Rail Saathi</h2>
       </div>
       <div className="idle-case">
-        <span>Case</span>
+        <span>{scenario.id === "first" ? "You" : "Case"}</span>
         <b>{scenario.title}</b>
-        <small>{scenario.callback ? "Rail Saathi calls them" : scenario.lang}</small>
+        <small>{scenario.callback ? "Rail Saathi calls them" : scenario.id === "first" ? "Your record is saved in this browser" : scenario.lang}</small>
       </div>
       <button className="big-call" onClick={onCall}><PhoneIcon size={22} /> {scenario.callback ? "Receive call" : "Start call"}</button>
     </div>
