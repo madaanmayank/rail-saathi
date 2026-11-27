@@ -514,3 +514,31 @@ body { background: radial-gradient(1200px 500px at 50% -200px, #ffffff 0%, var(-
 .case { background: var(--surface); box-shadow: 0 0 0 1px var(--hair-2); margin-bottom: 7px; border-radius: 12px; }
 .case:not(.on):hover { box-shadow: 0 0 0 1px var(--ink-3); background: var(--surface); }
 .case.on { box-shadow: 0 0 0 1.5px var(--ink), 0 14px 30px -20px rgba(0, 0, 0, 0.35); }
+
+/* call screen: quiet transcript, controls anchored low */
+.call-head { padding: 4px 18px 6px; }
+.call-hero { gap: 12px; }
+.orb { width: 96px; height: 96px; font-size: 42px; }
+.call-caption { padding: 6px 22px 10px; min-height: 0; }
+.call-caption .you { font-size: 11.5px; color: var(--ink-3); margin-bottom: 3px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.call-caption .bot { font-size: 15px; line-height: 1.45; font-weight: 500; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.call-controls { margin-top: auto; gap: 8px; padding: 10px 18px 24px; }
+.ctrl-row { gap: 22px; align-items: flex-end; }
+.ctrl-circle { width: 46px; height: 46px; background: rgba(120, 120, 128, 0.12); }
+.ctrl-label { font-size: 10.5px; color: var(--ink-3); }
+.speak { width: 64px; height: 64px; background: var(--graphite); box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.55); }
+.speak.on { background: var(--accent); box-shadow: 0 10px 24px -10px rgba(58, 79, 209, 0.7); }
+.speak.on::after { border-color: var(--accent); }
+.state-line { font-size: 12px; color: var(--ink-3); min-height: 16px; }
+.end { width: auto; min-width: 150px; height: 44px; border-radius: 22px; padding: 0 22px; background: #ec4a3f; transform: none; display: inline-flex; gap: 8px; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; }
+.end svg { transform: rotate(135deg); }
+
+/* the wave is the caller's voice: still while the bot talks or the line is quiet */
+.wave2 i { transition: height .2s, opacity .2s, background .2s; }
+.wave2 i:not(.on) { animation: none; height: 4px; opacity: 0.35; }
+/* narrow windows: stack the list above the phone instead of floating over it (must come last to win) */
+@media (max-width: 1060px) {
+  .exp-layout { grid-template-columns: 1fr; }
+  .cases { position: static; max-height: none; overflow: visible; margin: 0; padding: 0; }
+  .device-col { justify-self: center; }
+}

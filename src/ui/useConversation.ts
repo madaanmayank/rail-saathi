@@ -45,6 +45,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   const [interim, setInterim] = useState("");
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
+  const [talking, setTalking] = useState(false); // the caller is speaking right now (not just the mic being open)
   const [busy, setBusy] = useState(false);
   const [events, setEvents] = useState<ServiceEvent[]>([]);
   const [muted, setMuted] = useState(false);
@@ -125,7 +126,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   const openLine = async (lang: string): Promise<boolean> => {
     if (!liveSupported() || !getHealth().stt || getMode() === "mock") return false;
     const l = new LiveLine({
-      onSpeechStart: () => { if (silenceTimer.current) clearTimeout(silenceTimer.current); setListening(true); },
+      onSpeechStart: () => { if (silenceTimer.current) clearTimeout(silenceTimer.current); setListening(true); setTalking(true); },
       onPartial: (t) => {
         setInterim(t);
         // Barge-in: the caller is really talking (not our own voice leaking back), so stop speaking.
@@ -134,6 +135,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
       onFinal: (t) => {
         setInterim("");
         setListening(false);
+        setTalking(false);
         if (looksLikeEcho(t)) { report("Ignored own voice", "live", t.slice(0, 40)); return; }
         nudged.current = false;
         if (busyRef.current) { pendingText.current = (pendingText.current + " " + t).trim(); return; }
@@ -161,16 +163,18 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     setInterim("");
     let gotFinal = false;
     listen(s.lang, {
-      onInterim: (t) => setInterim(t),
+      onInterim: (t) => { setInterim(t); setTalking(!!t.trim() && t !== "…"); },
       onFinal: (t, c) => {
         gotFinal = true;
         setListening(false);
+        setTalking(false);
         setInterim("");
         if (looksLikeEcho(t)) { report("Ignored own voice", "mock", t.slice(0, 40)); startListening(); return; }
         void sendText(t, noisyRef.current ? Math.min(c, 0.45) : c);
       },
       onEnd: () => {
         setListening(false);
+        setTalking(false);
         setInterim("");
         // Nothing heard: keep the line open. After the first long silence, gently ask again once; then just keep listening.
         if (gotFinal || !alive.current || !handsFreeRef.current || busyRef.current) return;
@@ -195,6 +199,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     stopSpeaking();
     stopListening();
     setListening(false);
+    setTalking(false);
     push("user", text);
     setBusy(true);
     if (silenceTimer.current) clearTimeout(silenceTimer.current);
@@ -260,7 +265,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     alive.current = false;
     sRef.current = null;
     busyRef.current = false;
-    setSession(null); setLines([]); setEvents([]); setListening(false); setSpeaking(false); setBusy(false); setInterim("");
+    setSession(null); setLines([]); setEvents([]); setListening(false); setTalking(false); setSpeaking(false); setBusy(false); setInterim("");
   }, []);
 
   const approveDigilocker = useCallback(async () => {
@@ -290,7 +295,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   useEffect(() => () => { stopSpeaking(); stopListening(); line?.close(); line = null; }, []);
 
   return {
-    micError, session, lines, interim, speaking, listening, busy, events, muted, setMuted, handsFree, setHandsFree, noisy, setNoisy,
+    micError, session, lines, interim, speaking, listening, talking, busy, events, muted, setMuted, handsFree, setHandsFree, noisy, setNoisy,
     begin, end, reset, sendText, sendDigits, startListening, stopListening: () => { stopListening(); setListening(false); }, approveDigilocker, pay, waSend,
     active: alive.current, langName: session ? LANGS[session.lang].native : "",
   };

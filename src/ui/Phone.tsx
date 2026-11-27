@@ -183,7 +183,7 @@ function CallApp({ c, scenario, onStart }: { c: Conversation; scenario: Scenario
 
       <div className="call-hero">
         <div className={`orb ${c.speaking ? "speaking" : c.listening ? "listening" : ""}`}><span>🚆</span></div>
-        <div className="wave2" aria-hidden>{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.05}s` }} className={c.speaking || c.listening ? "on" : ""} />)}</div>
+        <div className="wave2" aria-hidden>{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.05}s` }} className={c.talking ? "on" : ""} />)}</div>
       </div>
       <div className="call-caption">
         {lastUser && <p className="you">{T.youSaid}: “{lastUser.text}”</p>}
@@ -217,7 +217,7 @@ function CallApp({ c, scenario, onStart }: { c: Conversation; scenario: Scenario
               <CtrlBtn label={T.keyboard} active={typing} onClick={() => setTyping(!typing)}><span className="aa">Aa</span></CtrlBtn>
             </div>
             <div className="state-line">{state || T.talk}</div>
-            <button className="end" onClick={() => c.end()} aria-label={T.hangup}><PhoneIcon size={24} /></button>
+            <button className="end" onClick={() => c.end()} aria-label={T.hangup}><PhoneIcon size={18} /><span>{T.hangup}</span></button>
           </>
         ) : (
           <div className="ctrl-row">
