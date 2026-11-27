@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  digilockerApproved, handle, leaveForWhatsApp, newSession, paymentDone, start,
+  digilockerApproved, handle, leaveForWhatsApp, newSession, paymentDone, startAsync,
   type Channel, type Session, type Turn,
 } from "@/dialog/engine";
 import { listen, speak as browserOrRestSpeak, stopListening, stopSpeaking as stopRestSpeaking } from "@/voice/speech";
@@ -235,7 +235,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     nudged.current = false;
     line?.close(); line = null;
     if (channel === "call") await openLine(s.lang);
-    await sayTurn(start(s));
+    await sayTurn(await startAsync(s));
   }, [device, channel]);
 
   const end = useCallback(() => {

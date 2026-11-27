@@ -17,9 +17,9 @@ export type Step =
   | "greet" | "resume_q" | "returning_q" | "collect" | "confirm_place" | "pref" | "options" | "alt" | "tatkal_q"
   | "pax_saved_q" | "digilocker_q" | "digilocker_wait" | "pax_name" | "pax_age" | "pax_gender" | "readback" | "change"
   | "pin" | "paying" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard"
-  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q";
+  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth";
 
-export interface Slots { from?: string; to?: string; date?: string; pax?: number; lower?: boolean; cls?: ClassCode; time?: TimeOfDay | "any"; kind?: TrainKind }
+export interface Slots { from?: string; to?: string; date?: string; pax?: number; lower?: boolean; cls?: ClassCode; berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; time?: TimeOfDay | "any"; kind?: TrainKind }
 
 export interface WaMessage { id: string; from: "bot" | "user"; text: string; kind?: "ticket" | "pay" | "digilocker" | "voice" | "tatkal" | "resume"; at: number; voice?: boolean }
 
@@ -237,6 +237,8 @@ function expecting(s: Session): string {
     case "pax_gender": return "gender";
     case "pin": case "id_pin1": case "id_pin2": return "pin";
     case "id_aadhaar": return "aadhaar";
+    case "cls": return "class";
+    case "berth": return "berth";
     case "id_confirm": case "wl_q": case "retry_q": return "yesno";
     case "id_otp": return "otp";
     case "region_pick": return "choice";
@@ -326,17 +328,31 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
 // Steps where the exact wording matters (identity, read-back, money, cancellation): never rephrased.
 const FIXED_WORDING: Step[] = ["id_confirm", "id_otp", "id_aadhaar", "id_pin1", "id_pin2", "pin", "readback", "paying", "wa_cancel_q", "digilocker_wait"];
 
+// Fixed lines (identity, read-back) are translated once per language and remembered.
+const TRANSLATED = new Map<string, string[]>();
+// Bengali, Tamil, Devanagari and other native digits to 0-9, so "৩ এসি" still matches "3".
+function toAsciiDigits(text: string): string {
+  return text.replace(/[\u0966-\u096F\u09E6-\u09EF\u0BE6-\u0BEF\u0C66-\u0C6F\u0CE6-\u0CEF\u0AE6-\u0AEF\u0A66-\u0A6F]/g, (c) => String((c.charCodeAt(0) & 0xff) - ((c.charCodeAt(0) & 0x80) ? 0xe6 : 0x66)));
+}
+
 async function naturalise(s: Session, turn: Turn, userText: string): Promise<string[]> {
-  if (!turn.say.length || turn.natural || turn.end || FIXED_WORDING.includes(s.step)) return turn.say;
+  // Hindi and English have complete scripts. Every other language has gaps, so the model also says it in the caller's own language.
+  const foreign = s.lang !== "hi" && s.lang !== "en";
+  const fixed = FIXED_WORDING.includes(s.step);
+  const mode = fixed ? (foreign ? "translate" : null) : turn.end && !foreign ? null : "speak";
+  if (!turn.say.length || turn.natural || !mode) return turn.say;
   if (!getHealth().llm || getMode() === "mock") return turn.say;
   const facts = turn.say;
   const numbers = facts.join(" ").match(/\d+/g) ?? [];
+  const cacheKey = mode === "translate" ? `${s.lang}|${facts.join("|")}` : "";
+  const hit = cacheKey ? TRANSLATED.get(cacheKey) : undefined;
+  if (hit) return hit;
   const live = async () => {
     const r = await fetch("/api/speak", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        lang: s.lang, step: s.step, expecting: expecting(s), facts, lastUser: userText, context: contextLine(s), history: s.log.slice(0, -1),
+        lang: s.lang, target: `${LANGS[s.lang].name} (${LANGS[s.lang].native})`, mode, step: s.step, expecting: expecting(s), facts, lastUser: userText, context: contextLine(s), history: s.log.slice(0, -1),
         caller: s.profile.name ? `${s.profile.name}, returning caller from ${s.region}` : `new caller from ${s.region}`,
       }),
     });
@@ -344,12 +360,20 @@ async function naturalise(s: Session, turn: Turn, userText: string): Promise<str
     const { text } = await r.json();
     const out = String(text ?? "").trim();
     // Guard: nothing may be lost or invented. Every number must survive, and it must not balloon.
-    if (!out || numbers.some((n) => !out.includes(n)) || out.length > facts.join(" ").length * 2.2 + 80) throw new Error("rejected rewrite");
+    const ascii = toAsciiDigits(out);
+    if (!out || numbers.some((n) => !ascii.includes(n)) || out.length > facts.join(" ").length * 1.7 + 50) throw new Error("rejected rewrite");
     return [out];
   };
-  const out = await attempt("Conversation model", live, () => facts, 4500, true);
-  if (out !== facts) report("Conversation model", "live", "Rephrased naturally, facts checked");
+  const out = await attempt("Conversation model", live, () => facts, 8000, true);
+  if (out !== facts) { report("Conversation model", "live", foreign ? `Said in ${LANGS[s.lang].name}, facts checked` : "Rephrased naturally, facts checked"); if (cacheKey) TRANSLATED.set(cacheKey, out); }
   return out;
+}
+
+// The opening line of a call, in the caller's own language.
+export async function startAsync(s: Session): Promise<Turn> {
+  const turn = start(s);
+  turn.say = await naturalise(s, turn, "");
+  return turn;
 }
 
 function lowConfidence(s: Session): Turn {
@@ -382,7 +406,7 @@ function offerNearby(s: Session, n: NonNullable<Parsed["nearby"]>): Turn {
 }
 
 // The caller changes their mind ("nahi, Lucknow jaana hai", "date badalni hai") at any point before payment.
-const AFTER_TRIP: Step[] = ["retry_q", "pref", "options", "alt", "tatkal_q", "wl_q", "pax_saved_q", "digilocker_q", "pax_name", "pax_age", "pax_gender", "readback", "change", "confirm_place", "region_pick", "collect"];
+const AFTER_TRIP: Step[] = ["cls", "berth", "retry_q", "pref", "options", "alt", "tatkal_q", "wl_q", "pax_saved_q", "digilocker_q", "pax_name", "pax_age", "pax_gender", "readback", "change", "confirm_place", "region_pick", "collect"];
 async function tripChange(s: Session, p: Parsed): Promise<Turn | null> {
   if (!AFTER_TRIP.includes(s.step)) return null;
   const lu = (s.lastUser ?? "").toLowerCase();
@@ -428,6 +452,8 @@ function help(s: Session): Turn {
   const key: StringKey | null =
     s.step === "collect" || s.step === "greet" ? (!s.slots.to ? "help_to" : !s.slots.from ? "help_from" : !s.slots.date ? "help_date" : "help_pax")
     : s.step === "pref" ? "help_pref"
+    : s.step === "cls" ? "help_class"
+    : s.step === "berth" ? "help_berth"
     : s.step === "options" || s.step === "region_pick" || s.step === "confirm_place" ? "help_choice"
     : s.step === "pax_name" ? "help_name"
     : s.step === "pax_age" ? "help_age"
@@ -459,6 +485,8 @@ export function reprompt(s: Session): Turn {
     case "greet": case "collect": return nextQuestion(s);
     case "returning_q": case "resume_q": return start({ ...s, step: "greet" } as Session);
     case "pref": return say(s, "ask_pref");
+    case "cls": return say(s, "ask_class");
+    case "berth": return say(s, "ask_berth");
     case "options": return presentOptions(s, false);
     case "alt": return altLine(s);
     case "pax_name": return say(s, s.passengers.length ? "pax_next" : "pax_name");
@@ -481,7 +509,7 @@ export function reprompt(s: Session): Turn {
 }
 
 function mergeSlots(s: Session, p: Parsed) {
-  for (const k of ["from", "to", "date", "pax", "lower", "cls", "time", "kind"] as const) {
+  for (const k of ["from", "to", "date", "pax", "lower", "cls", "berth", "time", "kind"] as const) {
     if (p[k] !== undefined && p[k] !== null) (s.slots as Record<string, unknown>)[k] = p[k];
   }
   if (p.from || p.to || p.date || p.pax) report("Understood", p.source === "llm" ? "live" : "mock", describeSlots(s.slots));
@@ -613,6 +641,19 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       const c = p.choice ?? (p.to && s.placeCandidates?.includes(p.to) ? s.placeCandidates.indexOf(p.to) + 1 : undefined);
       if (!c || !s.placeCandidates?.[c - 1]) return null;
       s.slots[s.placeSlot!] = s.placeCandidates[c - 1];
+      s.step = "collect";
+      return nextQuestion(s);
+    }
+    case "cls": {
+      mergeSlots(s, p);
+      if (!s.slots.cls) { if (["anyone", "yes", "dontknow", "cheapest"].includes(p.intent)) s.slots.cls = "SL"; else return null; }
+      feat(s, "seat", `Asked the class and berth, not assumed: ${classLabel(s.slots.cls)}.`);
+      s.step = "collect";
+      return nextQuestion(s);
+    }
+    case "berth": {
+      mergeSlots(s, p);
+      if (!s.slots.berth) { if (["anyone", "yes", "dontknow"].includes(p.intent)) s.slots.berth = "any"; else return null; }
       s.step = "collect";
       return nextQuestion(s);
     }
@@ -813,6 +854,9 @@ function nextQuestion(s: Session): Turn {
   }
   if (!sl.date) return say(s, "ask_date");
   if (!sl.pax) return say(s, "ask_pax");
+  if (!sl.cls) { s.step = "cls"; return say(s, "ask_class"); }
+  if (sl.lower && !sl.berth) sl.berth = "LB"; // an elderly parent or a stated need: lower berth, no need to ask
+  if (!sl.berth && sl.cls !== "CC") { s.step = "berth"; return say(s, "ask_berth"); }
   if (!sl.time && !sl.kind) { s.step = "pref"; return say(s, "ask_pref"); }
   return runSearch(s);
 }
@@ -964,6 +1008,22 @@ function total(s: Session): number {
   return (s.chosen?.fare ?? 0) * Math.max(1, s.passengers.length);
 }
 
+const CLASS_WORDS: Record<string, Record<ClassCode, string>> = {
+  hi: { SL: "स्लीपर", "3A": "थ्री एसी", "2A": "टू एसी", "1A": "फर्स्ट एसी", CC: "चेयर कार" },
+  en: { SL: "Sleeper", "3A": "Third AC", "2A": "Second AC", "1A": "First AC", CC: "Chair Car" },
+};
+const BERTH_WORDS: Record<string, Record<string, string>> = {
+  hi: { LB: "नीचे वाली बर्थ", MB: "बीच वाली बर्थ", UB: "ऊपर वाली बर्थ", SL: "साइड लोअर बर्थ", SU: "साइड अपर बर्थ", any: "बर्थ जो मिल जाए" },
+  en: { LB: "lower berth", MB: "middle berth", UB: "upper berth", SL: "side lower berth", SU: "side upper berth", any: "any berth" },
+};
+function seatWords(s: Session, o: Option, lowerWanted: boolean): string {
+  const k = s.lang === "en" ? "en" : "hi";
+  const cls = CLASS_WORDS[k][o.cls];
+  if (o.cls === "CC") return cls;
+  const b = lowerWanted ? "LB" : s.slots.berth ?? "any";
+  return `${cls}, ${BERTH_WORDS[k][b]}`;
+}
+
 function readback(s: Session): Turn {
   const o = s.chosen!;
   const wasReady = s.step === "readback";
@@ -975,7 +1035,7 @@ function readback(s: Session): Turn {
     from: placeLabel(o.from, s.lang),
     to: placeLabel(o.to, s.lang),
     pax: t(s.lang, "people", { n: s.passengers.length }),
-    berth: lowerWanted ? t(s.lang, "berth_lower") : statusText(o, s.lang),
+    berth: seatWords(s, o, lowerWanted),
     total: total(s),
   }));
 }
@@ -989,14 +1049,15 @@ function startPayment(s: Session): Turn {
 }
 
 const BERTH_TYPES = ["SU", "LB", "MB", "UB", "LB", "MB", "UB", "SL"];
-function allocate(o: Option, pax: Passenger[]): BookedPassenger[] {
+function allocate(o: Option, pax: Passenger[], want?: string): BookedPassenger[] {
   const coachPrefix = o.cls === "SL" ? "S" : o.cls === "3A" ? "B" : o.cls === "2A" ? "A" : o.cls === "1A" ? "H" : "C";
   const avail = o.avail;
   const coach = `${coachPrefix}${1 + (Number(o.train.number) % 7)}`;
   let berth = 9 + (Number(o.train.number.slice(-2)) % 40);
   return pax.map((p, i) => {
     if (avail.status === "AVL") {
-      if (p.lower) { while (BERTH_TYPES[berth % 8] !== "LB") berth++; }
+      const prefer = p.lower ? "LB" : want && want !== "any" ? want : undefined;
+      if (prefer && o.cls !== "CC") { let guard = 0; while (BERTH_TYPES[berth % 8] !== prefer && guard++ < 16) berth++; }
       const b = berth++;
       return { ...p, coach, berth: b, berthType: BERTH_TYPES[b % 8], status: "CNF" };
     }
@@ -1009,7 +1070,7 @@ export function paymentDone(s: Session, ok: boolean): Turn {
   if (s.step !== "paying") return { say: [] };
   if (!ok) { report("Payment failed", "mock", "New link sent"); return say(s, "pay_failed"); }
   const o = s.chosen!;
-  const passengers = allocate(o, s.passengers);
+  const passengers = allocate(o, s.passengers, s.slots.berth);
   const b: Booking = {
     pnr: pnr(), trainNumber: o.train.number, trainName: o.train.name, date: o.date, from: o.from, to: o.to, bookFrom: o.bookFrom, bookTo: o.bookTo,
     depMin: o.depMin, arrMin: o.arrMin, cls: o.cls, quota: o.quota, farePer: o.fare, total: total(s), passengers, createdAt: Date.now(),

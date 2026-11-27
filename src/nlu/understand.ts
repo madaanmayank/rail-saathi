@@ -30,6 +30,7 @@ function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   if (p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date)) out.date = p.date;
   for (const k of ["pax", "choice", "age"] as const) if (typeof p[k] === "number" && p[k] > 0 && p[k] < 120) out[k] = p[k];
   if (typeof p.lower === "boolean") out.lower = p.lower || rules.lower;
+  if (["LB", "MB", "UB", "SL", "SU", "any"].includes(p.berth)) out.berth = p.berth; else if (rules.berth) out.berth = rules.berth;
   if (p.cls && ["SL", "3A", "2A", "1A", "CC"].includes(p.cls)) out.cls = p.cls;
   if (p.time && ["morning", "afternoon", "evening", "night", "any"].includes(p.time)) out.time = p.time;
   if (p.kind && ["any", "rajdhani", "fast"].includes(p.kind)) out.kind = p.kind;

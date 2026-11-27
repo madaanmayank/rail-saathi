@@ -31,6 +31,7 @@ export interface Parsed {
   relations?: { rel: string; gender: "M" | "F"; senior: boolean; child: boolean }[];
   self?: boolean; // caller included themselves ("main", "hum")
   digits?: string; // a long number said aloud (Aadhaar)
+  berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; // berth preference
   nearby?: { label: string; ids: string[]; slot: "to" | "from" }; // a place with no station: the nearest railheads
   reply?: string; // Claude's own answer to a question, small talk or a mishearing, ending with the current question
   source: "rules" | "llm";
@@ -308,6 +309,15 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   if (expecting === "yesno" && /^\s*1\s*$/.test(text)) out.intent = "yes";
   if (expecting === "yesno" && /^\s*2\s*$/.test(text)) out.intent = "no";
 
+  // Berth preference: lower, middle, upper, side lower, side upper, or "any".
+  if (has(text, ["side lower", "साइड लोअर", "साइड वाली नीचे", "साइड नीचे"])) out.berth = "SL";
+  else if (has(text, ["side upper", "साइड अपर", "साइड ऊपर"])) out.berth = "SU";
+  else if (has(text, ["middle", "मिडिल", "बीच वाली", "बीच की", "बीच में", "बिच"])) out.berth = "MB";
+  else if (has(text, ["upper", "अपर", "ऊपर", "उपर"])) out.berth = "UB";
+  else if (has(text, ["lower", "लोअर", "नीचे", "निचली", "niche", "neeche"])) out.berth = "LB";
+  else if (expecting === "berth" && has(text, ["any", "koi bhi", "कोई भी", "कोई भी चलेगी", "जो मिले", "जो भी मिल", "कुछ भी"])) out.berth = "any";
+  if (out.berth === "LB") out.lower = true;
+  if (out.berth && out.intent === "unknown") out.intent = "choose";
   // "Kashmir", "Shimla", "Goa": no station of their own. Offer the nearest ones instead of asking for "a station".
   const poi = nearbyFor(text);
   if (poi) { out.nearby = { label: lang === "en" ? (/[a-z]/i.test(poi.said) ? poi.said : poi.poi.en) : /[\u0900-\u097F]/.test(poi.said) ? poi.said : poi.poi.hi, ids: poi.poi.ids, slot: poi.slot }; if (poi.slot === "to") out.to = undefined; else out.from = undefined; }

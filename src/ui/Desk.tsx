@@ -136,7 +136,8 @@ function renderSection(i: number, s: Session, c: Conversation) {
           <Field label="Date" value={sl.date ? dateLabel(sl.date, "en") : ""} live={live && ask === "date"} />
           <Field label="Travellers" value={sl.pax ?? ""} live={live && ask === "pax"} />
           <Field label="Time" value={t} live={live && s.step === "pref"} />
-          <Field label="Berth" value={sl.lower ? "Lower berth" : sl.cls ? classLabel(sl.cls) : "Sleeper"} />
+          <Field label="Class" value={sl.cls ? classLabel(sl.cls) : ""} live={live && s.step === "cls"} />
+          <Field label="Berth" value={sl.berth ? ({ LB: "Lower", MB: "Middle", UB: "Upper", SL: "Side lower", SU: "Side upper", any: "Any" } as Record<string, string>)[sl.berth] : sl.cls === "CC" ? "Chair seat" : ""} live={live && s.step === "berth"} />
         </div>
       </>
     );
