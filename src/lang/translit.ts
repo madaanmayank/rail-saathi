@@ -19,7 +19,7 @@ const WORDS: Record<string, string> = {
   panipat: "पानीपत", jaipur: "जयपुर", indore: "इंदौर", bhopal: "भोपाल", kanpur: "कानपुर", agra: "आगरा", mathura: "मथुरा", pune: "पुणे", surat: "सूरत",
   bareilly: "बरेली", saryu: "सरयू", chhattisgarh: "छत्तीसगढ़", kurukshetra: "कुरुक्षेत्र", orissa: "ओडिशा", odisha: "ओडिशा", barmer: "बाड़मेर",
   karnavati: "कर्णावती", mahabodhi: "महाबोधि", kalindi: "कालिंदी", shan: "शान", yamuna: "यमुना", hisar: "हिसार", bathinda: "बठिंडा", firozpur: "फ़िरोज़पुर", haridwar: "हरिद्वार", dehradun: "देहरादून", ajmer: "अजमेर", jodhpur: "जोधपुर", udaipur: "उदयपुर", raipur: "रायपुर", ranchi: "रांची",
-  dhanbad: "धनबाद", jamshedpur: "जमशेदपुर", allahabad: "इलाहाबाद", prayagraj: "प्रयागराज", meerut: "मेरठ", moradabad: "मुरादाबाद", saharanpur: "सहारनपुर",
+  pathankot: "पठानकोट", siliguri: "सिलीगुड़ी", jalpaiguri: "जलपाईगुड़ी", madgaon: "मडगांव", vasco: "वास्को", gama: "गामा", da: "द", coimbatore: "कोयंबटूर", ernakulam: "एर्नाकुलम", bhubaneswar: "भुवनेश्वर", gaya: "गया", dhanbad: "धनबाद", jamshedpur: "जमशेदपुर", allahabad: "इलाहाबाद", prayagraj: "प्रयागराज", meerut: "मेरठ", moradabad: "मुरादाबाद", saharanpur: "सहारनपुर",
 };
 
 const CONS: [string, string][] = [

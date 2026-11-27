@@ -33,7 +33,7 @@ export function namedLanguage(text: string): Lang | null {
   return null;
 }
 
-const MARATHI = /(आहे|आहेत|जायचे|जायचंय|पाहिजे|किती|कुठे|मला|आम्ही|उद्या|नाही|हो\b)/;
+const MARATHI = /(आहे|आहेत|जायचे|जायचंय|पाहिजे|किती|कुठे|आम्ही|उद्या|(^|\s)(मला|नाही|हो)(\s|$))/;
 const BHOJPURI = /(बा\b|बानी|हवे|जाए के|जाये के|हमनी|रउआ|का हो|बाड़ी|बाड़े|जाइब|चाहीं)/;
 const HINGLISH = /\b(jaana|jana|hai|hain|kal|parso|log|mujhe|humein|chahiye|nahi|haan|ji|kahan|se|tak|wali|waala|neeche|upar|ki|ka|ke|koi|bhi|chalegi|chalega|karo|kya|hua|mera|meri|raat|subah|dopahar|shaam|doosri|pehli|teesri|theek|wala)\b/i;
 

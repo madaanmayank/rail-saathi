@@ -1,7 +1,7 @@
 // What Rail Saathi does for the caller, named so a viewer can see each one fire during a call.
 export type FeatureId =
   | "language" | "identity" | "remember" | "resume" | "understand" | "change" | "home"
-  | "nearby" | "dates" | "otherclass" | "tatkal" | "waitlist" | "passengers" | "digilocker" | "upi" | "whatsapp" | "service";
+  | "nearby" | "dates" | "otherclass" | "tatkal" | "waitlist" | "passengers" | "digilocker" | "upi" | "whatsapp" | "service" | "proximity";
 
 export const FEATURES: { id: FeatureId; title: string; what: string }[] = [
   { id: "language", title: "Speaks your language", what: "Starts in the language of the number's region, then switches to the language the caller speaks." },
@@ -11,6 +11,7 @@ export const FEATURES: { id: FeatureId; title: string; what: string }[] = [
   { id: "understand", title: "Understands messy speech", what: "Mixed languages, everything in one sentence, mishearings and side questions, answered in plain words." },
   { id: "change", title: "Change your mind anytime", what: "New destination, date or people at any step. It updates and carries on." },
   { id: "home", title: "Knows 'home'", what: "\"Gaon jaana hai\" or a state name gets the nearest big stations from the caller's region." },
+  { id: "proximity", title: "Places without a station", what: "Say Kashmir, Shimla or Goa: it offers the nearest railway stations instead of asking for one." },
   { id: "nearby", title: "Nearby station", what: "No seat to the station asked? Get off at a nearby one, book till a further one, or board from an earlier one." },
   { id: "dates", title: "Nearby dates", what: "No seat that day? Checks one or two days earlier or later." },
   { id: "otherclass", title: "Other class", what: "Offers 3AC or Sleeper if that is where the seats are." },

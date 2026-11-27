@@ -56,6 +56,8 @@ export interface Session {
   otpTries: number;
   pinDraft?: string;
   regionChoices?: string[];
+  regionSlot?: "to" | "from";
+  regionPlace?: string;
   relations: NonNullable<Parsed["relations"]>;
   sms?: { text: string; at: number };
   kyc?: Passenger & { last4: string };
@@ -331,6 +333,22 @@ function lowConfidence(s: Session): Turn {
   return help(s);
 }
 
+// "Kashmir", "Shimla": no station there. Offer the nearest railheads, or take the only one and say how to get on from it.
+function offerNearby(s: Session, n: NonNullable<Parsed["nearby"]>): Turn {
+  const slot = n.slot;
+  s.slots[slot] = undefined;
+  s.chosen = undefined; s.options = []; s.alts = [];
+  const names = n.ids.map((id) => placeLabel(id, s.lang));
+  feat(s, "proximity", `"${n.label}" has no station of its own. Nearest railheads: ${n.ids.map((id) => placeLabel(id, "en")).join(", ")}.`);
+  report("Nearest stations offered", "live", `${n.label}: ${n.ids.map((id) => placeLabel(id, "en")).join(", ")}`);
+  if (n.ids.length === 1) {
+    s.slots[slot] = n.ids[0]; s.step = "collect";
+    return join(say(s, "near_one", { place: n.label, a: names[0] }), nextQuestion(s));
+  }
+  s.regionChoices = n.ids; s.regionSlot = slot; s.regionPlace = n.label; s.step = "region_pick";
+  return n.ids.length === 2 ? say(s, "near_pick2", { place: n.label, a: names[0], b: names[1] }) : say(s, "near_pick", { place: n.label, a: names[0], b: names[1], c: names[2] });
+}
+
 // The caller changes their mind ("nahi, Lucknow jaana hai", "date badalni hai") at any point before payment.
 const AFTER_TRIP: Step[] = ["retry_q", "pref", "options", "alt", "tatkal_q", "wl_q", "pax_saved_q", "digilocker_q", "pax_name", "pax_age", "pax_gender", "readback", "change", "confirm_place", "region_pick", "collect"];
 async function tripChange(s: Session, p: Parsed): Promise<Turn | null> {
@@ -338,6 +356,8 @@ async function tripChange(s: Session, p: Parsed): Promise<Turn | null> {
   const lu = (s.lastUser ?? "").toLowerCase();
   const wantsChange = p.intent === "change" || /badal|बदल|change|galat|गलत|nahi.*jaana|नहीं.*जाना|instead|की जगह/.test(lu);
   const inPassengerStep = ["pax_name", "pax_age", "pax_gender"].includes(s.step);
+  if (s.step === "region_pick") return null; // answering the station question, not changing the trip
+  if (p.nearby && !inPassengerStep) { mergeSlots(s, p); return offerNearby(s, p.nearby); }
   const upd: Slots = {};
   if (p.to && p.to !== s.slots.to) upd.to = p.to;
   if (p.from && p.from !== s.slots.from) upd.from = p.from;
@@ -422,7 +442,7 @@ export function reprompt(s: Session): Turn {
     case "id_otp": return say(s, "otp_ask");
     case "id_pin1": return say(s, "pin_new");
     case "id_pin2": return say(s, "pin_again");
-    case "region_pick": return say(s, "home_pick", { a: placeLabel(s.regionChoices?.[0], s.lang), b: placeLabel(s.regionChoices?.[1], s.lang), c: placeLabel(s.regionChoices?.[2], s.lang) });
+    case "region_pick": if (s.regionPlace && s.regionChoices) return offerNearby(s, { label: s.regionPlace, ids: s.regionChoices, slot: s.regionSlot ?? "to" }); return say(s, "home_pick", { a: placeLabel(s.regionChoices?.[0], s.lang), b: placeLabel(s.regionChoices?.[1], s.lang), c: placeLabel(s.regionChoices?.[2], s.lang) });
     default: return say(s, "ok");
   }
 }
@@ -484,12 +504,16 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       return null;
     case "region_pick": {
       const c = s.regionChoices ?? [];
+      const slot = s.regionSlot ?? "to";
       let idx = p.choice ? p.choice - 1 : -1;
-      if (idx < 0 && p.to) idx = c.indexOf(p.to);
-      if (idx < 0 && p.to) { s.slots.to = p.to; s.step = "collect"; return nextQuestion(s); }
+      const said = p.to ?? p.from;
+      if (idx < 0 && said) idx = c.indexOf(said);
+      if (idx < 0 && p.nearby) return offerNearby(s, p.nearby);
+      if (idx < 0 && said) { s.slots[slot] = said; s.step = "collect"; s.regionSlot = undefined; s.regionPlace = undefined; return join(say(s, "near_ok", { a: placeLabel(said, s.lang) }), nextQuestion(s)); }
+      if (idx < 0 && (p.intent === "yes" || p.intent === "anyone")) idx = 0;
       if (idx < 0 || !c[idx]) return null;
-      s.slots.to = c[idx]; s.step = "collect";
-      return nextQuestion(s);
+      s.slots[slot] = c[idx]; s.step = "collect"; s.regionSlot = undefined; s.regionPlace = undefined;
+      return join(say(s, "near_ok", { a: placeLabel(c[idx], s.lang) }), nextQuestion(s));
     }
     case "greet":
     case "collect":
@@ -502,6 +526,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       const before = JSON.stringify(s.slots);
       if (s.step === "collect" && !s.slots.to && p.intent === "yes") return null;
       // "If no train was found for the to-place but the caller says only a state or 'gaon', offer three stations."
+      if (p.nearby && !s.slots[p.nearby.slot]) { mergeSlots(s, p); return offerNearby(s, p.nearby); }
       if (p.region && !p.to && !s.slots.to) {
         mergeSlots(s, p);
         const c = p.region === "home" ? homeCities(s) : REGION_CITIES[p.region] ?? homeCities(s);
@@ -540,7 +565,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         s.step = "collect";
         return nextQuestion(s);
       }
-      if (p.intent === "no" && !p.to) { s.step = "collect"; return say(s, "ask_to"); }
+      if (p.intent === "no" && !p.to && !p.nearby) { s.step = "collect"; return say(s, "ask_to"); }
       s.step = "collect";
       return route(s, p, input);
     }

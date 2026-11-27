@@ -21,7 +21,7 @@ export function placeId(name: string | null | undefined): string | undefined {
 
 function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   // Claude is trusted for what was said; rules only add what Claude doesn't return.
-  const out: Parsed = { intent: p.intent ?? "unknown", source: "llm", relations: rules.relations, region: p.to ? undefined : rules.region, self: rules.self, digits: rules.digits, candidates: rules.candidates };
+  const out: Parsed = { intent: p.intent ?? "unknown", source: "llm", relations: rules.relations, region: rules.region, self: rules.self, digits: rules.digits, candidates: rules.candidates };
   const from = placeId(p.from), to = placeId(p.to);
   if (from) out.from = from;
   if (to) out.to = to;
@@ -37,6 +37,13 @@ function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   if (p.gender === "M" || p.gender === "F") out.gender = p.gender;
   if (p.lang) out.lang = p.lang;
   if (p.reply) out.reply = p.reply;
+  // Where it isn't a station: our table first, otherwise the nearest railheads Claude names for the place.
+  out.nearby = rules.nearby;
+  if (!out.nearby && Array.isArray(p.near) && p.near.length && ((p.near_slot ?? "to") === "from" ? !out.from : !out.to)) {
+    const ids = [...new Set(p.near.map((n: string) => placeId(n)).filter(Boolean))].slice(0, 3) as string[];
+    if (ids.length) { out.nearby = { label: p.near_place || (p.near_slot === "from" ? p.from : p.to) || "", ids, slot: p.near_slot === "from" ? "from" : "to" }; if (out.intent === "unknown") out.intent = "book"; }
+  }
+  if (out.nearby) { if (out.nearby.slot === "to") delete out.to; else delete out.from; }
   // Claude may call a trip answer "unknown" when it only carries details; treat details as booking info.
   if (out.intent === "unknown" && (out.to || out.from || out.date || out.pax)) out.intent = "book";
   if (out.intent === "unknown" && rules.intent !== "unknown") out.intent = rules.intent;

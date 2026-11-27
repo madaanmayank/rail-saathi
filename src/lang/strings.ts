@@ -13,7 +13,7 @@ type Key =
   | "wa_hello" | "wa_which" | "st_maybe" | "st_hard" | "wait_ok" | "price_info" | "price_later" | "help_to" | "help_from" | "help_date" | "help_pax"
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
-  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else";
+  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
 
 type Table = Partial<Record<Key, string>>;
 
@@ -63,6 +63,10 @@ const hi: Table = {
   pay_reminder: "पैसे अभी नहीं आए। संदेश फिर से भेज दिया है।",
   pay_failed: "पैसे नहीं कटे। कोई बात नहीं, सीट अभी रुकी हुई है, फिर से संदेश भेज रही हूँ।",
   booked: "आपका टिकट बन गया। पीएनआर {pnr}। टिकट व्हाट्सऐप पर भेज दिया है।",
+  near_pick: "{place} में रेलवे स्टेशन नहीं है। सबसे पास के स्टेशन ये हैं: {a}, {b} या {c}। कौन सा ठीक रहेगा?",
+  near_pick2: "{place} में रेलवे स्टेशन नहीं है। सबसे पास के दो स्टेशन हैं, {a} और {b}। कौन सा ठीक रहेगा?",
+  near_one: "{place} के सबसे पास {a} स्टेशन है। वहाँ से आगे सड़क से जाना होगा।",
+  near_ok: "ठीक है, {a} तक का टिकट देखते हैं।",
   intro: "नमस्ते! मैं रेल साथी हूँ। मैं टिकट बुक कर सकती हूँ, टिकट की स्थिति बता सकती हूँ, कैंसल कर सकती हूँ, और ट्रेन कहाँ है ये भी। बस नॉर्मल बोलिए, जैसे: हम चार लोग हैं, दिल्ली से पटना जाना है, चौबीस दिसंबर को।",
   no_ticket: "अभी आपके नंबर पर कोई टिकट नहीं दिख रहा। नया टिकट बुक करना हो तो बताइए।",
   anything_else: "और कुछ मदद चाहिए? नया टिकट बुक कर सकती हूँ।",
@@ -196,6 +200,10 @@ const en: Table = {
   pay_reminder: "Payment hasn't come yet. I've sent the link again.",
   pay_failed: "Payment didn't go through. The seat is still there, sending a new link.",
   booked: "Ticket booked. PNR {pnr}. {berths}. The ticket is on WhatsApp.",
+  near_pick: "There is no railway station in {place}. The nearest ones are {a}, {b} or {c}. Which one suits you?",
+  near_pick2: "There is no railway station in {place}. The two nearest are {a} and {b}. Which one suits you?",
+  near_one: "The nearest station to {place} is {a}. You will go on from there by road.",
+  near_ok: "Okay, let's look at tickets to {a}.",
   intro: "Namaste! I'm Rail Saathi. I can book a ticket, tell you its status, cancel it, or tell you where your train is. Just speak normally, for example: we are four people, going from Delhi to Patna on 24 December.",
   no_ticket: "I can't see any ticket on your number right now. Tell me if you want to book a new one.",
   anything_else: "Anything else I can help with? I can book a new ticket.",

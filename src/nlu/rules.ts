@@ -5,6 +5,7 @@ import { findStations, rememberSpoken } from "@/data/stations";
 import { FESTIVALS, addDays, iso, today } from "@/data/calendar";
 import type { ClassCode, TimeOfDay, TrainKind } from "@/engine/rail";
 import { namedLanguage, type Lang } from "@/lang/languages";
+import { nearbyFor } from "@/data/regions";
 
 export type Intent =
   | "book" | "yes" | "no" | "choose" | "status" | "cancel" | "where" | "human" | "change" | "repeat" | "more" | "lang"
@@ -30,6 +31,7 @@ export interface Parsed {
   relations?: { rel: string; gender: "M" | "F"; senior: boolean; child: boolean }[];
   self?: boolean; // caller included themselves ("main", "hum")
   digits?: string; // a long number said aloud (Aadhaar)
+  nearby?: { label: string; ids: string[]; slot: "to" | "from" }; // a place with no station: the nearest railheads
   reply?: string; // Claude's own answer to a question, small talk or a mishearing, ending with the current question
   source: "rules" | "llm";
 }
@@ -160,7 +162,16 @@ const WEEKDAYS: [number, string[]][] = [
   [6, ["saturday", "shanivar", "शनिवार", "শনিবার", "சனி", "శనివారం", "ಶನಿವಾರ", "શનિવાર", "ਸ਼ਨੀਵਾਰ"]],
 ];
 
-function parseDate(text: string): string | undefined {
+const HI_DAYS: Record<string, number> = { एक: 1, दो: 2, तीन: 3, चार: 4, पांच: 5, पाँच: 5, छह: 6, छः: 6, सात: 7, आठ: 8, नौ: 9, दस: 10, ग्यारह: 11, बारह: 12, तेरह: 13, चौदह: 14,
+  पंद्रह: 15, पन्द्रह: 15, सोलह: 16, सत्रह: 17, अठारह: 18, उन्नीस: 19, बीस: 20, इक्कीस: 21, बाईस: 22, तेईस: 23, चौबीस: 24, पच्चीस: 25, छब्बीस: 26, सत्ताईस: 27, अट्ठाईस: 28, अठाईस: 28, उनतीस: 29, तीस: 30, इकतीस: 31 };
+// "पच्चीस दिसंबर" -> "25 दिसंबर": spoken day numbers next to a month name.
+function dayWordsToDigits(text: string): string {
+  const w = text.split(" ");
+  return w.map((x, i) => (HI_DAYS[x] !== undefined && w[i + 1] && MONTHS.some(([, names]) => names.some((n) => w[i + 1].startsWith(n))) ? String(HI_DAYS[x]) : x)).join(" ");
+}
+
+function parseDate(rawText: string): string | undefined {
+  const text = dayWordsToDigits(rawText);
   const t0 = today();
   const before = has(text, ["pehle", "pahle", "before", "पहले", "पहिले", "আগে", "आधी", "முன்", "முன்பு", "ముందు", "ಮುನ್ನ", "ಮೊದಲು", "પહેલાં", "ਪਹਿਲਾਂ"]);
   const after = has(text, ["baad", "after", "बाद", "পরে", "नंतर", "பிறகு", "తర్వాత", "ನಂತರ", "પછી", "ਬਾਅਦ"]);
@@ -297,6 +308,10 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   if (expecting === "yesno" && /^\s*1\s*$/.test(text)) out.intent = "yes";
   if (expecting === "yesno" && /^\s*2\s*$/.test(text)) out.intent = "no";
 
+  // "Kashmir", "Shimla", "Goa": no station of their own. Offer the nearest ones instead of asking for "a station".
+  const poi = nearbyFor(text);
+  if (poi) { out.nearby = { label: lang === "en" ? (/[a-z]/i.test(poi.said) ? poi.said : poi.poi.en) : /[\u0900-\u097F]/.test(poi.said) ? poi.said : poi.poi.hi, ids: poi.poi.ids, slot: poi.slot }; if (poi.slot === "to") out.to = undefined; else out.from = undefined; }
+  if (out.intent === "unknown" && out.nearby) out.intent = "book";
   if (out.intent === "unknown" && (out.to || out.from || out.date || out.pax || out.cls || out.time || out.lower || out.kind || out.region)) out.intent = "book";
   if (rels.some((r) => r.senior)) out.lower = true;
   return out;

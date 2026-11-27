@@ -6,10 +6,13 @@ const nullable = (schema) => ({ anyOf: [schema, { type: "null" }] });
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["intent", "from", "to", "date", "pax", "lower", "cls", "time", "kind", "choice", "name", "age", "gender", "lang", "reply"],
+  required: ["intent", "from", "to", "date", "pax", "lower", "cls", "time", "kind", "choice", "name", "age", "gender", "lang", "reply", "near", "near_place", "near_slot"],
   properties: {
     intent: { type: "string", enum: ["book", "yes", "no", "choose", "status", "cancel", "where", "human", "change", "repeat", "slow", "wait", "stop", "price", "dontknow", "cheapest", "fastest", "anyone", "more", "lang", "question", "chat", "noise", "unknown"] },
     reply: nullable({ type: "string" }),
+    near: { type: "array", items: { type: "string" } },
+    near_place: { type: "string" },
+    near_slot: { type: "string", enum: ["to", "from", "none"] },
     from: nullable({ type: "string" }),
     to: nullable({ type: "string" }),
     date: nullable({ type: "string" }),
@@ -32,6 +35,7 @@ You get the conversation so far, the step the call is on, and what the caller ju
 
 Fill the fields with only what the caller actually said in this turn (use the conversation to resolve "wahi", "same", "doosri wali"). Use null for anything not said; never guess.
 - "from"/"to": the place name in plain English spelling (e.g. "Patna", "Rohtak", "New Delhi", "Anand Vihar"), as the caller meant it. Fix obvious speech-to-text slips of Indian place names.
+- "near": when the place the caller wants to go to (or start from) is NOT itself a railway station town (a hill town, a region like Kashmir or Ladakh, a village, a tourist spot), set "near" to the 2-3 nearest major railway stations people actually use, nearest first, in plain English spelling (Kashmir -> ["Jammu Tawi"], Shimla -> ["Kalka","Chandigarh"], Pahalgam -> ["Jammu Tawi","Pathankot"]), "near_place" to the place as the caller said it, and "near_slot" to "to" or "from". Leave "to"/"from" null in that case. Use an empty array, empty string and "none" when the place is a station town (Delhi, Patna, Rohtak).
 - "date": YYYY-MM-DD resolved against today; "before a festival" means about 3 days before it (Diwali 2026-11-08, Chhath 2026-11-15).
 - "pax": number of travellers. "lower": true for a lower berth or an elderly parent. "choice": which option they picked (1-based).
 - "name"/"age"/"gender": a passenger's details when the step asks for them.
@@ -57,7 +61,7 @@ Caller just said: ${text}`;
 }
 
 function tidy(out) {
-  for (const k of Object.keys(out)) if (out[k] === null) delete out[k];
+  for (const k of Object.keys(out)) if (out[k] === null || out[k] === "" || out[k] === "none" || (Array.isArray(out[k]) && !out[k].length)) delete out[k];
   return out;
 }
 
