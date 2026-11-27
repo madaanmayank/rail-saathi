@@ -8,7 +8,7 @@ import { hhmm, type Option } from "@/engine/rail";
 import { LANGS, type Lang } from "@/lang/languages";
 import { ui } from "@/lang/ui";
 import { SCENARIOS, useScenario, type Act, type Scenario } from "./Scenario";
-import { Intro, Languages, Stepper, type Stage } from "./Walk";
+import { Intro, Stepper, type Stage } from "./Walk";
 import { setNoise } from "@/voice/speech";
 import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import Desk, { FeaturePanel } from "./Desk";
@@ -75,7 +75,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const langToggle = (label: string) => (
     <div className="seg-wrap"><span>{label}</span>
       <div className="seg" role="group" aria-label="Language">
-        {(["en", "hi"] as const).map((l) => <button key={l} className={lang === l ? "on" : ""} disabled={busy} onClick={() => setLang(l)}>{l === "hi" ? "हिन्दी" : "English"}</button>)}
+        {(["en", "hi"] as const).map((l) => <button key={l} className={lang === l ? "on" : ""} disabled={busy} onClick={() => setLang(l)}>{l === "hi" ? "Hindi" : "English"}</button>)}
       </div>
     </div>
   );
@@ -85,8 +85,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
     <main className="exp2">
       <Stepper stage={stage} onGo={go} />
 
-      {stage === "intro" && <Intro onNext={() => go("lang")} />}
-      {stage === "lang" && <Languages onNext={() => go("try")} />}
+      {stage === "intro" && <Intro onNext={() => go("try")} />}
 
       {stage === "try" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
