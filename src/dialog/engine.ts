@@ -189,7 +189,7 @@ function startInner(s: Session): Turn {
     s.step = "collect";
     feat(s, "identity", "Verified on an earlier call, so no OTP this time.");
     const hello = t(s.lang, "greet_new").split(/(?<=[।.!?])\s/)[0].replace(/,.*$/, "");
-    return { say: [`${hello} ${p.name} जी।`.replace(" जी।", s.lang === "hi" || s.lang === "bho" ? " जी।" : "."), t(s.lang, "ask_to")] };
+    return { say: [`${hello} ${p.name} जी।`.replace(" जी।", s.lang === "hi" || s.lang === "bho" ? " जी।" : "."), t(s.lang, "ask_route")] };
   }
   // First call from this number: confirm identity once (Aadhaar OTP, then a PIN). Mocked UIDAI e-KYC.
   // First call from this number: no identity check up front. The Aadhaar linked to the number is looked up quietly and
@@ -477,7 +477,7 @@ async function tripChange(s: Session, p: Parsed): Promise<Turn | null> {
 // When the caller is stuck, explain the question with an example instead of "say again".
 function help(s: Session): Turn {
   const key: StringKey | null =
-    s.step === "collect" || s.step === "greet" ? (!s.slots.to ? "help_to" : !s.slots.from ? "help_from" : !s.slots.date ? "help_date" : "help_pax")
+    s.step === "collect" || s.step === "greet" ? (!s.slots.to && !s.slots.from ? "help_route" : !s.slots.to ? "help_to" : !s.slots.from ? "help_from" : !s.slots.date ? "help_date" : "help_pax")
     : s.step === "pref" ? "help_pref"
     : s.step === "cls" ? "help_class"
     : s.step === "berth" ? "help_berth"
@@ -488,13 +488,12 @@ function help(s: Session): Turn {
     : s.step === "id_otp" ? "otp_ask"
     : ["readback", "pax_saved_q", "digilocker_q", "alt", "tatkal_q", "returning_q", "resume_q", "id_confirm", "wl_q"].includes(s.step) ? "help_yesno"
     : null;
-  if (s.step === "collect" && !s.slots.from && s.profile.lastRoute) return say(s, "ask_from_hint", { city: placeLabel(s.profile.lastRoute.from, s.lang) });
   if (s.step === "collect" && !s.slots.to && s.lowConf >= 2) {
     const c = homeCities(s);
     s.regionChoices = c; s.step = "region_pick";
     return say(s, "home_pick", { a: placeLabel(c[0], s.lang), b: placeLabel(c[1], s.lang), c: placeLabel(c[2], s.lang) });
   }
-  if (s.step === "id_aadhaar" && s.lowConf >= 2) { s.step = "collect"; return join(say(s, "aadhaar_skip"), say(s, "ask_to")); }
+  if (s.step === "id_aadhaar" && s.lowConf >= 2) { s.step = "collect"; return join(say(s, "aadhaar_skip"), nextQuestion(s)); }
   if (s.step === "pref") { s.slots.time = "any"; return runSearch(s); }
   if (s.step === "collect" && s.slots.to && s.slots.from && s.slots.date && s.slots.pax) return nextQuestion(s);
   if (!key) return join(say(s, "repeat"), reprompt(s));
@@ -589,7 +588,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       return null;
     }
     case "id_aadhaar": {
-      if (p.intent === "no" || /nahi hai|नहीं है|याद नहीं|nahi yaad|पास नहीं/.test(s.lastUser ?? "")) { s.step = "collect"; return join(say(s, "aadhaar_skip"), say(s, "ask_to")); }
+      if (p.intent === "no" || /nahi hai|नहीं है|याद नहीं|nahi yaad|पास नहीं/.test(s.lastUser ?? "")) { s.step = "collect"; return join(say(s, "aadhaar_skip"), nextQuestion(s)); }
       if (p.digits) return keypad(s, p.digits, "call") as Turn;
       if (p.to || p.from) { mergeSlots(s, p); s.step = "collect"; return join(say(s, "aadhaar_skip"), nextQuestion(s)); }
       return null;
@@ -667,14 +666,14 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         s.step = "collect";
         return nextQuestion(s);
       }
-      if (p.intent === "no" && !p.to && !p.nearby) { s.step = "collect"; return say(s, "ask_to"); }
+      if (p.intent === "no" && !p.to && !p.nearby) { s.step = "collect"; return nextQuestion(s); }
       s.step = "collect";
       return route(s, p, input);
     }
     case "resume_q": {
       const pend = s.profile.pending as { step: Step };
       if (p.intent === "yes") { s.profile.pending = undefined; saveProfile(s.profile); s.step = pend.step === "pref" ? "pref" : "collect"; report("Resumed half-finished booking", "mock"); feat(s, "resume", "Caller said yes; continued the half-finished booking."); return s.step === "pref" ? say(s, "ask_pref") : nextQuestion(s); }
-      if (p.intent === "no") { s.profile.pending = undefined; saveProfile(s.profile); s.slots = {}; s.step = "collect"; return say(s, "ask_to"); }
+      if (p.intent === "no") { s.profile.pending = undefined; saveProfile(s.profile); s.slots = {}; s.step = "collect"; return nextQuestion(s); }
       s.profile.pending = undefined; s.slots = {}; s.step = "collect";
       return route(s, p, input);
     }
@@ -939,11 +938,10 @@ function contextLine(s: Session): string {
 
 function nextQuestion(s: Session): Turn {
   const sl = s.slots;
+  // Both places matter equally: ask for the whole route first, then only for what is still missing. Never assume a starting station.
+  if (!sl.to && !sl.from) return say(s, "ask_route");
   if (!sl.to) return say(s, "ask_to");
-  if (!sl.from) {
-    const hint = s.profile.lastRoute?.from;
-    return hint ? say(s, "ask_from_hint", { city: placeLabel(hint, s.lang) }) : say(s, "ask_from");
-  }
+  if (!sl.from) return say(s, "ask_from");
   if (!sl.date) return say(s, "ask_date");
   if (!sl.pax) return say(s, "ask_pax");
   if (!sl.cls) { s.step = "cls"; return say(s, "ask_class"); }
