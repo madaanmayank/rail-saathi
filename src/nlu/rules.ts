@@ -1,6 +1,7 @@
 // Rule-based understanding for Hindi, Hinglish, Bhojpuri, English and 7 more Indian languages.
 // Works with no API key. When an LLM key is set, /api/nlu is tried first and this is the fallback.
 import { CITIES, STATION_NAMES } from "@/data/places";
+import { findStations, rememberSpoken } from "@/data/stations";
 import { FESTIVALS, addDays, iso, today } from "@/data/calendar";
 import type { ClassCode, TimeOfDay, TrainKind } from "@/engine/rail";
 import { namedLanguage, type Lang } from "@/lang/languages";
@@ -121,6 +122,12 @@ function findPlaces(text: string): { id: string; idx: number; from: boolean }[] 
       const i = text.indexOf(a.toLowerCase());
       if (i >= 0) hits.push({ id: c.id, idx: i, len: a.length });
     }
+  // Any other station in India, matched by sound (रोहतक, Rohtak).
+  for (const h of findStations(text)) {
+    if (hits.some((x) => h.idx < x.idx + x.len && x.idx < h.idx + h.len)) continue;
+    rememberSpoken(h.id, h.label);
+    hits.push({ id: h.id, idx: h.idx, len: h.len });
+  }
   // Keep the longest match at each position (station names beat city names).
   hits.sort((a, b) => a.idx - b.idx || b.len - a.len);
   const out: { id: string; idx: number; len: number }[] = [];

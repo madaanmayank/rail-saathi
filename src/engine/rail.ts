@@ -2,6 +2,8 @@
 // Timetable is a real 2016 snapshot (datameet/railways, CC0). Availability and fares are simulated.
 import timetable from "@/data/timetable.json";
 import { CITIES, cityOf } from "@/data/places";
+import { groupCodes } from "@/data/stations";
+import { report } from "@/services/mode";
 import { addDays, festivalNear, iso } from "@/data/calendar";
 
 export type ClassCode = "SL" | "3A" | "2A" | "1A" | "CC";
@@ -13,7 +15,8 @@ interface Stop { code: string; arr: number | null; dep: number | null; day: numb
 export interface Train { number: string; name: string; type: string; classes: ClassCode[]; stops: Stop[] }
 export interface Station { code: string; name: string; lon: number; lat: number }
 
-const TRAINS = (timetable as { trains: Train[] }).trains;
+const TRAINS: Train[] = [...(timetable as { trains: Train[] }).trains];
+const CURATED = new Set((timetable as { stations: Station[] }).stations.map((s) => s.code));
 export const STATIONS = (timetable as { stations: Station[] }).stations;
 export const DATA_SOURCE = (timetable as { source: string }).source;
 
@@ -106,9 +109,32 @@ export function fare(train: Train, km: number, cls: ClassCode, quota: Quota = "G
 }
 
 // ---------- search ----------
-function stopsFor(cityOrCode: string): string[] {
+export function stopsFor(cityOrCode: string): string[] {
+  if (cityOrCode.startsWith("g:")) return groupCodes(cityOrCode);
   const city = CITIES.find((c) => c.id === cityOrCode);
   return city ? city.stations : [cityOrCode];
+}
+
+// Fetch trains for stations outside the small built-in set from /api/rail, once per route.
+const fetched = new Set<string>();
+export async function ensureRoute(from: string, to: string): Promise<void> {
+  const f = stopsFor(from), t = stopsFor(to);
+  if (f.every((c) => CURATED.has(c)) && t.every((c) => CURATED.has(c))) return;
+  const key = f.join(",") + ">" + t.join(",");
+  if (fetched.has(key)) return;
+  try {
+    const r = await fetch("/api/rail", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from: f, to: t }) });
+    if (!r.ok) throw new Error("rail " + r.status);
+    const { trains } = (await r.json()) as { trains: Train[] };
+    for (const tr of trains) {
+      const i = TRAINS.findIndex((x) => x.number === tr.number);
+      if (i >= 0) TRAINS[i] = tr; else TRAINS.push(tr);
+    }
+    fetched.add(key);
+    report("Full network searched", "snapshot", `${trains.length} trains serve this route`);
+  } catch (e) {
+    report("Full network search", "fallback", "Using built-in stations only");
+  }
 }
 
 export function bucket(min: number): TimeOfDay {
