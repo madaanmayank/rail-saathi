@@ -5,7 +5,7 @@ import { CITIES, STATION_NAMES, cityLabel, cityOf, stationLabel } from "@/data/p
 import { LANGS, detectLanguage, regionFor, type Lang } from "@/lang/languages";
 import { t, type StringKey } from "@/lang/strings";
 import { understand } from "@/nlu/understand";
-import { codeLabel, groupLabel } from "@/data/stations";
+import { codeLabel, groupLabel, skeleton } from "@/data/stations";
 import { toDevanagari } from "@/lang/translit";
 import type { Parsed } from "@/nlu/rules";
 import { digilockerPeople, ensureProfile, saveProfile, type Booking, type BookedPassenger, type Passenger, type Profile } from "@/store/profiles";
@@ -705,7 +705,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
     case "pax_saved_q": {
       const lu = (s.lastUser ?? "").toLowerCase();
       const saved = s.profile.passengers;
-      const byName = saved.filter((x) => { const f = x.name.split(" ")[0].toLowerCase(); return lu.includes(f) || lu.includes(devFirst(x.name)); });
+      const byName = saved.filter((x) => mentions(lu, x.name));
       if (byName.length) { s.passengers = byName; s.slots.pax = byName.length; report("Passengers picked by name", "mock", byName.map((x) => x.name).join(", ")); feat(s, "passengers", `Picked ${byName.map((x) => x.name).join(", ")} by name from saved passengers.`); return readback(s); }
       if (p.pax === 1 && p.self) { s.passengers = saved.slice(0, 1); s.slots.pax = 1; return readback(s); }
       if (p.relations?.length) {
@@ -782,6 +782,14 @@ const DEV: Record<string, string> = {
   ramesh: "रमेश", sunita: "सुनीता", kamla: "कमला", sunil: "सुनील", mohan: "मोहन", geeta: "गीता", shanti: "शांति", arjun: "अर्जुन", pooja: "पूजा",
   suresh: "सुरेश", rekha: "रेखा", mohammad: "मोहम्मद", irfan: "इरफ़ान", lakshmi: "लक्ष्मी", arun: "अरुण",
 };
+// Does the caller's sentence name this passenger? Works for English spellings and Devanagari ("रोहित" for Rohit).
+function mentions(text: string, name: string): boolean {
+  const first = name.split(" ")[0];
+  const lu = text.toLowerCase();
+  if (lu.includes(first.toLowerCase()) || lu.includes(devFirst(name))) return true;
+  const sk = skeleton(first);
+  return sk.length >= 3 && lu.split(/[\s,।]+/).some((w) => w.length >= 2 && skeleton(w) === sk);
+}
 function devFirst(name: string): string { return DEV[name.split(" ")[0].toLowerCase()] ?? "@@"; }
 const REL_HI: Record<string, string> = { maa: "माँ", papa: "पापा", wife: "पत्नी", husband: "पति", bhai: "भाई", behen: "बहन", beta: "बेटे", beti: "बेटी", bachcha: "बच्चे", dadi: "दादी", dada: "दादा", dost: "दोस्त" };
 
@@ -1147,10 +1155,11 @@ function refundFor(b: Booking, count: number): number {
 function waService(s: Session, p: Parsed, text: string): Turn {
   const b = s.booking && s.booking.passengers.some((x) => !x.cancelled) ? s.booking : s.profile.bookings.find((x) => x.passengers.some((p) => !p.cancelled));
   if (!b) { s.step = "collect"; return say(s, "wa_help"); }
+  s.booking = b; // so the booking window shows the ticket being talked about
   if (p.intent === "status") {
-    const st = b.passengers.filter((x) => !x.cancelled).map((x) => `${x.name.split(" ")[0]} ${x.status === "CNF" ? `${x.coach}/${x.berth}` : x.status}`).join(", ");
+    const st = b.passengers.filter((x) => !x.cancelled).map((x) => `${x.name.split(" ")[0]} ${x.status === "CNF" ? (s.lang === "en" ? `coach ${x.coach}, seat ${x.berth}` : `कोच ${x.coach}, सीट ${x.berth}`) : x.status}`).join(", ");
     report("PNR status", "mock", b.pnr);
-    return say(s, "wa_status", { pnr: b.pnr, status: st, time: spokenTime(b.depMin, s.lang), from: placeLabel(b.from, s.lang) });
+    return say(s, "wa_status", { pnr: b.pnr.split("").join(" "), status: st, time: spokenTime(b.depMin, s.lang), from: placeLabel(b.from, s.lang) });
   }
   if (p.intent === "where") {
     report("Running status", "mock", b.trainNumber);
@@ -1162,7 +1171,7 @@ function waService(s: Session, p: Parsed, text: string): Turn {
   // cancel: match a passenger name if one was said, else the whole ticket
   const lower = text.toLowerCase();
   const live = b.passengers.filter((x) => !x.cancelled);
-  const named = live.filter((x) => lower.includes(x.name.split(" ")[0].toLowerCase()) || lower.includes(devFirst(x.name)));
+  const named = live.filter((x) => mentions(lower, x.name));
   const everyone = /\b(sab|sabka|sabhi|all|everyone|poora|pura|whole)\b|सब|पूरा|সবার|সব|सर्व/.test(lower) || live.length === 1;
   if (!named.length && !everyone) {
     s.step = "booked";

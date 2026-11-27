@@ -2,7 +2,7 @@
 import type { Lang } from "./languages";
 
 const hi = {
-  appName: "रेल साथी", tagline: "बोलकर ट्रेन टिकट, किसी भी फ़ोन से", callAs: "किस नंबर से कॉल करें", call: "कॉल करें", callEnded: "कॉल खत्म",
+  appName: "रेल साथी", tagline: "टिकट बुक, स्टेटस, कैंसल, ट्रेन कहाँ है, सब बोलकर", callAs: "किस नंबर से कॉल करें", call: "कॉल करें", callEnded: "कॉल खत्म",
   callAgain: "फिर से कॉल करें", talk: "बोलिए", listening: "सुन रही हूँ…", speaking: "बोल रही हूँ…", thinking: "समझ रही हूँ…", youSaid: "आपने कहा",
   typeHere: "यहाँ लिखिए", send: "भेजें", hangup: "कॉल काटें", aadhaar: "आधार नंबर", otp: "SMS वाला कोड", newPin: "नया पिन बनाइए", pinAgain: "पिन दोबारा",
   useKeypad: "कीपैड पर दबाइए", to: "कहाँ जाना है", from: "कहाँ से", when: "कब", people: "कितने लोग", time: "समय", lower: "नीचे की सीट",
@@ -19,7 +19,7 @@ const hi = {
 type UI = typeof hi;
 
 const en: UI = {
-  appName: "Rail Saathi", tagline: "Book a train ticket by talking, on any phone", callAs: "Call from", call: "Call", callEnded: "Call ended",
+  appName: "Rail Saathi", tagline: "Book, check status, cancel, find your train. Just talk.", callAs: "Call from", call: "Call", callEnded: "Call ended",
   callAgain: "Call again", talk: "Speak", listening: "Listening…", speaking: "Speaking…", thinking: "Thinking…", youSaid: "You said",
   typeHere: "Type here", send: "Send", hangup: "End call", aadhaar: "Aadhaar number", otp: "Code from SMS", newPin: "Create a PIN", pinAgain: "PIN again",
   useKeypad: "Use the keypad", to: "Going to", from: "From", when: "When", people: "People", time: "Time", lower: "Lower berth",
@@ -36,7 +36,7 @@ const en: UI = {
 
 const bn: UI = {
   ...en,
-  appName: "রেল সাথী", tagline: "কথা বলে ট্রেনের টিকিট, যেকোনো ফোনে", callAs: "কোন নম্বর থেকে কল", call: "কল করুন", callEnded: "কল শেষ",
+  appName: "রেল সাথী", tagline: "কথা বলে ট্রেনের সব কাজ, যেকোনো ফোনে", callAs: "কোন নম্বর থেকে কল", call: "কল করুন", callEnded: "কল শেষ",
   callAgain: "আবার কল করুন", talk: "বলুন", listening: "শুনছি…", speaking: "বলছি…", thinking: "বুঝছি…", youSaid: "আপনি বললেন", typeHere: "এখানে লিখুন",
   send: "পাঠান", hangup: "কল কাটুন", aadhaar: "আধার নম্বর", otp: "এসএমএস কোড", newPin: "নতুন পিন", pinAgain: "আবার পিন", useKeypad: "কিপ্যাডে টিপুন",
   to: "কোথায় যাবেন", from: "কোথা থেকে", when: "কবে", people: "কতজন", time: "সময়", lower: "নিচের সিট", seatSure: "সিট নিশ্চিত", seatMaybe: "হয়তো",

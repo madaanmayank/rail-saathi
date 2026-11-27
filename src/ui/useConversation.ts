@@ -250,6 +250,18 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     refresh();
   }, []);
 
+  // Back to a clean line, ready for another case.
+  const reset = useCallback(() => {
+    stopSpeaking();
+    stopListening();
+    line?.close(); line = null;
+    if (silenceTimer.current) clearTimeout(silenceTimer.current);
+    alive.current = false;
+    sRef.current = null;
+    busyRef.current = false;
+    setSession(null); setLines([]); setEvents([]); setListening(false); setSpeaking(false); setBusy(false); setInterim("");
+  }, []);
+
   const approveDigilocker = useCallback(async () => {
     const s = sRef.current;
     if (!s || s.step !== "digilocker_wait") return;
@@ -278,7 +290,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
 
   return {
     micError, session, lines, interim, speaking, listening, busy, events, muted, setMuted, handsFree, setHandsFree, noisy, setNoisy,
-    begin, end, sendText, sendDigits, startListening, stopListening: () => { stopListening(); setListening(false); }, approveDigilocker, pay, waSend,
+    begin, end, reset, sendText, sendDigits, startListening, stopListening: () => { stopListening(); setListening(false); }, approveDigilocker, pay, waSend,
     active: alive.current, langName: session ? LANGS[session.lang].native : "",
   };
 }

@@ -1,6 +1,6 @@
 # Rail Saathi
 
-Book an Indian Railways ticket by talking, in your own language, on any phone. A voice-first prototype for the Scaler × Wispr Flow "India Runs on Voice" hackathon.
+Everything about an Indian Railways journey by talking, in your own language, on any phone: book a ticket, check its status, cancel it, find your train. A voice-first prototype for the Scaler × Wispr Flow "India Runs on Voice" hackathon.
 
 About 17.5 crore train tickets a year go through an agent or a cyber cafe (27% agent share, railway official, 2019, applied to 65 crore reserved tickets in June 2025 to June 2026). Rail Saathi does the agent's job on a phone call: you say where you want to go, it finds the train, reads everything back, takes a UPI payment and sends the ticket to WhatsApp.
 

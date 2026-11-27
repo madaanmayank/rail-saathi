@@ -7,7 +7,7 @@ import { berthSummary, classLabel, dateLabel, journeyCard, localNames, placeLabe
 import { hhmm, type Option } from "@/engine/rail";
 import { LANGS, type Lang } from "@/lang/languages";
 import { ui } from "@/lang/ui";
-import { SCENARIOS, useScenario } from "./Scenario";
+import { SCENARIOS, useScenario, type Scenario } from "./Scenario";
 import { setNoise } from "@/voice/speech";
 import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import Desk, { FeaturePanel } from "./Desk";
@@ -15,12 +15,12 @@ import { resetNumber } from "@/store/profiles";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
 const STAGES = [
-  { title: "Identity", text: "Aadhaar OTP and a PIN, once. The OTP is typed, never spoken." },
-  { title: "Trip", text: "Where to, from where, when, how many. One question at a time." },
+  { title: "Identity", text: "One Aadhaar OTP, only on the first call. Spoken or typed." },
+  { title: "Trip", text: "Where to, from where, when, how many, class and berth. One question at a time." },
   { title: "Train", text: "Up to three trains, marked sure, maybe or unlikely. Finds another station if full." },
   { title: "Passengers", text: "Saved family, or names said aloud and read back." },
-  { title: "Payment", text: "Everything read back, a yes, the PIN, then UPI or UPI 123PAY." },
-  { title: "Ticket", text: "Ticket and a voice note on WhatsApp. Status and cancel by voice later." },
+  { title: "Payment", text: "Everything read back, a yes, then UPI or UPI 123PAY." },
+  { title: "Ticket", text: "Ticket and a voice note on WhatsApp. Status, cancel and train location by voice, any time." },
 ];
 
 export function stageOf(step: Step): number {
@@ -37,23 +37,62 @@ const NEED_LEN: Partial<Record<Step, number>> = { id_aadhaar: 12, id_otp: 6, id_
 export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversation) => React.ReactNode; liveLabel: string }) {
   const c = useConversation("call", "feature");
   const sc = useScenario(c);
+  const [selId, setSelId] = useState(SCENARIOS[0].id);
+  const sel = SCENARIOS.find((x) => x.id === selId) ?? SCENARIOS[0];
   useEffect(() => { setNoise(c.noisy); return () => setNoise(false); }, [c.noisy]);
+
+  const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
+  const watch = () => { resetNumber(sel.phone); void sc.play(sel); };
+  const callMe = () => { resetNumber(sel.phone); void c.begin(sel.phone); };
+  const busy = !!sc.running || (!!c.session && c.active);
 
   return (
     <main className="exp2">
       <div className="exp-top">
         <div>
-          <h1>Book a train ticket by talking.</h1>
-          <p>A caller speaks on any phone, in their own language. The booking fills itself on the right, step by step.</p>
+          <h1>Everything about your train journey, by talking.</h1>
+          <p>Book, check status, cancel, track. On any phone, in any language.</p>
         </div>
-        <div className="exp-actions">
-          <ScenarioMenu onPlay={(x) => sc.play(x)} running={!!sc.running} />
-          <span className="live-pill">{liveLabel}</span>
-        </div>
+        <div className="exp-actions"><span className="live-pill">{liveLabel}</span></div>
       </div>
-      <div className="exp-grid">
+
+      <div className="exp-layout">
+        <aside className="cases" aria-label="Cases">
+          <div className="cases-h"><b>Cases</b></div>
+          {(["Start here", "Ticket help", "Returning callers", "Edge cases"] as const).map((g) => (
+            <div key={g} className="case-group">
+              <h3>{g}</h3>
+              {SCENARIOS.filter((x) => x.group === g).map((x) => {
+                const n = SCENARIOS.indexOf(x) + 1;
+                const on = x.id === selId;
+                return (
+                  <div key={x.id} className={`case ${on ? "on" : ""}`}>
+                    <button className="case-main" onClick={() => choose(x.id)} disabled={!!sc.running && !on}>
+                      <span className="case-n">{n}</span>
+                      <span className="case-t"><b>{x.title}</b></span>
+                      <span className="case-l">{x.lang}</span>
+                    </button>
+                    {on && (
+                      <div className="case-open">
+                        <p>{x.blurb}</p>
+                        <div className="case-actions">
+                          {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button> : (
+                            <>
+                              <button className="btn-primary" onClick={watch} disabled={busy}><Play size={13} /> Watch demo</button>
+                              <button className="btn-ghost" onClick={callMe} disabled={busy}><PhoneIcon size={14} /> Call it yourself</button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </aside>
         <section className="device-col">
-          <IPhone><CallApp c={c} /></IPhone>
+          <IPhone><CallApp c={c} scenario={sel} onStart={callMe} /></IPhone>
         </section>
         <section className="desk-col"><Desk c={c} /><FeaturePanel c={c} /></section>
       </div>
@@ -87,11 +126,11 @@ function IPhone({ children }: { children: React.ReactNode }) {
 }
 
 // ---------------- the call app ----------------
-function CallApp({ c }: { c: Conversation }) {
+function CallApp({ c, scenario, onStart }: { c: Conversation; scenario: Scenario; onStart: () => void }) {
   const s = c.session;
   const lang: Lang = s?.lang ?? "hi";
   const T = ui(lang);
-  const [phone, setPhone] = useState(CALLERS[0].phone);
+  const phone = scenario.phone;
   const [keys, setKeys] = useState(false);
   const [typing, setTyping] = useState(false);
   const [wa, setWa] = useState(false);
@@ -117,7 +156,7 @@ function CallApp({ c }: { c: Conversation }) {
   const lastUser = c.lines.filter((l) => l.who === "user").slice(-1)[0];
   const state = c.listening ? T.listening : c.busy ? T.thinking : c.speaking ? T.speaking : "";
 
-  if (!s) return <Idle phone={phone} setPhone={setPhone} onCall={() => { resetNumber(phone); void call(); }} />;
+  if (!s) return <Idle scenario={scenario} onCall={onStart} />;
   if (wa) return (
     <div className="wa-wrap">
       <WhatsApp c={c} compact />
@@ -200,33 +239,18 @@ function CtrlBtn({ label, onClick, children, active, green }: { label: string; o
   );
 }
 
-// Demo scenarios, in English for the viewer. Each one is a phone number the app recognises differently.
-const CALLERS = [
-  { phone: "98100 00003", title: "First-time caller", lang: "Hindi", what: "Confirms Aadhaar with one OTP, then books" },
-  { phone: "98350 00001", title: "Returning caller", lang: "Hindi", what: "Known by number, saved trip and passengers" },
-  { phone: "98350 00002", title: "Unfinished booking", lang: "Hindi", what: "Hung up last time, picks up where they left" },
-  { phone: "98300 00004", title: "Bengali speaker", lang: "Bengali", what: "Greeted in Bengali from the number's region" },
-  { phone: "98400 00005", title: "Tamil speaker", lang: "Tamil", what: "Greeted in Tamil, can switch any time" },
-];
-
-function Idle({ phone, setPhone, onCall }: { phone: string; setPhone: (p: string) => void; onCall: () => void }) {
-  const T = ui("hi");
-
+// The phone shows only the call. Which case it is lives on the page, not in here.
+function Idle({ scenario, onCall }: { scenario: Scenario; onCall: () => void }) {
   return (
     <div className="idle2">
       <div className="idle-hero">
         <div className="app-icon">🚆</div>
         <h2>Rail Saathi</h2>
-        <p>Book a train ticket by talking</p>
       </div>
-      <div className="idle-list">
-        <span className="list-h">Pick a scenario to call as</span>
-        {CALLERS.map((d, i) => (
-          <button key={d.phone} className={phone === d.phone ? "on" : ""} onClick={() => setPhone(d.phone)}>
-            <span className="sc-n">{i + 1}</span>
-            <span className="sc-t"><b>{d.title} <small>· {d.lang}</small></b><em>{d.what}</em></span>
-          </button>
-        ))}
+      <div className="idle-case">
+        <span>Case</span>
+        <b>{scenario.title}</b>
+        <small>{scenario.lang}</small>
       </div>
       <button className="big-call" onClick={onCall}><PhoneIcon size={22} /> Start call</button>
     </div>
@@ -389,20 +413,6 @@ function StageVisual({ c, s, buf }: { c: Conversation; s: Session; buf: string }
         <div className="t3-pnr">PNR {b.pnr}</div>
       </motion.div>
       <div className="hint ok">✓ {T.sentWa}</div>
-    </div>
-  );
-}
-
-function ScenarioMenu({ onPlay, running }: { onPlay: (s: (typeof SCENARIOS)[number]) => void; running: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="scen">
-      <button className="btn-primary" disabled={running} onClick={() => setOpen(!open)}><Play size={13} /> {running ? "Demo call running…" : "Play a demo call"}</button>
-      {open && !running && (
-        <div className="scen-list">
-          {SCENARIOS.map((x) => <button key={x.id} onClick={() => { setOpen(false); onPlay(x); }}>{x.title}</button>)}
-        </div>
-      )}
     </div>
   );
 }

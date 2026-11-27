@@ -74,13 +74,13 @@ export default function Desk({ c }: { c: Conversation }) {
     <div className="desk">
       <div className="desk-bar">
         <span className="lights"><i /><i /><i /></span>
-        <span className="desk-title">Rail Saathi · Booking</span>
+        <span className="desk-title">Rail Saathi · Live call</span>
         <span className="desk-status">{!s ? "Waiting for a call" : c.listening ? "● Listening" : c.busy ? "Understanding…" : c.speaking ? "Speaking" : ended ? "Call ended" : "On call"}</span>
       </div>
       {s && latest(s) && (
         <AnimatePresence mode="popLayout">
           <motion.div key={latest(s)![0] + latest(s)![1]} className="feat-banner" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
-            <span className="feat-dot">✦</span><b>{FEATURES.find((f) => f.id === latest(s)![0])?.title}</b><span>{latest(s)![1]}</span>
+            <span className="feat-dot">✦</span><b>{FEATURES.find((f) => f.id === latest(s)![0])?.title}</b><span className="feat-line">{latest(s)![1]}</span>
           </motion.div>
         </AnimatePresence>
       )}
@@ -88,7 +88,7 @@ export default function Desk({ c }: { c: Conversation }) {
         {!s && (
           <div className="desk-empty">
             <b>No forms. The caller just talks.</b>
-            <span>Start a call on the phone, or play a demo call. Each section below fills itself from what the caller says.</span>
+            <span>Pick a case, then watch or call.</span>
           </div>
         )}
         {SECTIONS.map((name, i) => (

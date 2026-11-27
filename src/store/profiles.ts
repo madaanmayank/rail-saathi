@@ -39,6 +39,7 @@ const KEY = "railsaathi.profiles.v1";
 export const DEMO_NUMBERS = [
   { phone: "98350 00001", label: "Ramesh, returning, Bihar" },
   { phone: "98350 00002", label: "Booking left halfway" },
+  { phone: "98350 00003", label: "Ticket help" },
   { phone: "98100 00003", label: "New caller, Delhi" },
   { phone: "98300 00004", label: "New caller, Kolkata" },
   { phone: "98400 00005", label: "New caller, Chennai" },
@@ -60,6 +61,23 @@ function seed(): Record<string, Profile> {
         passengers: [
           { name: "Ramesh Kumar", age: 38, gender: "M", status: "CNF", coach: "S4", berth: 23, berthType: "Lower" },
           { name: "Sunita Devi", age: 34, gender: "F", status: "CNF", coach: "S4", berth: 24, berthType: "Middle" },
+        ],
+      } as unknown as Booking],
+      tatkalJobs: [],
+    },
+    "9835000003": {
+      phone: "9835000003", name: "Meena", lang: "hi", pin: "1234",
+      lastRoute: { from: "delhi", to: "lucknow" },
+      passengers: [
+        { name: "Meena Devi", age: 41, gender: "F", verified: true },
+        { name: "Rohit Kumar", age: 17, gender: "M", verified: true },
+      ],
+      bookings: [{
+        pnr: "6128403957", trainNumber: "12004", trainName: "Lucknow Shatabdi Express", date: "2026-10-29", from: "NDLS", to: "LKO", bookFrom: "NDLS", bookTo: "LKO",
+        depMin: 6 * 60 + 10, arrMin: 12 * 60 + 40, cls: "CC", quota: "GN", farePer: 1010, total: 2020, createdAt: Date.UTC(2026, 9, 18),
+        passengers: [
+          { name: "Meena Devi", age: 41, gender: "F", status: "CNF", coach: "C2", berth: 31, berthType: "" },
+          { name: "Rohit Kumar", age: 17, gender: "M", status: "CNF", coach: "C2", berth: 32, berthType: "" },
         ],
       } as unknown as Booking],
       tatkalJobs: [],
