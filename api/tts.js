@@ -11,8 +11,8 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         text: String(text).slice(0, 1500),
         target_language_code: lang,
-        model: process.env.SARVAM_TTS_MODEL || "bulbul:v2",
-        speaker: process.env.SARVAM_TTS_SPEAKER || "anushka",
+        model: process.env.SARVAM_TTS_MODEL || "bulbul:v3",
+        speaker: process.env.SARVAM_TTS_SPEAKER || "priya",
         pace,
       }),
     });
