@@ -1,0 +1,181 @@
+// The booking window: the form an agent would fill, filling itself as the caller talks.
+// English throughout (this side is for the viewer); the phone stays in the caller's language.
+import { AnimatePresence, motion } from "framer-motion";
+import type { Conversation } from "./useConversation";
+import { classLabel, dateLabel, placeLabel, seatColour, type Session, type Step } from "@/dialog/engine";
+import { hhmm, type Option } from "@/engine/rail";
+
+const SECTIONS = ["Identity", "Trip", "Train", "Passengers", "Payment", "Ticket"] as const;
+
+export function stageOf(step: Step): number {
+  if (step.startsWith("id_")) return 0;
+  if (["options", "alt", "tatkal_q", "wl_q", "retry_q"].includes(step)) return 2;
+  if (["pax_saved_q", "digilocker_q", "digilocker_wait", "pax_name", "pax_age", "pax_gender"].includes(step)) return 3;
+  if (["readback", "pin", "paying"].includes(step)) return 4;
+  if (["booked", "wa_cancel_q"].includes(step)) return 5;
+  return 1;
+}
+
+const fade = { initial: { opacity: 0, y: 4 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.25 } };
+
+function Field({ label, value, live }: { label: string; value?: string | number | null; live?: boolean }) {
+  return (
+    <div className={`field ${value ? "set" : ""} ${live && !value ? "live" : ""}`}>
+      <span>{label}</span>
+      <AnimatePresence mode="popLayout">
+        {value ? <motion.b key={String(value)} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }}>{value}</motion.b> : <i>{live ? "listening…" : "—"}</i>}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Seat({ o }: { o: Option }) {
+  const c = seatColour(o);
+  const a = o.avail;
+  const word = c === "green" ? `Confirmed${a.status === "AVL" ? ` · ${a.count} left` : ""}` : a.status === "RAC" ? "RAC, seat likely" : a.status === "WL" ? `Waitlist · ${Math.round(a.chance * 100)}% chance` : "Full";
+  return <span className={`chip ${c}`}><i />{word}</span>;
+}
+
+export default function Desk({ c }: { c: Conversation }) {
+  const s = c.session;
+  const now = s ? stageOf(s.step) : -1;
+  const ended = s && ["ended", "handoff"].includes(s.step);
+  const state = (i: number) => (!s ? "todo" : i < now || (i === 5 && s.booking) ? "done" : i === now && !ended ? "now" : i === now ? "done" : "todo");
+
+  return (
+    <div className="desk">
+      <div className="desk-bar">
+        <span className="lights"><i /><i /><i /></span>
+        <span className="desk-title">Rail Saathi · Booking</span>
+        <span className="desk-status">{!s ? "Waiting for a call" : c.listening ? "● Listening" : c.busy ? "Understanding…" : c.speaking ? "Speaking" : ended ? "Call ended" : "On call"}</span>
+      </div>
+      <div className="desk-body">
+        {!s && (
+          <div className="desk-empty">
+            <b>No forms. The caller just talks.</b>
+            <span>Start a call on the phone, or play a demo call. Each section below fills itself from what the caller says.</span>
+          </div>
+        )}
+        {SECTIONS.map((name, i) => (
+          <section key={name} className={`sec ${state(i)}`}>
+            <header>
+              <span className="num">{state(i) === "done" ? "✓" : i + 1}</span>
+              <b>{name}</b>
+              <span className="sec-state">{state(i) === "now" ? "Filling by voice" : state(i) === "done" ? "Done" : ""}</span>
+            </header>
+            {s && state(i) !== "todo" && <div className="sec-body">{renderSection(i, s, c)}</div>}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function renderSection(i: number, s: Session, c: Conversation) {
+  const live = !c.speaking;
+  if (i === 0) {
+    const me = s.profile.passengers.find((p) => p.verified);
+    if (!s.kyc && !me) return <motion.p className="muted" {...fade}>Skipped. A general ticket doesn't need Aadhaar.</motion.p>;
+    const who = s.kyc ?? me!;
+    const otpDone = !["id_confirm", "id_otp"].includes(s.step);
+    const pinDone = !s.step.startsWith("id_");
+    return (
+      <div className="grid3">
+        <Field label="Aadhaar linked to this number" value={`${who.name}${s.kyc ? ` · XXXX ${s.kyc.last4}` : ""}`} />
+        <Field label="OTP" value={s.step === "id_confirm" ? "" : otpDone ? "Verified" : "SMS sent"} live={s.step === "id_otp"} />
+        <Field label="PIN" value={pinDone ? "Set" : ""} live={s.step.startsWith("id_pin")} />
+      </div>
+    );
+  }
+  if (i === 1) {
+    const sl = s.slots;
+    const ask = !sl.to ? "to" : !sl.from ? "from" : !sl.date ? "date" : !sl.pax ? "pax" : "time";
+    const t = sl.time === "any" ? "Any time" : sl.time ? sl.time[0].toUpperCase() + sl.time.slice(1) : "";
+    return (
+      <>
+        {(s.step === "region_pick" || s.step === "confirm_place") && (
+          <div className="pick-row">{(s.regionChoices ?? s.placeCandidates ?? []).map((id, k) => <button key={id + k} onClick={() => c.sendDigits(String(k + 1))}>{k + 1}. {placeLabel(id, "en")}</button>)}</div>
+        )}
+        <div className="grid3">
+          <Field label="From" value={placeLabel(sl.from, "en")} live={live && ask === "from"} />
+          <Field label="To" value={placeLabel(sl.to, "en")} live={live && ask === "to"} />
+          <Field label="Date" value={sl.date ? dateLabel(sl.date, "en") : ""} live={live && ask === "date"} />
+          <Field label="Travellers" value={sl.pax ?? ""} live={live && ask === "pax"} />
+          <Field label="Time" value={t} live={live && s.step === "pref"} />
+          <Field label="Berth" value={sl.lower ? "Lower berth" : sl.cls ? classLabel(sl.cls) : "Sleeper"} />
+        </div>
+      </>
+    );
+  }
+  if (i === 2) {
+    const list = s.step === "alt" && s.alts[s.altIndex] ? [s.chosen!, s.alts[s.altIndex]] : s.chosen && !["options"].includes(s.step) ? [s.chosen] : s.options;
+    return (
+      <div className="trainlist">
+        {list.map((o, k) => {
+          const isAlt = s.step === "alt" && k === 1;
+          const picked = s.chosen === o && s.step !== "alt";
+          const note = isAlt ? (o.reason === "nearby" ? `Same train, get off at ${placeLabel(o.to, "en")}` : o.reason === "further" ? `Ticket till ${placeLabel(o.bookTo, "en")}, get off at ${placeLabel(o.to, "en")}` : o.reason === "earlier" ? `Ticket from ${placeLabel(o.bookFrom, "en")}` : o.reason === "otherdate" ? `On ${dateLabel(o.date, "en")}` : `In ${classLabel(o.cls)}`) : "";
+          return (
+            <motion.button key={o.train.number + o.to + k} className={`trow ${picked ? "picked" : ""} ${isAlt ? "alt" : ""} ${s.step === "alt" && k === 0 ? "faded" : ""}`} {...fade}
+              onClick={() => (s.step === "options" ? c.sendDigits(String(k + 1)) : isAlt ? c.sendText(s.lang === "en" ? "yes" : "हाँ") : undefined)}>
+              <span className="tnum">{s.step === "options" ? k + 1 : isAlt ? "↳" : "✓"}</span>
+              <span className="tinfo">
+                <b>{o.train.number} {o.train.name}</b>
+                <small>{placeLabel(o.from, "en")} {hhmm(o.depMin)} → {placeLabel(o.to, "en")} {hhmm(o.arrMin)}{o.arrDayOffset ? ` (+${o.arrDayOffset})` : ""} · {classLabel(o.cls)}</small>
+                {note && <em>{note}</em>}
+              </span>
+              <Seat o={o} />
+              <span className="tfare">₹{o.fare}</span>
+            </motion.button>
+          );
+        })}
+      </div>
+    );
+  }
+  if (i === 3) {
+    const need = Math.max(0, (s.slots.pax ?? 1) - s.passengers.length);
+    return (
+      <div className="paxlist">
+        {s.step === "digilocker_wait" && (
+          <div className="consent"><span>DigiLocker consent sent to the caller's WhatsApp.</span><button onClick={c.approveDigilocker}>Simulate approval</button></div>
+        )}
+        {s.passengers.map((p, k) => (
+          <motion.div key={p.name + k} className="prow" {...fade}>
+            <b>{p.name}</b><span>{p.age} · {p.gender === "F" ? "Female" : "Male"}{p.lower ? " · Lower berth" : ""}</span>
+            <span className="src">{p.verified ? "Aadhaar / DigiLocker" : "Said on call"}</span>
+          </motion.div>
+        ))}
+        {Array.from({ length: need }, (_, k) => <div key={k} className="prow empty"><b>Passenger {s.passengers.length + k + 1}</b><span>{k === 0 && live && s.step.startsWith("pax_") ? "listening…" : "—"}</span></div>)}
+      </div>
+    );
+  }
+  if (i === 4) {
+    const total = (s.chosen?.fare ?? 0) * Math.max(1, s.passengers.length);
+    const read = !["readback"].includes(s.step);
+    return (
+      <>
+        <div className="grid3">
+          <Field label="Read back to caller" value={read ? "Confirmed" : ""} live={s.step === "readback"} />
+          <Field label="PIN" value={s.step === "paying" || s.booking ? "Verified" : ""} live={s.step === "pin"} />
+          <Field label="Amount" value={`₹${total}`} />
+        </div>
+        {s.step === "paying" && (
+          <div className="consent"><span>{s.device === "feature" ? "UPI 123PAY request on the caller's phone" : "UPI link sent on WhatsApp"} for ₹{total}.</span>
+            <button onClick={() => c.pay(true)}>Simulate payment</button><button className="ghost2" onClick={() => c.pay(false)}>Fail it</button></div>
+        )}
+      </>
+    );
+  }
+  const b = s.booking;
+  if (!b) return null;
+  const st = b.passengers[0]?.status ?? "";
+  const human = st === "CNF" ? `Confirmed · coach ${b.passengers[0].coach}, berths ${b.passengers.map((p) => `${p.berth} ${p.berthType}`).join(", ")}` : st.startsWith("RAC") ? "RAC: place on the train, full berth likely at chart time" : "Waitlist: caller is told the chance and gets a full refund if it doesn't confirm";
+  return (
+    <motion.div className="ticketrow" {...fade}>
+      <div><span>PNR</span><b>{b.pnr}</b></div>
+      <div><span>Journey</span><b>{placeLabel(b.from, "en")} → {placeLabel(b.to, "en")}, {dateLabel(b.date, "en")} {hhmm(b.depMin)}</b></div>
+      <div><span>Status</span><b className={st === "CNF" ? "okt" : "warnt"}>{human}</b></div>
+      <div><span>Sent</span><b>Ticket and voice note on WhatsApp</b></div>
+    </motion.div>
+  );
+}

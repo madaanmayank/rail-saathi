@@ -67,6 +67,12 @@ for (const w of ["पहले", "बाद", "नवंबर", "दिसं�
   "एक", "दो", "तीन", "चार", "पांच", "पाँच", "छह", "सात", "आठ", "november", "december", "october", "january", "pehle", "baad", "agle", "hafte",
   "डेट", "तारीख", "दिन", "बदलनी", "बदलना", "बदल", "वापस", "सबसे", "सस्ता", "जल्दी", "पहली", "दूसरी", "तीसरी", "वाली", "हाँ", "नहीं"]) STOP.add(w);
 
+// Everyday Hinglish words that sound like small stations ("meri" ~ Muri, "aur" ~ Aurai).
+for (const w of ["meri", "mera", "mere", "wife", "mummy", "mumy", "papa", "maa", "aur", "ko", "ki", "ka", "ke", "se", "mein", "me", "hum", "hai", "hain", "ji", "bhai",
+  "behen", "beta", "beti", "bachche", "bacche", "log", "logo", "saath", "sath", "liye", "wala", "wali", "abhi", "phir", "fir", "accha", "achha", "theek", "thik", "bas",
+  "sirf", "pehle", "baad", "kab", "kahan", "kitne", "kitna", "paisa", "paise", "sasta", "jaldi", "lower", "upper", "berth", "sleeper", "chair", "car", "family", "ghar",
+  "gaon", "the", "and", "with", "from", "to", "for", "my", "me", "want", "go", "going", "tomorrow", "today", "people", "ticket", "train", "station", "seat"]) STOP.add(w);
+
 export interface PlaceHit { id: string; label: string; idx: number; len: number }
 
 // Finds station names in free text. Tries two-word names first, then single words.
@@ -81,6 +87,7 @@ export function findStations(text: string): PlaceHit[] {
     for (let k = 0; k + span <= words.length; k++) {
       if ([...Array(span).keys()].some((d) => used.has(k + d))) continue;
       const phrase = words.slice(k, k + span).map((x) => x.w).join(" ");
+      if (span === 1 && /^[a-z]+$/i.test(phrase) && phrase.length < 4) continue;
       if (span === 1 && ([...phrase].length < 3 || STOP.has(phrase.toLowerCase()) || /(ंगे|ँगे|ेंगे|ेगा|ेगी|ूंगा|ूँगा|ऊंगा|ाएं|ाएँ)$/.test(phrase))) continue;
       if (span === 2 && words.slice(k, k + 2).some((x) => STOP.has(x.w.toLowerCase()))) continue;
       const sk = skeleton(phrase);

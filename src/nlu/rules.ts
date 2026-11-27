@@ -226,7 +226,7 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   const rels: NonNullable<Parsed["relations"]> = [];
   for (const [re, rel, g, senior, child] of RELATIONS) if (re.test(text)) rels.push({ rel, gender: g, senior, child });
   if (rels.length) out.relations = rels;
-  if (/(\bmain\b|\bmai\b|\bmujhe\b|\bhum\b|\bham\b|myself|\bme\b|\bi\b)/.test(text) || /(?:^|\s)(मैं|मै|मुझे|हम|हमें|हमलोग|खुद)(?=\s|$)/.test(text)) out.self = true;
+  if (/(\bmain\b|\bmai\b|\bmujhe\b|\bhum\b|\bham\b|myself|\bme\b|\bi\b)/.test(text) || /(?:^|\s)(मैं|मै|मुझे|हम|हमें|हमको|हमलोग|हमनी|खुद)(?=\s|$)/.test(text)) out.self = true;
 
   if (has(text, ["insaan", "insan", "aadmi se baat", "agent", "human", "person", "operator", "इंसान", "मनुष्य", "किसी से बात", "মানুষ", "माणसाशी"])) return { intent: "human", source: "rules" };
   if (has(text, ["cancel", "radd", "रद्द", "कैंसल", "কেনসেল", "বাতিল", "रद्द", "ரத்து", "రద్దు", "ರದ್ದು", "રદ", "ਰੱਦ"])) out.intent = "cancel";

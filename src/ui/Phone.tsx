@@ -11,6 +11,7 @@ import { ui } from "@/lang/ui";
 import { SCENARIOS, useScenario } from "./Scenario";
 import { setNoise } from "@/voice/speech";
 import { ServiceLog, Transcript, WhatsApp } from "./Panels";
+import Desk from "./Desk";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
 const STAGES = [
@@ -36,42 +37,26 @@ const NEED_LEN: Partial<Record<Step, number>> = { id_aadhaar: 12, id_otp: 6, id_
 export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversation) => React.ReactNode; liveLabel: string }) {
   const c = useConversation("call", "feature");
   const sc = useScenario(c);
-  const s = c.session;
-  const stage = s ? stageOf(s.step) : -1;
-  const last = useRef(-1);
-  if (s && !["ended", "handoff"].includes(s.step)) last.current = stage;
-  if (!s) last.current = -1;
-
   useEffect(() => { setNoise(c.noisy); return () => setNoise(false); }, [c.noisy]);
 
   return (
-    <main className="exp">
-      <section className="story">
-        <p className="eyebrow">Voice-first train booking</p>
-        <h1>Book a train ticket by talking.</h1>
-        <p className="sub">Any phone, ten Indian languages, no forms and no agent. About 17.5 crore tickets a year go through middlemen today. Rail Saathi does that job on a phone call.</p>
-        <ol className="steps">
-          {STAGES.map((st, i) => (
-            <li key={st.title} className={last.current < 0 ? "" : i < last.current ? "done" : i === last.current ? "now" : ""}>
-              <span className="dot">{last.current >= 0 && i < last.current ? "✓" : i + 1}</span>
-              <div>
-                <b>{st.title}</b>
-                <span>{st.text}</span>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <div className="story-actions">
+    <main className="exp2">
+      <div className="exp-top">
+        <div>
+          <h1>Book a train ticket by talking.</h1>
+          <p>A caller speaks on any phone, in their own language. The booking fills itself on the right, step by step.</p>
+        </div>
+        <div className="exp-actions">
           <ScenarioMenu onPlay={(x) => sc.play(x)} running={!!sc.running} />
           <span className="live-pill">{liveLabel}</span>
         </div>
-      </section>
-      <section className="device-col">
-        <IPhone>
-          <CallApp c={c} />
-        </IPhone>
-        <p className="device-note">Tap Call, then speak Hindi, Hinglish or another Indian language. Chrome works best.</p>
-      </section>
+      </div>
+      <div className="exp-grid">
+        <section className="device-col">
+          <IPhone><CallApp c={c} /></IPhone>
+        </section>
+        <section className="desk-col"><Desk c={c} /></section>
+      </div>
       {drawer(c)}
     </main>
   );
@@ -157,13 +142,16 @@ function CallApp({ c }: { c: Conversation }) {
         <span className="lang-chip">{LANGS[lang].native}</span>
       </header>
 
-      <div className="call-body"><StageVisual c={c} s={s} buf={buf} /></div>
-
+      <div className="call-hero">
+        <div className={`orb ${c.speaking ? "speaking" : c.listening ? "listening" : ""}`}><span>🚆</span></div>
+        <div className="wave2" aria-hidden>{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.05}s` }} className={c.speaking || c.listening ? "on" : ""} />)}</div>
+      </div>
       <div className="call-caption">
         {lastUser && <p className="you">{T.youSaid}: “{lastUser.text}”</p>}
         <motion.p key={lastBot?.id ?? 0} className="bot" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
           {c.interim ? <span className="interim">{c.interim}</span> : lastBot?.text}
         </motion.p>
+        {s.step === "id_otp" || s.step.startsWith("id_pin") || s.step === "pin" ? <div className="pin-dots inline">{Array.from({ length: NEED_LEN[s.step] ?? 4 }, (_, i) => <i key={i} className={i < buf.length ? "on" : ""} />)}</div> : null}
       </div>
 
       {keys && inCall && (
