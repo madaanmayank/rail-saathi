@@ -430,8 +430,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       const lr = s.profile.lastRoute!;
       if (p.intent === "yes" || (p.date && !p.to)) {
         s.slots.from = lr.from; s.slots.to = lr.to;
-        const saved = s.profile.passengers;
-        s.slots.pax = saved.length >= 2 ? 2 : 1;
+        if (p.pax) s.slots.pax = p.pax;
         if (p.date) s.slots.date = p.date;
         if (p.lower) s.slots.lower = true;
         s.step = "collect";

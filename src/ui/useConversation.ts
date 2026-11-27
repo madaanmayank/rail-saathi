@@ -22,6 +22,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   const [muted, setMuted] = useState(false);
   const [handsFree, setHandsFree] = useState(true);
   const [noisy, setNoisy] = useState(false);
+  const [micError, setMicError] = useState(false);
   const [, force] = useState(0);
   const sRef = useRef<Session | null>(null);
   const busyRef = useRef(false);
@@ -101,6 +102,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
       },
       onError: (m) => {
         setListening(false);
+        if (/not-allowed|service-not-allowed|no-stt|audio-capture|NotAllowed|Permission|NotFound/i.test(m)) setMicError(true);
         if (m === "not-allowed" || m === "service-not-allowed") report("Microphone", "fallback", "Mic permission denied, type instead");
         else if (m === "no-stt") report("Speech to text", "fallback", "This browser has no speech input, type instead");
       },
@@ -182,7 +184,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   useEffect(() => () => { stopSpeaking(); stopListening(); }, []);
 
   return {
-    session, lines, interim, speaking, listening, busy, events, muted, setMuted, handsFree, setHandsFree, noisy, setNoisy,
+    micError, session, lines, interim, speaking, listening, busy, events, muted, setMuted, handsFree, setHandsFree, noisy, setNoisy,
     begin, end, sendText, sendDigits, startListening, stopListening: () => { stopListening(); setListening(false); }, approveDigilocker, pay, waSend,
     active: alive.current, langName: session ? LANGS[session.lang].native : "",
   };

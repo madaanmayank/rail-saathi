@@ -273,3 +273,5 @@ input { font: inherit; }
 .pill.fallback { background: var(--amber-soft); color: var(--amber); }
 .pill.snapshot { background: #f0eafc; color: #6b4fc0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.mic-off { margin: 0 14px 6px; font-size: 13px; background: var(--amber-soft); color: #7a5300; border-radius: 12px; padding: 8px 12px; }

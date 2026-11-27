@@ -116,6 +116,7 @@ function CallApp({ c }: { c: Conversation }) {
 
   useEffect(() => { if (!inCall) return; const id = setInterval(() => setSeconds((x) => x + 1), 1000); return () => clearInterval(id); }, [inCall]);
   useEffect(() => { setBuf(""); setKeys(!!(s && NEED_LEN[s.step])); }, [s?.step]);
+  useEffect(() => { if (c.micError) setTyping(true); }, [c.micError]);
   useEffect(() => { if (s?.step === "booked" && !c.speaking && s.wa.some((m) => m.from === "user")) setWa(true); }, [s?.wa.length, c.speaking]);
 
   const call = async (num = phone) => { setSeconds(0); setWa(false); setKeys(false); await c.begin(num); };
@@ -175,6 +176,7 @@ function CallApp({ c }: { c: Conversation }) {
           </div>
         </div>
       )}
+      {c.micError && inCall && !keys && <div className="mic-off">{T.micOff}</div>}
       {typing && inCall && <TypeLine placeholder={T.typeHere} send={T.send} onSend={(t) => c.sendText(t)} onClose={() => setTyping(false)} />}
 
       <footer className="call-controls">

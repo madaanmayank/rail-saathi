@@ -12,6 +12,7 @@ const hi = {
   sentWa: "व्हाट्सऐप पर भेज दिया", connecting: "साथी से जोड़ रहे हैं", backToCall: "कॉल पर वापस", any: "कोई भी", morning: "सुबह", afternoon: "दोपहर",
   evening: "शाम", night: "रात", demoPin: "डेमो पिन", keypad: "कीपैड", keyboard: "लिखें", whatsapp: "व्हाट्सऐप", payWith: "किसी भी UPI ऐप से",
   shareNames: "नाम और आधार स्थिति रेल साथी के साथ साझा करें?", noise: "शोर", getOff: "पर उतरें", ticketTill: "तक टिकट", ticketFrom: "से टिकट",
+  micOff: "माइक नहीं चल रहा। नीचे लिखकर जवाब दीजिए।",
   passengers: "यात्री", total: "कुल", heldIt: "रेल साथी", fewTrains: "ट्रेनें", sms: "संदेश",
   callers: ["रमेश, पुराने ग्राहक", "अधूरी बुकिंग", "नया कॉलर, दिल्ली", "नया कॉलर, कोलकाता", "नया कॉलर, चेन्नई"],
 };
@@ -28,6 +29,7 @@ const en: UI = {
   sentWa: "Sent to WhatsApp", connecting: "Connecting you to a person", backToCall: "Back to call", any: "Any", morning: "Morning", afternoon: "Afternoon",
   evening: "Evening", night: "Night", demoPin: "Demo PIN", keypad: "Keypad", keyboard: "Type", whatsapp: "WhatsApp", payWith: "Pay with any UPI app",
   shareNames: "Share names and Aadhaar status with Rail Saathi?", noise: "Noisy", getOff: "get off at", ticketTill: "ticket till", ticketFrom: "ticket from",
+  micOff: "The mic isn't available. Type your answer below.",
   passengers: "Passengers", total: "Total", heldIt: "Rail Saathi", fewTrains: "trains", sms: "Messages",
   callers: ["Ramesh, returning", "Booking left halfway", "New caller, Delhi", "New caller, Kolkata", "New caller, Chennai"],
 };

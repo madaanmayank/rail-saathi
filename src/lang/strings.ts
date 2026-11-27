@@ -19,7 +19,7 @@ type Table = Partial<Record<Key, string>>;
 
 const hi: Table = {
   greet_new: "नमस्ते, मैं रेल साथी हूँ। बताइए, कहाँ जाना है?",
-  greet_back: "नमस्ते {name} जी। फिर {from} से {to}? {pax} के लिए?",
+  greet_back: "नमस्ते {name} जी। पिछली बार आप {from} से {to} गए थे। क्या इस बार भी {to} जाना है?",
   resume: "नमस्ते {name} जी। पिछली बार {to} की बुकिंग अधूरी थी। वहीं से आगे बढ़ें?",
   ask_to: "कहाँ जाना है?",
   ask_from: "कहाँ से चढ़ेंगे?",
@@ -120,7 +120,7 @@ const hi: Table = {
 
 const bho: Table = {
   greet_new: "प्रणाम, हम रेल साथी हईं। बताईं, कहाँ जाए के बा?",
-  greet_back: "प्रणाम {name} जी। फेर {from} से {to}? {pax} खातिर?",
+  greet_back: "प्रणाम {name} जी। पिछला बेर रउआ {from} से {to} गइल रहीं। का एह बेर भी {to} जाए के बा?",
   resume: "प्रणाम {name} जी। पिछला बेर {to} के बुकिंग अधूरा रहे। ओहिजे से आगे बढ़ल जाव?",
   ask_to: "कहाँ जाए के बा?",
   ask_from: "कहाँ से चढ़ब?",
@@ -139,7 +139,7 @@ const bho: Table = {
 
 const en: Table = {
   greet_new: "Namaste, I'm Rail Saathi. Where do you want to go?",
-  greet_back: "Namaste {name}. {from} to {to} again? For {pax}?",
+  greet_back: "Namaste {name}. Last time you went from {from} to {to}. Going to {to} again?",
   resume: "Namaste {name}. Your booking to {to} was left halfway. Continue from there?",
   ask_to: "Where do you want to go?",
   ask_from: "Where will you board?",
@@ -240,7 +240,7 @@ const en: Table = {
 
 const bn: Table = {
   greet_new: "নমস্কার, আমি রেল সাথী। বলুন, কোথায় যাবেন?",
-  greet_back: "নমস্কার {name}। আবার {from} থেকে {to}? {pax} জনের জন্য?",
+  greet_back: "নমস্কার {name}। গতবার আপনি {from} থেকে {to} গিয়েছিলেন। এবারও কি {to} যাবেন?",
   resume: "নমস্কার {name}। আগের বার {to}-র বুকিং অর্ধেক ছিল। ওখান থেকে এগোবো?",
   ask_to: "কোথায় যাবেন?",
   ask_from: "কোথা থেকে উঠবেন?",
