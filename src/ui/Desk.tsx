@@ -78,12 +78,11 @@ function renderSection(i: number, s: Session, c: Conversation) {
     if (!s.kyc && !me) return <motion.p className="muted" {...fade}>Skipped. A general ticket doesn't need Aadhaar.</motion.p>;
     const who = s.kyc ?? me!;
     const otpDone = !["id_confirm", "id_otp"].includes(s.step);
-    const pinDone = !s.step.startsWith("id_");
     return (
       <div className="grid3">
         <Field label="Aadhaar linked to this number" value={`${who.name}${s.kyc ? ` · XXXX ${s.kyc.last4}` : ""}`} />
+        <Field label="Caller confirmed" value={s.step === "id_confirm" ? "" : "Yes"} live={s.step === "id_confirm"} />
         <Field label="OTP" value={s.step === "id_confirm" ? "" : otpDone ? "Verified" : "SMS sent"} live={s.step === "id_otp"} />
-        <Field label="PIN" value={pinDone ? "Set" : ""} live={s.step.startsWith("id_pin")} />
       </div>
     );
   }
@@ -156,7 +155,7 @@ function renderSection(i: number, s: Session, c: Conversation) {
       <>
         <div className="grid3">
           <Field label="Read back to caller" value={read ? "Confirmed" : ""} live={s.step === "readback"} />
-          <Field label="PIN" value={s.step === "paying" || s.booking ? "Verified" : ""} live={s.step === "pin"} />
+          <Field label="Payment" value={s.booking ? "Paid by UPI" : s.step === "paying" ? "Waiting for UPI" : ""} live={s.step === "paying"} />
           <Field label="Amount" value={`₹${total}`} />
         </div>
         {s.step === "paying" && (

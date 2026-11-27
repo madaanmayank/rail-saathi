@@ -206,7 +206,10 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   if (switched && text.split(" ").length <= 5) return { intent: "lang", lang: switched, source: "rules" };
 
   // Long digit strings said aloud (Aadhaar, OTP): keep only the digits.
-  const allDigits = text.replace(/[^0-9]/g, "");
+  const DIGIT_WORDS: Record<string, string> = { "शून्य": "0", "zero": "0", "एक": "1", "one": "1", "दो": "2", "two": "2", "तीन": "3", "three": "3", "चार": "4", "four": "4",
+    "पांच": "5", "पाँच": "5", "five": "5", "छह": "6", "छः": "6", "six": "6", "सात": "7", "seven": "7", "आठ": "8", "eight": "8", "नौ": "9", "nine": "9" };
+  const spokenDigits = expecting === "otp" ? text.split(" ").map((w) => DIGIT_WORDS[w] ?? (/^\d+$/.test(w) ? w : "")).join("") : "";
+  const allDigits = (spokenDigits.length > text.replace(/[^0-9]/g, "").length ? spokenDigits : text.replace(/[^0-9]/g, ""));
   if (allDigits.length >= 4 && (expecting === "aadhaar" || expecting === "otp" || allDigits.length >= 10)) out.digits = allDigits;
 
   if (has(text, ["dhire", "dheere", "slowly", "slow", "धीरे", "आराम से"])) return { intent: "slow", source: "rules" };

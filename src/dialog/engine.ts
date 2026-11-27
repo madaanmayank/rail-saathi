@@ -6,6 +6,7 @@ import { LANGS, detectLanguage, regionFor, type Lang } from "@/lang/languages";
 import { t, type StringKey } from "@/lang/strings";
 import { understand } from "@/nlu/understand";
 import { codeLabel, groupLabel } from "@/data/stations";
+import { toDevanagari } from "@/lang/translit";
 import type { Parsed } from "@/nlu/rules";
 import { digilockerPeople, ensureProfile, saveProfile, type Booking, type BookedPassenger, type Passenger, type Profile } from "@/store/profiles";
 import { report } from "@/services/mode";
@@ -132,10 +133,7 @@ const HI_WORDS: Record<string, string> = {
 };
 export function spokenTrain(o: Option, lang: Lang): string {
   if (lang !== "hi" && lang !== "bho" && lang !== "mr") return trainLabel(o);
-  const words = o.train.name.replace(/[-()]/g, " ").split(/\s+/).filter(Boolean);
-  const known = words.filter((w) => HI_WORDS[w.toLowerCase()]).length;
-  if (known < Math.ceil(words.length / 2)) return `${o.train.number.split("").join(" ")} नंबर की ट्रेन`;
-  return words.map((w) => HI_WORDS[w.toLowerCase()] ?? w).join(" ");
+  return toDevanagari(o.train.name);
 }
 
 function trainLabel(o: Option): string {
@@ -443,7 +441,9 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       return null;
     }
     case "id_otp": {
-      if (p.digits) return say(s, "pin_no_speak");
+      const spoken = (s.lastUser ?? "").replace(/[^0-9०-९]/g, "");
+      if (p.digits && p.digits.length >= 6) return keypad(s, p.digits.slice(0, 6), "call") as Turn;
+      if (spoken.length >= 6) return keypad(s, spoken.slice(0, 6), "call") as Turn;
       if (/nahi aaya|नहीं आया|nahi mila|नहीं मिला|resend|dobara bhejo|फिर से भेजो/.test(s.lastUser ?? "")) return sendOtp(s, true);
       return null;
     }
@@ -620,7 +620,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       return addPassenger(s, p.gender);
     }
     case "readback": {
-      if (p.intent === "yes") { s.step = "pin"; report("Read-back confirmed", "mock"); return say(s, "pin_ask"); }
+      if (p.intent === "yes") { report("Read-back confirmed", "mock"); return startPayment(s); }
       if (p.intent === "no" || p.intent === "change") { s.step = "change"; return say(s, "change_what"); }
       if (p.date) { s.slots.date = p.date; return runSearch(s); }
       if (p.choice || p.cls || p.time) { mergeSlots(s, p); return join(say(s, "changed"), runSearch(s)); }
@@ -666,15 +666,16 @@ function keypad(s: Session, d: string, channel: Channel): Turn | Promise<Turn> {
     return sendOtp(s, false);
   }
   if (s.step === "id_otp") {
-    if (d !== s.otp) { s.otpTries += 1; return s.otpTries >= 3 ? (s.otpTries = 0, sendOtp(s, true)) : say(s, "otp_wrong"); }
+    if (d.length !== 6) { s.otpTries += 1; return s.otpTries >= 3 ? (s.otpTries = 0, sendOtp(s, true)) : say(s, "otp_wrong"); }
     const me: Passenger = s.kyc ? { name: s.kyc.name, age: s.kyc.age, gender: s.kyc.gender, verified: true } : ekyc(s, d);
     s.passengers = [];
     s.profile.passengers = [me];
     s.profile.name = me.name.split(" ")[0];
-    s.step = "id_pin1";
+    s.step = "collect";
     s.sms = undefined;
-    report("Aadhaar verified", "mock", `${me.name}, ${me.age}`);
-    return join(say(s, "id_done", { name: me.name.split(" ")[0] }), say(s, "pin_new"));
+    saveProfile(s.profile);
+    report("Aadhaar verified by OTP", "mock", `${me.name}, ${me.age} (mock accepts any 6 digits)`);
+    return join(say(s, "id_done", { name: me.name.split(" ")[0] }), say(s, "id_ready"));
   }
   if (s.step === "id_pin1") { if (d.length !== 4) return say(s, "pin_new"); s.pinDraft = d; s.step = "id_pin2"; return say(s, "pin_again"); }
   if (s.step === "id_pin2") {
@@ -736,7 +737,7 @@ function presentOptions(s: Session, withIntro: boolean): Turn {
   const pick = s.options.length === 1 ? t(s.lang, "help_yesno") : s.options.length === 2 ? t(s.lang, "pick2") : t(s.lang, "pick");
   const sl = s.slots;
   const intro = withIntro
-    ? [t(s.lang, "trip_summary", { date: dateLabel(sl.date!, s.lang), from: placeLabel(sl.from, s.lang), to: placeLabel(sl.to, s.lang), pax: t(s.lang, "people", { n: sl.pax ?? 1 }) }), t(s.lang, "found", { n: s.options.length })]
+    ? [t(s.lang, "trip_summary", { date: dateLabel(sl.date!, s.lang), from: placeLabel(sl.from, s.lang), to: placeLabel(sl.to, s.lang), pax: t(s.lang, "people", { n: sl.pax ?? 1 }) }), s.options.length === 1 ? (s.lang === "en" ? "I found one train." : "एक ट्रेन मिली है।") : t(s.lang, "found", { n: s.options.length })]
     : [];
   return { say: [...intro, ...lines, pick] };
 }
@@ -761,7 +762,7 @@ function altLine(s: Session): Turn {
   const base = s.chosen!;
   const vars: Record<string, string | number> = { train: spokenTrain(a, s.lang), fare: a.fare, to: placeLabel(a.to, s.lang), from: placeLabel(a.from, s.lang) };
   let key: StringKey = "alt_otherclass";
-  if (a.reason === "nearby") { key = "alt_nearby"; vars.a = placeLabel(base.to, s.lang); vars.b = placeLabel(a.to, s.lang); }
+  if (a.reason === "nearby") { key = a.train.number === base.train.number ? "alt_nearby" : "alt_othertrain"; vars.a = placeLabel(base.to, s.lang); vars.b = placeLabel(a.to, s.lang); }
   else if (a.reason === "further") { key = "alt_further"; vars.term = placeLabel(a.bookTo, s.lang); }
   else if (a.reason === "earlier") { key = "alt_earlier"; vars.start = placeLabel(a.bookFrom, s.lang); }
   else if (a.reason === "otherdate") { key = "alt_otherdate"; vars.date = dateLabel(a.date, s.lang); }
@@ -905,7 +906,7 @@ export function paymentDone(s: Session, ok: boolean): Turn {
   const st = b.passengers[0]?.status ?? "";
   const line = st === "CNF" ? t(s.lang, "booked_cnf", { coach: b.passengers[0].coach })
     : st.startsWith("RAC") ? t(s.lang, "booked_rac")
-    : t(s.lang, "booked_wl", { chance: o.avail.chance >= 0.6 ? (s.lang === "en" ? "good" : "अच्छा") : (s.lang === "en" ? "low" : "कम") });
+    : t(s.lang, "booked_wl", { chance: o.avail.chance >= 0.6 ? (s.lang === "en" ? "good" : "अच्छी") : (s.lang === "en" ? "low" : "कम") });
   return { say: [line], end: false };
 }
 

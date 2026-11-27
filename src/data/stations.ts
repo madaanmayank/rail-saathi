@@ -2,6 +2,7 @@
 // Names are compared by their consonant "skeleton", so रोहतक, Rohtak and ROHTAK JN all match.
 import index from "./stationIndex.json";
 import { FESTIVALS } from "./calendar";
+import { toDevanagari } from "@/lang/translit";
 
 type Row = [code: string, name: string, lon: number, lat: number, trains: number];
 const ROWS = index as Row[];
@@ -138,7 +139,7 @@ function title(s: string) { return s.toLowerCase().replace(/\b\w/g, (c) => c.toU
 export function groupLabel(id: string, lang: string): string {
   const g = GROUPS.get(id.replace(/^g:/, ""));
   if (!g) return id;
-  if ((lang === "hi" || lang === "bho" || lang === "mr") && SPOKEN.has(id)) return SPOKEN.get(id)!;
+  if (lang === "hi" || lang === "bho" || lang === "mr") return SPOKEN.get(id) ?? toDevanagari(title(g.base));
   return title(g.base);
 }
 
@@ -147,6 +148,7 @@ export function codeLabel(code: string, lang: string): string {
   if (!row) return code;
   const g = CODE_GROUP.get(code);
   if (g && (lang === "hi" || lang === "bho" || lang === "mr") && SPOKEN.has(g.id) && g.codes[0] === code) return SPOKEN.get(g.id)!;
+  if (lang === "hi" || lang === "bho" || lang === "mr") return toDevanagari(title(row[1]));
   return title(row[1]).replace(/\bJn\b/, "Jn.");
 }
 
