@@ -9,7 +9,7 @@ import { codeLabel, groupLabel } from "@/data/stations";
 import { toDevanagari } from "@/lang/translit";
 import type { Parsed } from "@/nlu/rules";
 import { digilockerPeople, ensureProfile, saveProfile, type Booking, type BookedPassenger, type Passenger, type Profile } from "@/store/profiles";
-import { report } from "@/services/mode";
+import { attempt, getHealth, getMode, report } from "@/services/mode";
 import { useFeature as feat, type FeatureId } from "./features";
 
 export type Channel = "call" | "app" | "wa";
@@ -64,7 +64,7 @@ export interface Session {
   features: Partial<Record<FeatureId, string>>;
 }
 
-export interface Turn { say: string[]; end?: boolean }
+export interface Turn { say: string[]; end?: boolean; natural?: boolean }
 
 let msgId = 0;
 function wa(s: Session, from: "bot" | "user", text: string, kind?: WaMessage["kind"], voice?: boolean) {
@@ -250,6 +250,8 @@ export async function handle(s: Session, input: UserInput, channel: Channel): Pr
   if (input.text) s.log.push({ who: "user", text: input.text });
   const turn = await handleInner(s, input, channel);
   turn.say = turn.say.map((x) => localNames(x, s.lang));
+  // The conversation model: say it the way a warm, quick person would, keeping every fact.
+  if (channel !== "wa") turn.say = await naturalise(s, turn, input.text ?? "");
   // Never leave the caller in silence: if nothing else applies, say what we need, simply.
   if (!turn.say.length && !turn.end && !["digilocker_wait", "paying", "ended", "handoff"].includes(s.step)) turn.say = join(say(s, "repeat"), reprompt(s)).say;
   if (turn.say.length) { s.lastSay = turn.say; s.log.push({ who: "bot", text: turn.say.join(" ") }); }
@@ -295,7 +297,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
     report(p.intent === "noise" ? "Didn't catch that" : "Answered in own words", "live", p.intent);
     if (p.intent === "noise") s.lowConf += 1;
     feat(s, "understand", p.intent === "noise" ? `Didn't trust a garbled line ("${text.slice(0, 40)}"), asked again simply.` : `Answered a side question in the caller's words: "${text.slice(0, 50)}"`);
-    return { say: [p.reply] };
+    return { say: [p.reply], natural: true };
   }
   if (p.intent === "dontknow") return help(s);
   if (p.intent === "noise" || p.intent === "question" || p.intent === "chat") return join(say(s, "repeat"), reprompt(s));
@@ -316,8 +318,37 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   if (from && to) await ensureRoute(from, to);
   const turn = await route(s, p, input);
   if (turn) { s.lowConf = 0; s.silences = 0; return turn; }
-  if (p.reply) { s.lowConf += 1; return { say: [p.reply] }; }
+  if (p.reply) { s.lowConf += 1; return { say: [p.reply], natural: true }; }
   return lowConfidence(s);
+}
+
+// Steps where the exact wording matters (identity, read-back, money, cancellation): never rephrased.
+const FIXED_WORDING: Step[] = ["id_confirm", "id_otp", "id_aadhaar", "id_pin1", "id_pin2", "pin", "readback", "paying", "wa_cancel_q", "digilocker_wait"];
+
+async function naturalise(s: Session, turn: Turn, userText: string): Promise<string[]> {
+  if (!turn.say.length || turn.natural || turn.end || FIXED_WORDING.includes(s.step)) return turn.say;
+  if (!getHealth().llm || getMode() === "mock") return turn.say;
+  const facts = turn.say;
+  const numbers = facts.join(" ").match(/\d+/g) ?? [];
+  const live = async () => {
+    const r = await fetch("/api/speak", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        lang: s.lang, step: s.step, expecting: expecting(s), facts, lastUser: userText, context: contextLine(s), history: s.log.slice(0, -1),
+        caller: s.profile.name ? `${s.profile.name}, returning caller from ${s.region}` : `new caller from ${s.region}`,
+      }),
+    });
+    if (!r.ok) throw new Error("speak " + r.status);
+    const { text } = await r.json();
+    const out = String(text ?? "").trim();
+    // Guard: nothing may be lost or invented. Every number must survive, and it must not balloon.
+    if (!out || numbers.some((n) => !out.includes(n)) || out.length > facts.join(" ").length * 2.2 + 80) throw new Error("rejected rewrite");
+    return [out];
+  };
+  const out = await attempt("Conversation model", live, () => facts, 4500, true);
+  if (out !== facts) report("Conversation model", "live", "Rephrased naturally, facts checked");
+  return out;
 }
 
 function lowConfidence(s: Session): Turn {
