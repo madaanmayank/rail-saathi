@@ -5,9 +5,11 @@ import { attempt, getHealth, getMode, report } from "@/services/mode";
 
 // ---------- text to speech ----------
 let currentAudio: HTMLAudioElement | null = null;
+let speakGen = 0; // bumped on every new utterance or stop; anything from an older one must stay silent
 let speakingResolve: (() => void) | null = null;
 
 export function stopSpeaking(): void {
+  speakGen++;
   if (currentAudio) { currentAudio.pause(); currentAudio = null; }
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   speakingResolve?.();
@@ -32,9 +34,10 @@ function voicesReady(): Promise<void> {
   });
 }
 
-async function browserSpeak(text: string, lang: Lang, rate: number): Promise<void> {
+async function browserSpeak(text: string, lang: Lang, rate: number, gen: number): Promise<void> {
   if (!("speechSynthesis" in window)) return;
   await voicesReady();
+  if (gen !== speakGen) return;
   const voice = pickVoice(lang);
   if (!voice && lang !== "hi" && lang !== "en" && lang !== "bho" && lang !== "mr") {
     report("Voice output", "fallback", `No ${LANGS[lang].name} voice on this device, showing text`);
@@ -64,11 +67,12 @@ async function browserSpeak(text: string, lang: Lang, rate: number): Promise<voi
   });
 }
 
-async function sarvamSpeak(text: string, lang: Lang, rate: number): Promise<void> {
+async function sarvamSpeak(text: string, lang: Lang, rate: number, gen: number): Promise<void> {
   const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang: LANGS[lang].bcp, pace: rate }) });
   if (!r.ok) throw new Error("tts " + r.status);
   const { audio } = await r.json();
   if (!audio) throw new Error("tts empty");
+  if (gen !== speakGen) return; // superseded while the audio was being made
   return new Promise((resolve) => {
     const a = new Audio(`data:audio/wav;base64,${audio}`);
     currentAudio = a;
@@ -82,15 +86,17 @@ async function sarvamSpeak(text: string, lang: Lang, rate: number): Promise<void
 export async function speak(text: string, lang: Lang, opts: { muted?: boolean; rate?: number } = {}): Promise<void> {
   if (opts.muted || !text) return;
   const rate = opts.rate ?? 1;
+  stopSpeaking(); // never two voices at once
+  const gen = speakGen;
   let liveFailed = false;
   await attempt(
     "Voice output",
-    getHealth().tts ? () => sarvamSpeak(text, lang, rate) : null,
+    getHealth().tts ? () => sarvamSpeak(text, lang, rate, gen) : null,
     () => { liveFailed = true; },
     9000,
     true,
   );
-  if (liveFailed) await browserSpeak(text, lang, rate);
+  if (liveFailed && gen === speakGen) await browserSpeak(text, lang, rate, gen);
 }
 
 // ---------- speech to text ----------

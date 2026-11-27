@@ -16,6 +16,7 @@ let line: LiveLine | null = null;
 const bcp = (lang: string) => LANGS[lang as keyof typeof LANGS]?.bcp ?? "hi-IN";
 function speak(text: string, lang: string, opts: { muted?: boolean; rate?: number } = {}): Promise<void> {
   if (opts.muted || !text) return Promise.resolve();
+  stopRestSpeaking(); // the browser and REST voices must be silent before the live voice starts
   if (line) return line.speak(text, bcp(lang), opts.rate && opts.rate < 0.9 ? 0.85 : 1);
   return browserOrRestSpeak(text, lang as never, opts);
 }
@@ -296,3 +297,6 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
 }
 
 export type Conversation = ReturnType<typeof useConversation>;
+
+// A hot reload must not leave the old call talking underneath the new one.
+if (import.meta.hot) import.meta.hot.dispose(() => { line?.close(); line = null; stopRestSpeaking(); stopListening(); });

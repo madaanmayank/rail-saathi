@@ -41,6 +41,7 @@ export function liveSupported(): boolean {
 }
 
 export class LiveLine {
+  static all = new Set<LiveLine>();
   private stt?: WebSocket;
   private micCtx?: AudioContext;
   private stream?: MediaStream;
@@ -57,6 +58,8 @@ export class LiveLine {
 
   // Opens the mic and the speech-to-text stream. Resolves once audio is flowing; rejects if the relay is not there.
   async open(lang: string): Promise<void> {
+    for (const old of LiveLine.all) old.close(); // only one live line can exist
+    LiveLine.all.add(this);
     this.out = new AudioContext();
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
     this.micCtx = new AudioContext({ sampleRate: 16000 });
@@ -164,6 +167,7 @@ export class LiveLine {
   }
 
   close() {
+    LiveLine.all.delete(this);
     this.closed = true;
     this.stopSpeaking();
     try { this.stt?.send(JSON.stringify({ event: "end" })); } catch { /* closed */ }
