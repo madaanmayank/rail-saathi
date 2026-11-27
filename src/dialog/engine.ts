@@ -17,7 +17,7 @@ export type Step =
   | "greet" | "resume_q" | "returning_q" | "collect" | "confirm_place" | "pref" | "options" | "alt" | "tatkal_q"
   | "pax_saved_q" | "digilocker_q" | "digilocker_wait" | "pax_name" | "pax_age" | "pax_gender" | "readback" | "change"
   | "pin" | "paying" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard"
-  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth";
+  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm";
 
 export interface Slots { from?: string; to?: string; date?: string; pax?: number; lower?: boolean; cls?: ClassCode; berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; time?: TimeOfDay | "any"; kind?: TrainKind }
 
@@ -58,6 +58,7 @@ export interface Session {
   regionChoices?: string[];
   regionSlot?: "to" | "from";
   paxBase?: number;
+  pendingChange?: { upd: Slots; back: Step }; // a change of trip heard mid-call, waiting for a yes
   idVerified?: boolean; // the caller's Aadhaar was confirmed on this call
   afterId?: "pay"; // what to do once identity is confirmed
   regionPlace?: string;
@@ -408,6 +409,28 @@ function offerNearby(s: Session, n: NonNullable<Parsed["nearby"]>): Turn {
   return n.ids.length === 2 ? say(s, "near_pick2", { place: n.label, a: names[0], b: names[1] }) : say(s, "near_pick", { place: n.label, a: names[0], b: names[1], c: names[2] });
 }
 
+function changeWords(s: Session, upd: Slots): string {
+  const parts: string[] = [];
+  if (upd.to) parts.push(s.lang === "en" ? `to ${placeLabel(upd.to, s.lang)}` : `${placeLabel(upd.to, s.lang)} जाना है`);
+  if (upd.from) parts.push(s.lang === "en" ? `from ${placeLabel(upd.from, s.lang)}` : `${placeLabel(upd.from, s.lang)} से`);
+  if (upd.date) parts.push(s.lang === "en" ? `on ${dateLabel(upd.date, s.lang)}` : `${dateLabel(upd.date, s.lang)} को`);
+  if (upd.pax) parts.push(t(s.lang, "people", { n: upd.pax }));
+  return parts.join(", ");
+}
+
+// Applies a confirmed change and carries on from the first question that is now open.
+async function applyChange(s: Session, upd: Slots): Promise<Turn> {
+  Object.assign(s.slots, upd);
+  s.chosen = undefined; s.options = []; s.alts = [];
+  if (upd.pax) s.passengers = [];
+  if (upd.from && upd.to && upd.from === s.slots.to) s.slots.to = undefined;
+  if (s.slots.from && s.slots.to) await ensureRoute(s.slots.from, s.slots.to);
+  report("Trip changed", "mock", describeSlots(s.slots));
+  feat(s, "change", `Changed mid-call after a quick confirmation: now ${describeSlots(s.slots)}.`);
+  s.step = "collect";
+  return join(say(s, "changed_to", { what: changeWords(s, upd) }), nextQuestion(s));
+}
+
 // The caller changes their mind ("nahi, Lucknow jaana hai", "date badalni hai") at any point before payment.
 const AFTER_TRIP: Step[] = ["cls", "berth", "retry_q", "pref", "options", "alt", "tatkal_q", "wl_q", "pax_saved_q", "digilocker_q", "pax_name", "pax_age", "pax_gender", "readback", "change", "confirm_place", "region_pick", "collect"];
 async function tripChange(s: Session, p: Parsed): Promise<Turn | null> {
@@ -427,20 +450,11 @@ async function tripChange(s: Session, p: Parsed): Promise<Turn | null> {
   if (s.step === "collect" && !wantsChange) return null;
 
   if (Object.keys(upd).length) {
-    Object.assign(s.slots, upd);
-    s.chosen = undefined; s.options = []; s.alts = [];
-    if (upd.pax) s.passengers = [];
-    if (upd.from && upd.to && upd.from === s.slots.to) s.slots.to = undefined;
-    if (s.slots.from && s.slots.to) await ensureRoute(s.slots.from, s.slots.to);
-    const parts: string[] = [];
-    if (upd.to) parts.push(s.lang === "en" ? `to ${placeLabel(upd.to, s.lang)}` : `${placeLabel(upd.to, s.lang)} जाना है`);
-    if (upd.from) parts.push(s.lang === "en" ? `from ${placeLabel(upd.from, s.lang)}` : `${placeLabel(upd.from, s.lang)} से`);
-    if (upd.date) parts.push(s.lang === "en" ? `on ${dateLabel(upd.date, s.lang)}` : `${dateLabel(upd.date, s.lang)} को`);
-    if (upd.pax) parts.push(t(s.lang, "people", { n: upd.pax }));
-    report("Trip changed", "mock", describeSlots(s.slots));
-    feat(s, "change", `Changed mid-call: now ${describeSlots(s.slots)}.`);
-    s.step = "collect";
-    return join(say(s, "changed_to", { what: parts.join(", ") }), nextQuestion(s));
+    // Never change the trip on a single hearing: it may be a mishearing or the bot's own voice. Ask first.
+    s.pendingChange = { upd, back: s.step };
+    s.step = "change_confirm";
+    report("Change to confirm", "live", changeWords(s, upd));
+    return say(s, "confirm_change", { what: changeWords(s, upd) });
   }
   if (!wantsChange) return null;
   if (/jagah|destination|station|kahan|जगह|स्टेशन|मंज़िल|मंजिल|कहाँ|कहां/.test(lu)) { s.slots.to = undefined; s.chosen = undefined; s.step = "collect"; return say(s, "ask_to_again"); }
@@ -488,6 +502,7 @@ export function reprompt(s: Session): Turn {
     case "greet": case "collect": return nextQuestion(s);
     case "returning_q": case "resume_q": return start({ ...s, step: "greet" } as Session);
     case "pref": return say(s, "ask_pref");
+    case "change_confirm": return say(s, "confirm_change", { what: s.pendingChange ? changeWords(s, s.pendingChange.upd) : "" });
     case "cls": return say(s, "ask_class");
     case "berth": return say(s, "ask_berth");
     case "options": return presentOptions(s, false);
@@ -543,6 +558,13 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         return say(s, "id_no");
       }
       if (p.to || p.from) { mergeSlots(s, p); s.step = "collect"; s.kyc = undefined; return nextQuestion(s); }
+      return null;
+    }
+    case "change_confirm": {
+      const pc = s.pendingChange;
+      if (!pc) { s.step = "collect"; return nextQuestion(s); }
+      if (p.intent === "yes") { s.pendingChange = undefined; return applyChange(s, pc.upd); }
+      if (p.intent === "no") { s.pendingChange = undefined; s.step = pc.back; return join(say(s, "keep_same"), reprompt(s)); }
       return null;
     }
     case "retry_q": {
@@ -662,7 +684,12 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
     }
     case "berth": {
       mergeSlots(s, p);
-      if (!s.slots.berth) { if (["anyone", "yes", "dontknow"].includes(p.intent)) s.slots.berth = "any"; else return null; }
+      if (!s.slots.berth) {
+        // "Lower berth, or any?": yes means lower, anything easy-going means any.
+        if (p.intent === "yes") { s.slots.berth = "LB"; s.slots.lower = true; }
+        else if (["anyone", "no", "dontknow"].includes(p.intent)) s.slots.berth = "any";
+        else return null;
+      }
       s.step = "collect";
       return nextQuestion(s);
     }
@@ -747,6 +774,14 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       const name = p.name ?? (s.lastUser ?? "").trim();
       if (!name || name.split(" ").length > 5) return null;
       s.draft = { ...s.draft, name };
+      // Age and gender often come in the same breath ("Kamla Devi, 62, mahila"): use them and skip those questions.
+      const g = p.gender ?? s.draft.gender;
+      if (p.age) {
+        s.draft.age = p.age;
+        if (g) return addPassenger(s, g);
+        s.step = "pax_gender";
+        return say(s, "pax_gender", { name });
+      }
       s.step = "pax_age";
       return say(s, "pax_age", { name });
     }

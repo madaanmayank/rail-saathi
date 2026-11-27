@@ -13,7 +13,7 @@ type Key =
   | "wa_hello" | "wa_which" | "st_maybe" | "st_hard" | "wait_ok" | "price_info" | "price_later" | "help_to" | "help_from" | "help_date" | "help_pax"
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
-  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
+  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "confirm_change" | "keep_same" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
 
 type Table = Partial<Record<Key, string>>;
 
@@ -49,8 +49,8 @@ const hi: Table = {
   tatkal_offer: "इसमें वेटिंग बहुत है। कल {time} बजे तत्काल टिकट खुलेंगे, किराया लगभग {fare} रुपये होगा। तत्काल टिकट पक्का होने के बाद कैंसल करने पर पैसे वापस नहीं मिलते। क्या मैं कल खुलने से पहले आपको फ़ोन करूँ?",
   tatkal_set: "ठीक है, कल {time} बजे से पाँच मिनट पहले फ़ोन करूँगी।",
   pax_saved: "पिछली बार {names} गए थे। इस बार भी इन्हीं के लिए बुक कर दूँ?",
-  pax_name: "पहले यात्री का नाम बताइए।",
-  pax_next: "अगले यात्री का नाम?",
+  pax_name: "पहले यात्री का नाम, उम्र और पुरुष या महिला, बोल दीजिए।",
+  pax_next: "अगले यात्री का नाम, उम्र और पुरुष या महिला?",
   pax_age: "{name} की उम्र कितनी है?",
   pax_gender: "{name} पुरुष हैं या महिला?",
   digilocker_offer: "अब यात्रियों के नाम चाहिए, बिल्कुल आईडी जैसे। व्हाट्सऐप पर डिजीलॉकर का लिंक भेज दूँ? उससे नाम अपने आप भर जाएँगे।",
@@ -69,10 +69,12 @@ const hi: Table = {
   near_ok: "ठीक है, {a} तक का टिकट देखते हैं।",
   names_intro: "अब यात्रियों के नाम चाहिए। आप बस बोल दीजिए, मैं लिख लूँगी।",
   ask_class: "कौन सी क्लास में जाना है? स्लीपर, थ्री एसी या टू एसी?",
-  ask_berth: "बर्थ कौन सी चाहिए? नीचे वाली, बीच वाली, ऊपर वाली, या कोई भी?",
+  ask_berth: "नीचे वाली बर्थ चाहिए, या कोई भी चलेगी?",
   help_class: "स्लीपर सबसे सस्ता है। एसी में ठंडक और आराम रहता है, किराया ज़्यादा होता है। बोलिए, स्लीपर या एसी?",
   help_berth: "नीचे वाली में बैठना और सोना आसान है, ऊपर वाली में चढ़ना पड़ता है। बोलिए, नीचे, ऊपर, या कोई भी।",
   id_before_pay: "पैसे भरने से पहले, बस एक छोटी सी पहचान।",
+  confirm_change: "सही सुना? {what}। बदल दूँ?",
+  keep_same: "ठीक है, पहले जैसा ही रखते हैं।",
   intro: "नमस्ते! मैं रेल साथी हूँ। मैं टिकट बुक कर सकती हूँ, टिकट की स्थिति बता सकती हूँ, कैंसल कर सकती हूँ, और ट्रेन कहाँ है ये भी। बस नॉर्मल बोलिए, जैसे: हम चार लोग हैं, दिल्ली से पटना जाना है, चौबीस दिसंबर को।",
   no_ticket: "अभी आपके नंबर पर कोई टिकट नहीं दिख रहा। नया टिकट बुक करना हो तो बताइए।",
   anything_else: "और कुछ मदद चाहिए? नया टिकट बुक कर सकती हूँ।",
@@ -125,7 +127,7 @@ const hi: Table = {
   pin_again: "ठीक है।",
   pin_mismatch: "ठीक है।",
   id_ready: "अब आपकी यात्रा की बात करते हैं। बताइए, कहाँ जाना है?",
-  relation_name: "{rel} का नाम क्या है?",
+  relation_name: "{rel} का नाम और उम्र बताइए।",
   more_options: "ठीक है, और ट्रेन देखती हूँ।",
   changed: "ठीक है, बदल दिया।",
   pay_later: "ठीक है। लिंक आधे घंटे तक चलेगा, तब तक सीट रोकने की कोशिश करूँगी।",
@@ -192,8 +194,8 @@ const en: Table = {
   tatkal_offer: "The waitlist is long. Tatkal opens tomorrow at {time}, fare {fare} rupees. Confirmed Tatkal has no refund. Shall I call you before?",
   tatkal_set: "Done. I'll call you 5 minutes before {time} tomorrow.",
   pax_saved: "Book for {names}?",
-  pax_name: "Tell me the first passenger's name.",
-  pax_next: "Next passenger's name?",
+  pax_name: "Tell me the first passenger's name, age, and male or female.",
+  pax_next: "Next passenger's name, age, and male or female?",
   pax_age: "{name}'s age?",
   pax_gender: "Is {name} male or female?",
   digilocker_offer: "Names must match the ID. Shall I send a DigiLocker link on WhatsApp?",
@@ -212,10 +214,12 @@ const en: Table = {
   near_ok: "Okay, let's look at tickets to {a}.",
   names_intro: "Now I need the passengers' names. Just say them, I will note them down.",
   ask_class: "Which class do you want? Sleeper, Third AC or Second AC?",
-  ask_berth: "Which berth do you prefer? Lower, middle, upper, or any?",
+  ask_berth: "Do you want a lower berth, or is any fine?",
   help_class: "Sleeper is the cheapest. AC is cooler and more comfortable but costs more. Say sleeper or AC.",
   help_berth: "Lower is easiest to sit and sleep on, upper needs a climb. Say lower, upper, or any.",
   id_before_pay: "Before you pay, one quick identity check.",
+  confirm_change: "Did I hear that right? {what}. Shall I change it?",
+  keep_same: "Okay, keeping it as before.",
   intro: "Namaste! I'm Rail Saathi. I can book a ticket, tell you its status, cancel it, or tell you where your train is. Just speak normally, for example: we are four people, going from Delhi to Patna on 24 December.",
   no_ticket: "I can't see any ticket on your number right now. Tell me if you want to book a new one.",
   anything_else: "Anything else I can help with? I can book a new ticket.",
@@ -273,7 +277,7 @@ const en: Table = {
   pin_again: "Press the same PIN once more.",
   pin_mismatch: "The two PINs were different. Press a new PIN again.",
   id_ready: "Done. Now tell me, where do you want to go?",
-  relation_name: "What is your {rel}'s name?",
+  relation_name: "What is your {rel}'s name and age?",
   more_options: "Let me look at more trains.",
   changed: "Okay, changed.",
   pay_later: "Okay. The link works for 30 minutes.",

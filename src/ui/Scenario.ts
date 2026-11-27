@@ -13,7 +13,7 @@ export const SCENARIOS: Scenario[] = [
     blurb: "Full booking, start to ticket.",
     acts: [
       { say: "पटना जाना है छठ से पहले, मैं, मेरी पत्नी और मेरी माँ, माँ को नीचे की सीट" }, { say: "दिल्ली से" }, { say: "स्लीपर" }, { say: "सुबह की कोई भी" },
-      { say: "पहली" }, { say: "हाँ" }, { say: "कमला देवी" }, { say: "62" }, { say: "सुनीता देवी" }, { say: "34" }, { say: "हाँ" }, { wait: 900 }, { say: "हाँ, मैं ही हूँ" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+      { say: "पहली" }, { say: "हाँ" }, { say: "कमला देवी, 62" }, { say: "सुनीता देवी, 34" }, { say: "हाँ" }, { wait: 900 }, { say: "हाँ, मैं ही हूँ" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
     ],
   },
   {
