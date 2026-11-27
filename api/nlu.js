@@ -38,6 +38,7 @@ Fill the fields with only what the caller actually said in this turn (use the co
 - "intent":
   yes / no: answers to the question asked. choose: picks an option. book: gives trip details. change: wants to change something already given.
   repeat: asks to hear the last thing again ("kya bola", "phir se boliye", "samjha nahi", "dobara"). slow: asks to speak slower. wait: asks to hold on.
+  status: asks if the ticket is confirmed / PNR / seat number. cancel: wants to cancel (set "name" if one passenger is named). where: asks where the train is or the platform.
   stop: wants to end the call. human: wants a person. price: asks the fare. dontknow: does not know the answer.
   cheapest / fastest / anyone: how to pick a train. more: wants other options. lang: asks for another language (set "lang").
   question: asks something you can answer (how this works, is it safe, refund, Tatkal, what is RAC, what was just said).
@@ -89,11 +90,11 @@ export default async function handler(req, res) {
   
   client ??= new Anthropic();
   try {
-    const msg = await client.beta.messages.create({
-      model: "claude-opus-5-5",
+    // Haiku answers in well under a second, which a phone call needs. NLU_MODEL can switch it (e.g. claude-opus-5-5).
+    const model = process.env.NLU_MODEL || "claude-haiku-5-5";
+    const msg = await client.messages.create({
+      model,
       max_tokens: 1024,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       system: SYSTEM,
       messages: [{

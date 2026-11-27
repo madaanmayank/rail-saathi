@@ -299,8 +299,15 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   if (p.intent === "noise" || p.intent === "question" || p.intent === "chat") return join(say(s, "repeat"), reprompt(s));
   const changed = await tripChange(s, p);
   if (changed) return changed;
-  if (channel === "wa" && (p.intent === "status" || p.intent === "cancel" || p.intent === "where") && !["collect", "options", "alt"].includes(s.step)) {
-    return waService(s, p, text);
+  const serviceAsked = p.intent === "status" || p.intent === "cancel" || p.intent === "where";
+  const hasTicket = !!s.booking || s.profile.bookings.some((b) => b.passengers.some((x) => !x.cancelled));
+  if (serviceAsked && channel === "wa" && !["collect", "options", "alt"].includes(s.step)) return waService(s, p, text);
+  // On a call: status, cancel and train location any time before a new trip is underway, then back to "anything else?".
+  if (serviceAsked && channel !== "wa" && ["collect", "returning_q", "resume_q", "booked", "ended", "greet", "id_confirm"].includes(s.step) && !s.slots.to) {
+    if (!hasTicket) return join(say(s, "no_ticket"), reprompt(s));
+    const t = waService(s, p, text);
+    feat(s, "service", p.intent === "status" ? "Read out the ticket status by PNR, no app needed." : p.intent === "cancel" ? "Cancelled by voice, with the refund said upfront." : "Told where the train is.");
+    return s.step === "wa_cancel_q" || s.step === "booked" && p.intent === "cancel" ? t : join(t, say(s, "anything_else"));
   }
   // Make sure trains for the route are loaded before any search this turn might run.
   const from = p.from ?? s.slots.from, to = p.to ?? s.slots.to;
@@ -1010,7 +1017,7 @@ function refundFor(b: Booking, count: number): number {
 }
 
 function waService(s: Session, p: Parsed, text: string): Turn {
-  const b = s.booking ?? s.profile.bookings[0];
+  const b = s.booking && s.booking.passengers.some((x) => !x.cancelled) ? s.booking : s.profile.bookings.find((x) => x.passengers.some((p) => !p.cancelled));
   if (!b) { s.step = "collect"; return say(s, "wa_help"); }
   if (p.intent === "status") {
     const st = b.passengers.filter((x) => !x.cancelled).map((x) => `${x.name.split(" ")[0]} ${x.status === "CNF" ? `${x.coach}/${x.berth}` : x.status}`).join(", ");
@@ -1019,7 +1026,10 @@ function waService(s: Session, p: Parsed, text: string): Turn {
   }
   if (p.intent === "where") {
     report("Running status", "mock", b.trainNumber);
-    return { say: [`${b.trainName}: ${hhmm(b.depMin)}, ${placeLabel(b.from, s.lang)}, platform ${1 + (Number(b.trainNumber) % 9)}.`] };
+    const pf = 1 + (Number(b.trainNumber) % 9);
+    if (s.lang === "en") return { say: [`${b.trainName} is on time. It leaves ${placeLabel(b.from, "en")} at ${hhmm(b.depMin)} from platform ${pf}.`] };
+    const name = s.lang === "hi" || s.lang === "bho" || s.lang === "mr" ? toDevanagari(b.trainName) : b.trainName;
+    return { say: [`${name} समय पर चल रही है। ${placeLabel(b.from, s.lang)} से ${spokenTime(b.depMin, s.lang)} निकलेगी, प्लेटफ़ॉर्म नंबर ${pf} पर।`] };
   }
   // cancel: match a passenger name if one was said, else the whole ticket
   const lower = text.toLowerCase();

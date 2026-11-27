@@ -3,11 +3,31 @@ import {
   digilockerApproved, handle, leaveForWhatsApp, newSession, paymentDone, start,
   type Channel, type Session, type Turn,
 } from "@/dialog/engine";
-import { listen, speak, stopListening, stopSpeaking } from "@/voice/speech";
+import { listen, speak as browserOrRestSpeak, stopListening, stopSpeaking as stopRestSpeaking } from "@/voice/speech";
+import { LiveLine, liveSupported } from "@/voice/live";
+import { getHealth, getMode } from "@/services/mode";
 import { onService, report, type ServiceEvent } from "@/services/mode";
 import { LANGS } from "@/lang/languages";
 import { reprompt } from "@/dialog/engine";
 import { t } from "@/lang/strings";
+
+// The live phone line for the current call (streaming mic + streaming voice), if the relay is reachable.
+let line: LiveLine | null = null;
+const bcp = (lang: string) => LANGS[lang as keyof typeof LANGS]?.bcp ?? "hi-IN";
+function speak(text: string, lang: string, opts: { muted?: boolean; rate?: number } = {}): Promise<void> {
+  if (opts.muted || !text) return Promise.resolve();
+  if (line) return line.speak(text, bcp(lang), opts.rate && opts.rate < 0.9 ? 0.85 : 1);
+  return browserOrRestSpeak(text, lang as never, opts);
+}
+function stopSpeaking() { line?.stopSpeaking(); stopRestSpeaking(); }
+
+// Short sounds a person makes while looking something up, so the line never goes dead.
+const FILLERS: Record<string, string[]> = {
+  hi: ["जी, एक सेकंड…", "अच्छा, देखती हूँ…", "हम्म, ठीक है…", "जी…"],
+  bho: ["जी, एक सेकंड…", "ठीक बा, देखत बानी…"],
+  en: ["Okay, one second…", "Sure, let me check…", "Hmm, okay…"],
+};
+let fillerTurn = 0;
 
 // "Are you there?" then the current question, once.
 function nudge(s: Session): string[] {
@@ -70,6 +90,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     refresh();
     if (turn.end || s.step === "ended" || s.step === "handoff") { alive.current = false; refresh(); return; }
     retries.current = 0;
+    if (line) { armSilence(); return; }
     if (alive.current && handsFreeRef.current && !["paying", "digilocker_wait", "pin"].includes(s.step)) {
       await new Promise((r) => setTimeout(r, 600)); // let the speaker go quiet so the mic doesn't hear the app
       startListening();
@@ -85,9 +106,55 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     return overlap / a.size > 0.6;
   };
 
+  // Live line: if the caller says nothing for a while after the bot finishes, ask once, gently.
+  const silenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nudged = useRef(false);
+  const armSilence = () => {
+    if (silenceTimer.current) clearTimeout(silenceTimer.current);
+    const s = sRef.current;
+    if (!s || !alive.current || ["paying", "digilocker_wait", "ended", "handoff", "booked"].includes(s.step)) return;
+    silenceTimer.current = setTimeout(() => {
+      if (!alive.current || busyRef.current || line?.speaking || nudged.current) return;
+      nudged.current = true;
+      void sayTurn({ say: nudge(s) });
+    }, 11000);
+  };
+  const pendingText = useRef("");
+
+  const openLine = async (lang: string): Promise<boolean> => {
+    if (!liveSupported() || !getHealth().stt || getMode() === "mock") return false;
+    const l = new LiveLine({
+      onSpeechStart: () => { if (silenceTimer.current) clearTimeout(silenceTimer.current); setListening(true); },
+      onPartial: (t) => {
+        setInterim(t);
+        // Barge-in: the caller is really talking (not our own voice leaking back), so stop speaking.
+        if (l.speaking && t.split(/\s+/).length >= 2 && !looksLikeEcho(t)) { l.stopSpeaking(); setSpeaking(false); report("Caller interrupted", "live", "Stopped speaking"); }
+      },
+      onFinal: (t) => {
+        setInterim("");
+        setListening(false);
+        if (looksLikeEcho(t)) { report("Ignored own voice", "live", t.slice(0, 40)); return; }
+        nudged.current = false;
+        if (busyRef.current) { pendingText.current = (pendingText.current + " " + t).trim(); return; }
+        void sendText(t, noisyRef.current ? 0.45 : 0.9);
+      },
+      onError: (m) => report("Live line", "fallback", m),
+    });
+    try {
+      await l.open("unknown");
+      line = l;
+      report("Live line open", "live", "Streaming speech both ways, caller can interrupt");
+      return true;
+    } catch (e) {
+      l.close();
+      report("Live line", "fallback", `${(e as Error).message}; using turn-by-turn speech`);
+      return false;
+    }
+  };
+
   const startListening = useCallback(() => {
     const s = sRef.current;
-    if (!s || !alive.current) return;
+    if (!s || !alive.current || line) return; // the live line is always listening
     stopSpeaking();
     setListening(true);
     setInterim("");
@@ -129,10 +196,20 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     setListening(false);
     push("user", text);
     setBusy(true);
+    if (silenceTimer.current) clearTimeout(silenceTimer.current);
+    // If understanding takes more than a moment, say a short "जी, एक सेकंड…" like a person would.
+    let filler: Promise<void> | null = null;
+    const fillTimer = line ? setTimeout(() => {
+      const list = FILLERS[s.lang] ?? FILLERS.en;
+      filler = speak(list[fillerTurn++ % list.length], s.lang, { muted: mutedRef.current });
+    }, 700) : null;
     try {
       const turn = await handle(s, { text, confidence }, channel);
+      if (fillTimer) clearTimeout(fillTimer);
+      if (filler) await filler;
       setBusy(false);
       busyRef.current = false;
+      if (pendingText.current) { const more = pendingText.current; pendingText.current = ""; void sendText(more, confidence); return; }
       await sayTurn(turn);
     } finally { busyRef.current = false; setBusy(false); }
   }, [channel]);
@@ -155,6 +232,9 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     setLines([]);
     setEvents([]);
     report("Call connected", "mock", `${channel === "call" ? "Phone call" : "App"} from ${phone}`);
+    nudged.current = false;
+    line?.close(); line = null;
+    if (channel === "call") await openLine(s.lang);
     await sayTurn(start(s));
   }, [device, channel]);
 
@@ -162,6 +242,8 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     const s = sRef.current;
     stopSpeaking();
     stopListening();
+    line?.close(); line = null;
+    if (silenceTimer.current) clearTimeout(silenceTimer.current);
     if (s && s.step !== "booked" && s.step !== "ended") leaveForWhatsApp(s);
     alive.current = false;
     setListening(false);
@@ -192,7 +274,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     for (const t of turn.say) await speak(t, s.lang, { muted: mutedRef.current });
   }, []);
 
-  useEffect(() => () => { stopSpeaking(); stopListening(); }, []);
+  useEffect(() => () => { stopSpeaking(); stopListening(); line?.close(); line = null; }, []);
 
   return {
     micError, session, lines, interim, speaking, listening, busy, events, muted, setMuted, handsFree, setHandsFree, noisy, setNoisy,

@@ -13,13 +13,13 @@ type Key =
   | "wa_hello" | "wa_which" | "st_maybe" | "st_hard" | "wait_ok" | "price_info" | "price_later" | "help_to" | "help_from" | "help_date" | "help_pax"
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
-  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there";
+  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else";
 
 type Table = Partial<Record<Key, string>>;
 
 const hi: Table = {
   greet_new: "नमस्ते, मैं रेल साथी हूँ। बताइए, कहाँ जाना है?",
-  greet_back: "नमस्ते {name} जी। इस बार भी {from} से {to} जाना है क्या?",
+  greet_back: "नमस्ते {name} जी। इस बार भी {from} से {to} जाना है क्या? या टिकट की स्थिति, कैंसल, कुछ भी पूछ सकते हैं।",
   resume: "नमस्ते {name} जी। पिछली बार {to} का टिकट अधूरा रह गया था। वहीं से आगे बढ़ें?",
   ask_to: "बताइए, कहाँ जाना है?",
   ask_from: "और कहाँ से चढ़ेंगे?",
@@ -63,7 +63,9 @@ const hi: Table = {
   pay_reminder: "पैसे अभी नहीं आए। संदेश फिर से भेज दिया है।",
   pay_failed: "पैसे नहीं कटे। कोई बात नहीं, सीट अभी रुकी हुई है, फिर से संदेश भेज रही हूँ।",
   booked: "आपका टिकट बन गया। पीएनआर {pnr}। टिकट व्हाट्सऐप पर भेज दिया है।",
-  intro: "नमस्ते! मैं रेल साथी हूँ, आपकी ट्रेन टिकट बुकिंग में हेल्प करूँगी। आप बस नॉर्मल बोलिए, जैसे: हम चार लोग हैं, हमें दिल्ली से पटना जाना है, चौबीस दिसंबर को।",
+  intro: "नमस्ते! मैं रेल साथी हूँ। मैं टिकट बुक कर सकती हूँ, टिकट की स्थिति बता सकती हूँ, कैंसल कर सकती हूँ, और ट्रेन कहाँ है ये भी। बस नॉर्मल बोलिए, जैसे: हम चार लोग हैं, दिल्ली से पटना जाना है, चौबीस दिसंबर को।",
+  no_ticket: "अभी आपके नंबर पर कोई टिकट नहीं दिख रहा। नया टिकट बुक करना हो तो बताइए।",
+  anything_else: "और कुछ मदद चाहिए? नया टिकट बुक कर सकती हूँ।",
   still_there: "हेलो, क्या आप लाइन पर हैं? आराम से बोलिए।",
   repeat: "माफ़ कीजिए, ठीक से सुनाई नहीं दिया। एक बार फिर बोलिए।",
   keypad_two: "{a} के लिए एक दबाइए, {b} के लिए दो।",
@@ -153,7 +155,7 @@ const bho: Table = {
 
 const en: Table = {
   greet_new: "Namaste, I'm Rail Saathi. Where do you want to go?",
-  greet_back: "Namaste {name}. Going from {from} to {to} again this time?",
+  greet_back: "Namaste {name}. Going from {from} to {to} again this time? Or ask me about your ticket status, or a cancellation.",
   resume: "Namaste {name}. Your booking to {to} was left halfway. Continue from there?",
   ask_to: "Where do you want to go?",
   ask_from: "Where will you board?",
@@ -194,7 +196,9 @@ const en: Table = {
   pay_reminder: "Payment hasn't come yet. I've sent the link again.",
   pay_failed: "Payment didn't go through. The seat is still there, sending a new link.",
   booked: "Ticket booked. PNR {pnr}. {berths}. The ticket is on WhatsApp.",
-  intro: "Namaste! I'm Rail Saathi, I'll help you book your train ticket. Just speak normally, for example: we are four people, we want to go from Delhi to Patna on 24 December.",
+  intro: "Namaste! I'm Rail Saathi. I can book a ticket, tell you its status, cancel it, or tell you where your train is. Just speak normally, for example: we are four people, going from Delhi to Patna on 24 December.",
+  no_ticket: "I can't see any ticket on your number right now. Tell me if you want to book a new one.",
+  anything_else: "Anything else I can help with? I can book a new ticket.",
   still_there: "Hello, are you there? Take your time.",
   repeat: "Sorry, I didn't catch that. Please say it again.",
   keypad_two: "Press 1 for {a}, 2 for {b}.",

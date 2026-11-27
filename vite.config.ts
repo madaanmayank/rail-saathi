@@ -2,6 +2,8 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import fs from "node:fs";
+// @ts-expect-error plain JS module
+import { attachRelay } from "./server/relay.mjs";
 
 // Runs api/*.js (Vercel-style handlers) inside the Vite dev server, so local dev matches Vercel.
 function localApi(): Plugin {
@@ -15,6 +17,7 @@ function localApi(): Plugin {
           if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
         }
       }
+      if (server.httpServer) attachRelay(server.httpServer);
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith("/api/")) return next();
         const name = req.url.slice(5).split("?")[0];

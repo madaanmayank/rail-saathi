@@ -54,7 +54,15 @@ function seed(): Record<string, Profile> {
         { name: "Sunita Devi", age: 34, gender: "F", verified: true },
         { name: "Kamla Devi", age: 62, gender: "F", verified: true, lower: true },
       ],
-      bookings: [], tatkalJobs: [],
+      bookings: [{
+        pnr: "4521876309", trainNumber: "12394", trainName: "Sampoorna Kranti Express", date: "2026-11-02", from: "NDLS", to: "PNBE", bookFrom: "NDLS", bookTo: "PNBE",
+        depMin: 17 * 60 + 15, arrMin: 8 * 60 + 5, cls: "SL", quota: "GN", farePer: 595, total: 1190, createdAt: Date.UTC(2026, 9, 20),
+        passengers: [
+          { name: "Ramesh Kumar", age: 38, gender: "M", status: "CNF", coach: "S4", berth: 23, berthType: "Lower" },
+          { name: "Sunita Devi", age: 34, gender: "F", status: "CNF", coach: "S4", berth: 24, berthType: "Middle" },
+        ],
+      } as unknown as Booking],
+      tatkalJobs: [],
     },
     "9835000002": {
       phone: "9835000002", name: "Sunil", lang: "bho", pin: "1234",
