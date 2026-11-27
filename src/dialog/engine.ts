@@ -223,7 +223,7 @@ const NAME_HI: Record<string, string> = {
 };
 export function localNames(text: string, lang: Lang): string {
   if (lang !== "hi" && lang !== "bho" && lang !== "mr") return text;
-  return text.replace(/\b[A-Z][a-z]+\b/g, (w) => NAME_HI[w.toLowerCase()] ?? w);
+  return text.replace(/\b[A-Z][a-z]+\b/g, (w) => NAME_HI[w.toLowerCase()] ?? toDevanagari(w)); // names not in the list are transliterated
 }
 function join(...turns: Turn[]): Turn {
   return { say: turns.flatMap((x) => x.say), end: turns.some((x) => x.end) };
