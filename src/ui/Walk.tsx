@@ -1,7 +1,7 @@
 // The first-visit walkthrough for an evaluator: the idea, the languages, the railway journey it covers. Then try it.
 // Pictures and motion carry the meaning; text is a few words each.
-import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState } from "react";
+import { motion, AnimatePresence, useInView } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 
 export type Stage = "intro" | "try" | "more";
 const STEPS: { id: Stage; label: string }[] = [
@@ -25,23 +25,27 @@ export function Stepper({ stage, onGo }: { stage: Stage; onGo: (s: Stage) => voi
 
 const rise = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 } };
 
+// ---- saved audio: spoken once with the Sarvam voice and stored as files, so the page never calls a model ----
+let clip: HTMLAudioElement | null = null;
+function stopClip() { if (clip) { clip.pause(); clip = null; } }
+function playClip(id: string) {
+  stopClip();
+  const a = new Audio(`/audio/welcome/${id}.mp3`);
+  clip = a;
+  void a.play().catch(() => { /* blocked or missing: stay silent */ });
+}
+
 // ---- greetings down both sides: one script each, with the state it comes from ----
 type L = "hi" | "en" | "ta" | "gu" | "pa" | "mr" | "bn" | "te" | "kn" | "ml";
 const LEFT: [string, L, string, string][] = [
-  ["नमस्ते", "hi", "Delhi · Uttar Pradesh", "6%"],
-  ["வணக்கம்", "ta", "Tamil Nadu", "20%"],
-  ["ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "pa", "Punjab", "35%"],
-  ["નમસ્તે", "gu", "Gujarat", "50%"],
-  ["ನಮಸ್ಕಾರ", "kn", "Karnataka", "65%"],
-  ["Hello", "en", "Everywhere", "80%"],
+  ["வணக்கம்", "ta", "Tamil Nadu", "14%"],
+  ["ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "pa", "Punjab", "42%"],
+  ["નમસ્તે", "gu", "Gujarat", "70%"],
 ];
 const RIGHT: [string, L, string, string][] = [
-  ["নমস্কার", "bn", "West Bengal", "10%"],
-  ["నమస్కారం", "te", "Telangana · Andhra", "26%"],
-  ["नमस्कार", "mr", "Maharashtra", "42%"],
-  ["നമസ്കാരം", "ml", "Kerala", "58%"],
-  ["राम राम", "hi", "Rajasthan · Haryana", "73%"],
-  ["জয় জগন্নাথ", "bn", "Odisha · Assam", "88%"],
+  ["নমস্কার", "bn", "West Bengal", "22%"],
+  ["నమస్కారం", "te", "Telangana · Andhra", "50%"],
+  ["नमस्कार", "mr", "Maharashtra", "76%"],
 ];
 function Rail({ items, side }: { items: typeof LEFT; side: "left" | "right" }) {
   return (
@@ -68,12 +72,15 @@ const EXAMPLES: Ex[] = [
   { name: "Telugu + English", words: [["నాకు", "te"], ["Hyderabad", "en"], ["వెళ్ళాలి,", "te"], ["morning", "en"], ["train", "en"]], heard: ["To Hyderabad", "Morning train"] },
 ];
 
-function Showcase() {
+function Showcase({ sound }: { sound: boolean }) {
   const [i, setI] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { amount: 0.6 });
+  useEffect(() => { if (sound && inView) playClip(`sc-${i}`); }, [sound, inView, i]);
   useEffect(() => { const id = setInterval(() => setI((n) => (n + 1) % EXAMPLES.length), 4200); return () => clearInterval(id); }, []);
   const ex = EXAMPLES[i];
   return (
-    <div className="showcase" aria-label="Speak in any language, or mix them">
+    <div className="showcase" ref={ref} aria-label="Speak in any language, or mix them">
       <div className="sc-top"><span>Say it your way</span><em>{ex.name}</em></div>
       <AnimatePresence mode="wait">
         <motion.div key={i} className="sc-body" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28 }}>
@@ -95,68 +102,108 @@ function Showcase() {
   );
 }
 
-// ---- the journey it covers, as a path: each stop is a small moving picture, not a bullet ----
-function Path() {
+// ---- first screen: someone speaks, and the route, the people and the day are picked out of it ----
+const HERO_SAYS = ["Two of us, Delhi to Patna, tomorrow", "हम दो लोग, दिल्ली से पटना, कल", "நாங்கள் இருவர், டெல்லி to பாட்னா, நாளை"];
+function HeroCall({ sound }: { sound: boolean }) {
+  const [i, setI] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { amount: 0.6 });
+  useEffect(() => { if (sound && inView) playClip(`hero-${i}`); }, [sound, inView, i]);
+  useEffect(() => { const id = setInterval(() => setI((n) => (n + 1) % HERO_SAYS.length), 4200); return () => clearInterval(id); }, []);
   return (
-    <div className="path">
-      <ol className="path-steps">
-        <li>
-          <i className="pn">1</i><b>Book</b>
-          <div className="pv pv-book"><span className="ok">Confirmed</span><strong>Delhi → Patna</strong><em>2 passengers</em></div>
-        </li>
-        <li>
-          <i className="pn">2</i><b>Check status</b>
-          <div className="pv pv-status"><strong>PNR 4046 8310</strong><p><u>S3 · 25</u><s>✓</s></p><p><u>S3 · 26</u><s className="d2">✓</s></p></div>
-        </li>
-        <li>
-          <i className="pn">3</i><b>Track your train</b>
-          <div className="pv pv-track"><div className="tl"><span /><i /></div><em>On time · Platform 8</em></div>
-        </li>
-        <li>
-          <i className="pn">4</i><b>Cancel or change</b>
-          <div className="pv pv-cancel"><p><u>Rohit</u><s /></p><span className="refund">Refund ₹830</span></div>
-        </li>
-        <li>
-          <i className="pn">5</i><b>Plan the return</b>
-          <div className="pv pv-return"><div><span>Delhi</span><i>⇄</i><span>Patna</span></div><em>Return · 20 Nov</em></div>
-        </li>
-      </ol>
+    <div className="hero-call" ref={ref} aria-hidden>
+      <div className="hc-row">
+        <span className="hc-mic"><i /><i /></span>
+        <div className="hc-bars">{Array.from({ length: 22 }, (_, k) => <b key={k} style={{ animationDelay: `${(k % 7) * 0.11}s` }} />)}</div>
+      </div>
+      <div key={i} className="hc-say">{HERO_SAYS[i]}</div>
+      <div key={"c" + i} className="hc-chips">
+        {["From Delhi", "To Patna", "2 people", "Tomorrow"].map((t, k) => (
+          <span key={t} style={{ animationDelay: `${0.9 + k * 0.28}s` }}>{t}</span>
+        ))}
+      </div>
     </div>
+  );
+}
+
+// ---- the journey, one stop at a time ----
+function BookVisual() {
+  return (
+    <div className="bk" aria-hidden>
+      <div className="bk-row r1"><span>From</span><b>Delhi</b></div>
+      <div className="bk-row r2"><span>To</span><b>Patna</b></div>
+      <div className="bk-row r3"><span>Travelling</span><b><em>Anita Rao</em><em>Dev Rao</em></b></div>
+      <div className="bk-row r4"><span>On</span><b>12 Nov, night</b></div>
+      <div className="bk-ok r5"><i>✓</i> Confirmed · Coach S3, seats 25, 26</div>
+    </div>
+  );
+}
+const STOPS: { n: number; title: string; line: string; visual: React.ReactNode }[] = [
+  { n: 1, title: "Book", line: "It asks who, where and when. You just answer.", visual: <BookVisual /> },
+  { n: 2, title: "Check status", line: "Is it confirmed? Which seat?", visual: <div className="pv pv-status"><strong>PNR 4046 8310</strong><p><u>Anita · S3 · 25</u><s>✓</s></p><p><u>Dev · S3 · 26</u><s className="d2">✓</s></p></div> },
+  { n: 3, title: "Track your train", line: "Where is it now, which platform.", visual: <div className="pv pv-track"><div className="tl"><span /><i /></div><em>On time · Platform 8</em></div> },
+  { n: 4, title: "Cancel or change", line: "One passenger, or all. Refund said first.", visual: <div className="pv pv-cancel"><p><u>Dev Rao</u><s /></p><span className="refund">Refund ₹830</span></div> },
+  { n: 5, title: "Plan the return", line: "Asked once, or it calls you after you arrive.", visual: <div className="pv pv-return"><div><span>Delhi</span><i>⇄</i><span>Patna</span></div><em>Return · 20 Nov</em></div> },
+];
+function Timeline() {
+  return (
+    <ol className="tl-list">
+      {STOPS.map((st) => (
+        <motion.li key={st.n} className={st.n % 2 ? "odd" : "even"} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.55 }}>
+          <div className="tl-text"><b>{st.title}</b><span>{st.line}</span></div>
+          <i className="tl-node">{st.n}</i>
+          <div className="tl-visual">{st.visual}</div>
+        </motion.li>
+      ))}
+    </ol>
   );
 }
 
 const reveal = { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.25 }, transition: { duration: 0.6 } };
 
 // Welcome: a page you scroll. One idea per screen, then a floating Try it that is always there.
+function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <button className={`sound ${on ? "on" : ""}`} onClick={onToggle} aria-pressed={on} aria-label={on ? "Turn sound off" : "Turn sound on"}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M11 5 6 9H3v6h3l5 4V5z" />
+        {on ? <><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></> : <><path d="m16 9 5 6" /><path d="m21 9-5 6" /></>}
+      </svg>
+      <span>{on ? "Sound on" : "Hear it"}</span>
+    </button>
+  );
+}
+
 export function Intro({ onNext }: { onNext: () => void }) {
+  const [sound, setSound] = useState(false);
+  useEffect(() => { if (!sound) stopClip(); }, [sound]);
+  useEffect(() => () => stopClip(), []);
   return (
     <motion.div className="welcome" {...rise} transition={{ duration: 0.45 }}>
-      {/* 1. what it is */}
       <section className="wsec hero">
+        <div className="hero-glow" aria-hidden />
         <p className="eyebrow">Rail Saathi · built for India Runs on Voice</p>
         <h1>Indian Railways,<br />on a phone call.</h1>
         <p className="lede">Just say where you want to go.</p>
+        <HeroCall sound={sound} />
         <span className="scroll-cue" aria-hidden><i /></span>
       </section>
 
-      {/* 2. in any language */}
       <section className="wsec langs">
         <Rail items={LEFT} side="left" />
         <Rail items={RIGHT} side="right" />
         <motion.div className="wsec-core" {...reveal}>
           <h2>In any language.<br />Even mixed.</h2>
-          <Showcase />
+          <Showcase sound={sound} />
         </motion.div>
       </section>
 
-      {/* 3. the journey */}
       <section className="wsec journey-sec">
-        <motion.div className="wsec-core" {...reveal}>
-          <h2>Everything on your<br />journey, by voice.</h2>
-          <Path />
-        </motion.div>
+        <motion.h2 className="journey-h" {...reveal}>Everything on your<br />journey, by voice.</motion.h2>
+        <Timeline />
       </section>
 
+      <SoundToggle on={sound} onToggle={() => setSound((v) => !v)} />
       <button className="fab" onClick={onNext}>Try it <span aria-hidden>→</span></button>
     </motion.div>
   );
