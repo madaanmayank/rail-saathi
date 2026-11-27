@@ -42,24 +42,23 @@ function latest(s: Session): [FeatureId, string] | undefined {
   return e.length ? (e[e.length - 1] as [FeatureId, string]) : undefined;
 }
 
-// Everything the product does, lit up as it happens in this call.
+// Features appear only when they happen in this call, one card each, newest last.
 export function FeaturePanel({ c }: { c: Conversation }) {
-  const used = c.session?.features ?? {};
-  const n = Object.keys(used).length;
-  const last = c.session ? latest(c.session)?.[0] : undefined;
+  const used = Object.entries(c.session?.features ?? {}) as [FeatureId, string][];
+  if (!used.length) return null;
+  const last = used[used.length - 1][0];
   return (
     <div className="feats">
-      <div className="feats-h"><b>What Rail Saathi does</b><span>{c.session ? `${n} of ${FEATURES.length} used in this call` : "Each one lights up when it happens in a call"}</span></div>
+      <div className="feats-h"><b>Features used in this call</b></div>
       <div className="feats-grid">
-        {FEATURES.map((f) => {
-          const d = used[f.id];
-          return (
-            <div key={f.id} className={`feat ${d ? "on" : ""} ${last === f.id ? "last" : ""}`}>
-              <b><i>{d ? "✓" : ""}</i>{f.title}</b>
-              <span>{d ?? f.what}</span>
-            </div>
-          );
-        })}
+        <AnimatePresence initial={false}>
+          {used.map(([id, detail]) => (
+            <motion.div layout key={id} className={`feat on ${last === id ? "last" : ""}`} initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3 }}>
+              <b><i>✓</i>{FEATURES.find((f) => f.id === id)?.title}</b>
+              <span>{detail}</span>
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </div>
   );
