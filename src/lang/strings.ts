@@ -13,7 +13,7 @@ type Key =
   | "wa_hello" | "wa_which" | "st_maybe" | "st_hard" | "wait_ok" | "price_info" | "price_later" | "help_to" | "help_from" | "help_date" | "help_pax"
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
-  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "route_confirm" | "route_redo" | "cb_wl" | "cb_delay" | "refund_status" | "refund_none" | "tk_head" | "tk_ok" | "tk_sent" | "return_ask" | "ask_return_date" | "return_ok" | "return_date_after" | "return_no" | "cb_set" | "cb_hello" | "ask_route" | "help_route" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
+  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "complaint_ack" | "move_ask" | "move_ok" | "moved_old" | "cb_cancelled" | "ask_rebook_date" | "rebook_ok" | "rebook_no" | "route_confirm" | "route_redo" | "cb_wl" | "cb_delay" | "refund_status" | "refund_none" | "tk_head" | "tk_ok" | "tk_sent" | "return_ask" | "ask_return_date" | "return_ok" | "return_date_after" | "return_no" | "cb_set" | "cb_hello" | "ask_route" | "help_route" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
 
 type Table = Partial<Record<Key, string>>;
 
@@ -102,6 +102,14 @@ const hi: Table = {
   refund_none: "अभी आपके नंबर पर कोई रिफंड नहीं दिख रहा।",
   route_confirm: "तो आप {from} से {to} जा रहे हैं, सही है?",
   route_redo: "ठीक है, फिर से बताइए। आप कहाँ से कहाँ जाना चाहते हैं?",
+  complaint_ack: "यह सुनकर बुरा लगा। मैंने आपकी शिकायत लिख ली है और रेल मदद को भेज दी है। चाहें तो 139 पर भी बात कर सकते हैं।",
+  move_ask: "आपका टिकट {date} का है। किस तारीख को ले जाना है?",
+  move_ok: "ठीक है, {date} की ट्रेन देखते हैं। नया टिकट बनते ही पुराना अपने आप कैंसल हो जाएगा।",
+  moved_old: "पुराना टिकट कैंसल हो गया है, {refund} रुपये वापस आएँगे।",
+  cb_cancelled: "नमस्ते {name} जी, मैं रेल साथी बोल रही हूँ। एक बुरी खबर: आपकी ट्रेन {train}, {date} की, रद्द हो गई है। आपके {refund} रुपये अपने आप वापस आ जाएँगे। क्या मैं आपके लिए दूसरी ट्रेन देख लूँ?",
+  ask_rebook_date: "ठीक है, किस तारीख की ट्रेन देखूँ?",
+  rebook_ok: "ठीक है, {date} की ट्रेन देखते हैं, उन्हीं यात्रियों के लिए।",
+  rebook_no: "ठीक है। जब चाहें, बस कॉल कर लीजिए।",
   intro: "नमस्ते, मैं रेल साथी हूँ। टिकट बुक करना, स्टेटस, कैंसल या ट्रेन कहाँ है, सब बोलकर पूछिए। जैसे: चार लोग, दिल्ली से पटना, चौबीस दिसंबर।",
   no_ticket: "अभी आपके नंबर पर कोई टिकट नहीं दिख रहा। नया टिकट बुक करना हो तो बताइए।",
   anything_else: "और कुछ मदद चाहिए? नया टिकट बुक कर सकती हूँ।",
@@ -274,6 +282,14 @@ const en: Table = {
   refund_none: "I can't see any refund on your number right now.",
   route_confirm: "So you are going from {from} to {to}. Is that right?",
   route_redo: "Okay, tell me again. Where are you going from, and to?",
+  complaint_ack: "I'm sorry that happened. I have written down your complaint and sent it to Rail Madad. You can also call 139.",
+  move_ask: "Your ticket is for {date}. Which date do you want to move it to?",
+  move_ok: "Okay, let's look at trains on {date}. The old ticket is cancelled as soon as the new one is booked.",
+  moved_old: "The old ticket is cancelled, and {refund} rupees will be refunded.",
+  cb_cancelled: "Hello {name}, this is Rail Saathi. Some bad news: your train, {train} on {date}, has been cancelled. Your {refund} rupees will be refunded automatically. Shall I look for another train for you?",
+  ask_rebook_date: "Okay, which date shall I look at?",
+  rebook_ok: "Okay, let's look at trains on {date}, for the same passengers.",
+  rebook_no: "Okay. Call any time you like.",
   intro: "Hi, I'm Rail Saathi. Book a ticket, check status, cancel, or track your train, just by talking. For example: four people, Delhi to Patna, 24 December.",
   no_ticket: "I can't see any ticket on your number right now. Tell me if you want to book a new one.",
   anything_else: "Anything else I can help with? I can book a new ticket.",

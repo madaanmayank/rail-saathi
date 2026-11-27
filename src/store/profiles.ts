@@ -38,7 +38,7 @@ export interface Profile {
   callbacks?: Callback[]; // calls Rail Saathi will make, e.g. "after you arrive, help with the return"
 }
 export interface Callback {
-  id: string; kind: "return" | "wl" | "delay"; due: string; pnr: string; outDate: string;
+  id: string; kind: "return" | "wl" | "delay" | "cancelled"; due: string; pnr: string; outDate: string;
   outSlots: { from?: string; to?: string; pax?: number; cls?: string; berth?: string; lower?: boolean };
   passengers: Passenger[];
 }
@@ -56,6 +56,7 @@ export const DEMO_NUMBERS = [
   { phone: "98350 00005", label: "Waitlist call" },
   { phone: "98350 00006", label: "Delay call" },
   { phone: "98350 00008", label: "Refund" },
+  { phone: "98350 00009", label: "Cancelled train call" },
   { phone: "98100 00003", label: "New caller, Delhi" },
   { phone: "98300 00004", label: "New caller, Kolkata" },
   { phone: "98400 00005", label: "New caller, Chennai" },
@@ -175,6 +176,22 @@ function seed(): Record<string, Profile> {
         ],
       } as unknown as Booking],
       tatkalJobs: [],
+    },
+    "9835000009": {
+      phone: "9835000009", name: "Sana", lang: "hi", pin: "1234",
+      lastRoute: { from: "delhi", to: "jaipur" },
+      crm: [{ at: Date.UTC(2026, 9, 22, 10, 0), kind: "booking", text: "Ticket booked, PNR 7742019386, ₹420, 2 passengers" }],
+      passengers: [{ name: "Sana Khan", age: 31, gender: "F", verified: true }, { name: "Zoya Khan", age: 7, gender: "F", verified: true }],
+      bookings: [{
+        pnr: "7742019386", trainNumber: "12915", trainName: "Ashram Express", date: "2026-10-26", from: "NDLS", to: "JP", bookFrom: "NDLS", bookTo: "JP",
+        depMin: 15 * 60 + 5, arrMin: 21 * 60 + 40, cls: "SL", quota: "GN", farePer: 210, total: 420, createdAt: Date.UTC(2026, 9, 22),
+        passengers: [
+          { name: "Sana Khan", age: 31, gender: "F", status: "CNF", coach: "S2", berth: 41, berthType: "LB" },
+          { name: "Zoya Khan", age: 7, gender: "F", status: "CNF", coach: "S2", berth: 42, berthType: "MB" },
+        ],
+      } as unknown as Booking],
+      tatkalJobs: [],
+      callbacks: [{ id: "cb-cx", kind: "cancelled", due: "2026-10-25T12:00:00", pnr: "7742019386", outDate: "2026-10-26", outSlots: {}, passengers: [] }],
     },
     "9835000002": {
       phone: "9835000002", name: "Sunil", lang: "bho", pin: "1234",

@@ -4,6 +4,54 @@ Everything about an Indian Railways journey by talking, in your own language, on
 
 About 17.5 crore train tickets a year go through an agent or a cyber cafe (27% agent share, railway official, 2019, applied to 65 crore reserved tickets in June 2025 to June 2026). Rail Saathi does the agent's job on a phone call: you say where you want to go, it finds the train, reads everything back, takes a UPI payment and sends the ticket to WhatsApp.
 
+## What it covers
+
+Live in this prototype (simulated data where noted), grouped by stage of the journey. The same list is on the welcome page.
+
+**Book**
+- Book by voice: route, date, people, class, berth, one question at a time
+- Route check: repeats where from and to, waits for a yes before anything is booked
+- Best seat first: leads with the surest seat; RAC and waitlist explained in plain words
+- Train full: nearby station, nearby date, other class
+- No station there (Kashmir, Shimla, Goa): offers the nearest railheads
+- People: names, age and gender by voice, saved family, lower berth for seniors
+- Pay and receive: IRCTC account confirmed with one OTP before payment, UPI, ticket and voice note on WhatsApp
+- Tatkal: a reminder call when nothing is available
+
+**After booking**
+- Check status (PNR, seats), track the train (location, platform)
+- Cancel one passenger or all, refund said first; refund status
+- Move the ticket to another date: same people and class, old ticket cancelled once the new one is paid
+- Plan the return: asked once after booking, or on a callback after arrival
+- Change your mind mid-call: confirmed before it changes
+
+**We call you**
+- After you arrive: offers the return journey
+- Waitlist confirmed; train running late; train cancelled (automatic refund, replacement offered)
+- Unfinished booking: picks up where the last call stopped
+
+**Any situation**
+- Unsure or unclear callers, noisy stations, slow / repeat / wait
+- Payment fails: seat held, a new request is sent
+- Complaints: noted and passed to Rail Madad (139)
+- Hand over to a person with the conversation so far
+
+**Any language**
+- Ten languages and dialects (Hindi, Bhojpuri, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati, Punjabi, English), mixed sentences, switching mid-call
+- The first digits of the caller's number pick the starting language (a stand-in for the area code)
+- Keypad phones too: UPI 123PAY, WhatsApp voice notes
+
+**Next (not built yet)**
+- Platform change and chart-ready alerts
+- Concessions and quotas (senior, ladies, disability, wheelchair)
+- Groups above six (split into more than one ticket)
+
+Simulated: seats, fares, IRCTC booking and account OTP, UPI, DigiLocker-free passenger entry, outbound calls (stored and played in the demo, not placed on a phone line).
+
+## Welcome page audio
+
+The welcome page plays pre-recorded clips (spoken once with the Sarvam voice and saved in `public/audio/welcome/`), so it never calls a voice model. Sound is off until the visitor turns it on. To regenerate after changing a sentence: `node scripts/make-welcome-audio.mjs --force --only=hero` (needs `SARVAM_API_KEY` in `.env.local`).
+
 ## Run it (no keys needed)
 
 ```bash

@@ -17,7 +17,7 @@ export type Step =
   | "greet" | "resume_q" | "returning_q" | "collect" | "confirm_place" | "pref" | "options" | "alt" | "tatkal_q"
   | "pax_saved_q" | "digilocker_q" | "digilocker_wait" | "pax_name" | "pax_age" | "pax_gender" | "readback" | "change"
   | "pin" | "paying" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard"
-  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm" | "return_q" | "route_confirm";
+  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm" | "return_q" | "route_confirm" | "move_date" | "rebook_q";
 
 export interface Slots { from?: string; to?: string; date?: string; pax?: number; lower?: boolean; cls?: ClassCode; berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; time?: TimeOfDay | "any"; kind?: TrainKind }
 
@@ -65,6 +65,8 @@ export interface Session {
   outbound?: Booking; // the trip just booked (or the one a callback is about), for the return journey
   outSlots?: Slots;
   returnDone?: boolean;
+  moveFrom?: Booking; // the ticket being moved to another date: cancelled once the new one is paid
+  rebookFrom?: Booking; // the ticket on a cancelled train, offered a replacement
   routeOk?: string; // "from>to" the caller has confirmed, so the same route is not asked twice
   returnAsked?: boolean;
   callbackAt?: string; // when we will call after they arrive
@@ -270,6 +272,8 @@ function expecting(s: Session): string {
     case "id_aadhaar": return "aadhaar";
     case "return_q": return "date";
     case "route_confirm": return "yesno";
+    case "rebook_q": return "yesno";
+    case "move_date": return "date";
     case "cls": return "class";
     case "berth": return "berth";
     case "id_confirm": case "wl_q": case "retry_q": return "yesno";
@@ -327,6 +331,23 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
     const o = s.chosen ?? s.options[0];
     if (!o) return join(say(s, "price_later"), reprompt(s));
     return join(say(s, "price_info", { train: spokenTrain(o, s.lang), fare: o.fare }), reprompt(s));
+  }
+  // A complaint: written down and passed to Rail Madad, not argued with.
+  if (channel !== "wa" && /complain|शिकायत|गंदा|गन्दा|गंदगी|dirty|filthy|bad service|खराब सर्विस|rude|बदतमीज|रिश्वत|bribe|overcharg|ज़्यादा पैसे|ज्यादा पैसे/i.test(text) && ["collect", "returning_q", "booked", "return_q", "ended", "greet"].includes(s.step) && !s.slots.to) {
+    s.task = "service";
+    crm(s, "complaint", `Complaint noted and sent to Rail Madad (139): "${text.slice(0, 80)}"`);
+    feat(s, "service", "Complaint written down and passed to Rail Madad (139).");
+    return join(say(s, "complaint_ack"), say(s, "anything_else"));
+  }
+  // "Move my ticket to another date": needs a ticket, and no booking already under way.
+  if (channel !== "wa" && /(तारीख|date|dinank|दिन).*(बदल|badal|change|move|shift|आगे|पीछे)|(टिकट|ticket).*(आगे|पीछे|move|shift|postpone|prepone|reschedule)|reschedule|postpone|prepone/i.test(text) && ["collect", "returning_q", "booked", "return_q", "ended", "greet"].includes(s.step) && !s.slots.to) {
+    const b = s.profile.bookings.find((x) => x.passengers.some((p) => !p.cancelled));
+    if (b) {
+      s.task = "service"; s.booking = b;
+      if (p.date && p.date !== b.date) return startMove(s, b, p.date);
+      s.moveFrom = b; s.step = "move_date";
+      return say(s, "move_ask", { date: dateLabel(b.date, s.lang) });
+    }
   }
   // "Where is my refund?": answered from the record, not guessed.
   if (channel !== "wa" && /refund|रिफंड|पैसे वापस|पैसा वापस|paise wapas|ধরচ ফেরত/i.test(text) && ["collect", "returning_q", "booked", "return_q", "ended", "greet"].includes(s.step)) {
@@ -528,22 +549,56 @@ function serviceCallback(s: Session, cb: NonNullable<Session["profile"]["callbac
     crm(s, "waitlist", `Waitlist confirmed on PNR ${b.pnr}, we called to tell them`);
     feat(s, "return", "Outbound call: the waitlisted ticket confirmed, and we told them before they had to ask.");
     turn = say(s, "cb_wl", { name, train: b.trainName, date: dateLabel(b.date, s.lang), seats });
+  } else if (cb.kind === "cancelled") {
+    // The railway cancelled the train: the refund is automatic, and we offer a replacement.
+    const total = b.passengers.reduce((n) => n + b.farePer, 0);
+    b.passengers = b.passengers.map((p) => ({ ...p, status: "CAN", cancelled: true })) as typeof b.passengers;
+    b.refund = total; b.refundAt = Date.now();
+    s.rebookFrom = b; s.step = "rebook_q";
+    crm(s, "cancelled", `Train cancelled, ${b.trainName}: refund of ₹${total} is automatic. We called and offered another train`);
+    feat(s, "return", "Outbound call: the train was cancelled; the refund is automatic and another train is offered.");
+    turn = say(s, "cb_cancelled", { name, train: b.trainName, date: dateLabel(b.date, s.lang), refund: total });
   } else {
     crm(s, "delay", `Train delay alert, ${b.trainName}: about 40 minutes late`);
     feat(s, "return", "Outbound call: the train is running late, with the new time and platform.");
     turn = say(s, "cb_delay", { name, train: b.trainName, mins: 40, time: spokenTime(b.depMin + 40, s.lang), pf: 1 + (Number(b.trainNumber) % 9) });
   }
   saveProfile(s.profile);
-  report("Outbound call", "mock", cb.kind === "wl" ? "Waitlist confirmed" : "Train delay");
+  report("Outbound call", "mock", cb.kind === "wl" ? "Waitlist confirmed" : cb.kind === "cancelled" ? "Train cancelled" : "Train delay");
   turn.say = turn.say.map((x) => localNames(x, s.lang));
   return turn;
+}
+
+// A replacement for a cancelled train: the same route and people, on the date they pick.
+async function startRebook(s: Session, date: string): Promise<Turn> {
+  const b = s.rebookFrom!;
+  const live = b.passengers.map((p) => ({ name: p.name, age: p.age, gender: p.gender, verified: true, lower: p.lower })) as Passenger[];
+  s.slots = { from: b.from, to: b.to, date, pax: live.length, cls: b.cls, berth: "any" };
+  s.passengers = live; s.chosen = undefined; s.options = []; s.alts = []; s.booking = undefined; s.task = undefined; s.recMode = undefined; s.showAll = false;
+  s.returnDone = true; s.routeOk = `${b.from}>${b.to}`; s.rebookFrom = undefined; s.step = "collect";
+  await ensureRoute(b.from, b.to);
+  crm(s, "rebook", `Replacement for the cancelled train, ${dateLabel(date, "en")}`);
+  return join(say(s, "rebook_ok", { date: dateLabel(date, s.lang) }), nextQuestion(s));
+}
+
+// "Move my ticket to 3 November": search the new date with the same people, class and route. The old ticket is cancelled once the new one is paid.
+async function startMove(s: Session, b: Booking, date: string): Promise<Turn> {
+  const live = b.passengers.filter((p) => !p.cancelled).map((p) => ({ name: p.name, age: p.age, gender: p.gender, verified: true, lower: p.lower })) as Passenger[];
+  s.moveFrom = b; s.task = undefined; s.booking = undefined;
+  s.slots = { from: b.from, to: b.to, date, pax: live.length, cls: b.cls, berth: "any" };
+  s.passengers = live; s.chosen = undefined; s.options = []; s.alts = []; s.recMode = undefined; s.showAll = false;
+  s.returnDone = true; s.routeOk = `${b.from}>${b.to}`; s.step = "collect";
+  await ensureRoute(b.from, b.to);
+  crm(s, "move", `Moving PNR ${b.pnr} to ${dateLabel(date, "en")}`);
+  feat(s, "change", `Moving the ticket to ${dateLabel(date, "en")}: same people and class, old ticket cancelled when the new one is paid.`);
+  return join(say(s, "move_ok", { date: dateLabel(date, s.lang) }), nextQuestion(s));
 }
 
 // The outbound call: we phone the caller after they reached, and ask about the way back.
 export function startCallback(s: Session): Turn {
   const cb = s.profile.callbacks?.[0];
   if (!cb) return start(s);
-  if (cb.kind === "wl" || cb.kind === "delay") return serviceCallback(s, cb);
+  if (cb.kind === "wl" || cb.kind === "delay" || cb.kind === "cancelled") return serviceCallback(s, cb);
   s.outSlots = cb.outSlots as Slots;
   s.outbound = { date: cb.outDate, pnr: cb.pnr } as Booking;
   s.passengers = cb.passengers;
@@ -631,6 +686,8 @@ export function reprompt(s: Session): Turn {
     case "returning_q": case "resume_q": return start({ ...s, step: "greet" } as Session);
     case "pref": return say(s, "ask_pref");
     case "return_q": return say(s, "return_ask");
+    case "move_date": return say(s, "move_ask", { date: s.moveFrom ? dateLabel(s.moveFrom.date, s.lang) : "" });
+    case "rebook_q": return say(s, "ask_rebook_date");
     case "route_confirm": return say(s, "route_confirm", { from: placeLabel(s.slots.from, s.lang), to: placeLabel(s.slots.to, s.lang) });
     case "change_confirm": return say(s, "confirm_change", { what: s.pendingChange ? changeWords(s, s.pendingChange.upd) : "" });
     case "cls": return say(s, "ask_class");
@@ -689,6 +746,18 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       }
       if (p.to || p.from) { mergeSlots(s, p); s.step = "collect"; s.kyc = undefined; return nextQuestion(s); }
       return null;
+    }
+    case "move_date": {
+      const b = s.moveFrom;
+      if (b && p.date && p.date !== b.date) return startMove(s, b, p.date);
+      if (p.intent === "no" || p.intent === "stop") { s.moveFrom = undefined; s.step = "booked"; return say(s, "ok"); }
+      return null;
+    }
+    case "rebook_q": {
+      if (p.date) return startRebook(s, p.date);
+      if (p.intent === "yes") return say(s, "ask_rebook_date");
+      s.step = "booked"; s.rebookFrom = undefined;
+      return say(s, "rebook_no");
     }
     case "route_confirm": {
       const sl = s.slots;
@@ -1378,6 +1447,17 @@ export function paymentDone(s: Session, ok: boolean): Turn {
   const lines = st === "CNF"
     ? [t(s.lang, "tk_ok"), head, b.passengers.map(seatWord).join("; ") + ".", t(s.lang, "tk_sent")]
     : [st.startsWith("RAC") ? t(s.lang, "booked_rac") : t(s.lang, "booked_wl", { chance: o.avail.chance >= 0.6 ? (s.lang === "en" ? "good" : "अच्छी") : (s.lang === "en" ? "low" : "कम") }), head];
+  if (s.moveFrom) {
+    const old = s.moveFrom;
+    const live = old.passengers.filter((p) => !p.cancelled);
+    const refund = refundFor(old, live.length);
+    for (const p of old.passengers) { p.cancelled = true; p.status = "CAN"; }
+    old.refund = (old.refund ?? 0) + refund; old.refundAt = Date.now();
+    crm(s, "move", `Ticket moved: PNR ${old.pnr} cancelled, refund ₹${refund}; new PNR ${b.pnr}`);
+    s.moveFrom = undefined;
+    saveProfile(s.profile);
+    lines.push(t(s.lang, "moved_old", { refund }));
+  }
   if (!s.returnDone && s.slots.from && s.slots.to) {
     s.outbound = b;
     s.outSlots = { ...s.slots };

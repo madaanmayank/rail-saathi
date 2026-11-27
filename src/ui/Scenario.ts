@@ -82,6 +82,24 @@ export const SCENARIOS: Scenario[] = [
     acts: [],
   },
   {
+    id: "move", group: "Your ticket", title: "Move to another date", lang: "Hindi", phone: "98350 00003", channel: "call", personal: true,
+    blurb: "Same people, new date. The old ticket cancels itself.",
+    acts: [{ say: "मेरे टिकट की तारीख बदलनी है, 3 नवंबर को चाहिए" }, { say: "सुबह की कोई भी" }, { say: "पहली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    actsEn: [{ say: "I want to move my ticket to 3 November" }, { say: "Morning, any" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+  },
+  {
+    id: "cxcall", group: "We call you", title: "Train cancelled", lang: "Hindi", phone: "98350 00009", channel: "call", callback: true,
+    blurb: "Refund is automatic. We offer another train.",
+    acts: [{ say: "हाँ, 28 अक्टूबर की देख लो" }, { say: "सुबह की कोई भी" }, { say: "पहली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    actsEn: [{ say: "Yes, look at 28 October" }, { say: "Morning, any" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+  },
+  {
+    id: "complaint", group: "Tricky situations", title: "Complaint", lang: "Hindi", phone: "98350 00001", channel: "call",
+    blurb: "Noted and passed to Rail Madad.",
+    acts: [{ say: "ट्रेन में बहुत गंदगी थी, मुझे शिकायत करनी है" }],
+    actsEn: [{ say: "The coach was very dirty, I want to complain" }],
+  },
+  {
     id: "nostation", group: "Tricky situations", title: "No station: Kashmir", lang: "Hindi", phone: "98350 00001", channel: "call",
     blurb: "Offers the nearest stations.",
     acts: [{ say: "नहीं, दिल्ली से कश्मीर जाना है" }, { say: "जम्मू तवी" }, { confirm: true }, { say: "पच्चीस दिसंबर" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "कोई भी" }, { say: "सुबह की" }],

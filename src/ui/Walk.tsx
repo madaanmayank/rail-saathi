@@ -39,9 +39,9 @@ function playClip(id: string, onEnd?: () => void) {
 // ---- greetings down both sides: one script each, with the state it comes from ----
 type L = "hi" | "en" | "ta" | "gu" | "pa" | "mr" | "bn" | "te" | "kn" | "ml";
 const LEFT: [string, L, string, string][] = [
-  ["வணக்கம்", "ta", "Tamil Nadu", "14%"],
-  ["ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "pa", "Punjab", "42%"],
-  ["નમસ્તે", "gu", "Gujarat", "70%"],
+  ["வணக்கம்", "ta", "Tamil Nadu", "16%"],
+  ["ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "pa", "Punjab", "46%"],
+  ["નમસ્તે", "gu", "Gujarat", "74%"],
 ];
 const RIGHT: [string, L, string, string][] = [
   ["নমস্কার", "bn", "West Bengal", "22%"],
@@ -56,49 +56,6 @@ function Rail({ items, side }: { items: typeof LEFT; side: "left" | "right" }) {
           <b>{t}</b><small>{state}</small>
         </div>
       ))}
-    </div>
-  );
-}
-
-// ---- the highlighted language card: whole sentences in one language, and mixes, each in its own typeface ----
-type Ex = { name: string; words: [string, L][]; heard: string[] };
-const EXAMPLES: Ex[] = [
-  { name: "English", words: ["I", "need", "two", "tickets", "to", "Patna", "for", "tomorrow", "night."].map((w) => [w, "en"] as [string, L]), heard: ["To Patna", "2 tickets", "Tomorrow", "Night"] },
-  { name: "Tamil + English", words: [["எனக்கு", "ta"], ["நாளைக்கு", "ta"], ["Chennai", "en"], ["போகணும்,", "ta"], ["night", "en"], ["train", "en"], ["இருக்கா?", "ta"]], heard: ["To Chennai", "Tomorrow", "Night train"] },
-  { name: "Gujarati", words: ["મારે", "આવતીકાલે", "અમદાવાદ", "જવું", "છે,", "બે", "ટિકિટ", "જોઈએ", "છે."].map((w) => [w, "gu"] as [string, L]), heard: ["To Ahmedabad", "Tomorrow", "2 tickets"] },
-  { name: "Hindi + English", words: [["मुझे", "hi"], ["Delhi", "en"], ["से", "hi"], ["Patna", "en"], ["जाना", "hi"], ["है,", "hi"], ["कल", "hi"], ["की", "hi"], ["ticket", "en"], ["चाहिए।", "hi"]], heard: ["From Delhi", "To Patna", "Tomorrow"] },
-  { name: "Punjabi", words: ["ਮੈਨੂੰ", "ਕੱਲ੍ਹ", "ਅੰਮ੍ਰਿਤਸਰ", "ਜਾਣਾ", "ਹੈ,", "ਇੱਕ", "ਟਿਕਟ", "ਚਾਹੀਦੀ", "ਹੈ।"].map((w) => [w, "pa"] as [string, L]), heard: ["To Amritsar", "Tomorrow", "1 ticket"] },
-  { name: "Bengali + English", words: [["আমি", "bn"], ["Kolkata", "en"], ["থেকে", "bn"], ["Patna", "en"], ["যেতে", "bn"], ["চাই,", "bn"], ["আমরা", "bn"], ["two", "en"], ["people।", "en"]], heard: ["Kolkata → Patna", "2 people"] },
-  { name: "Marathi", words: ["मला", "उद्या", "पुण्याला", "जायचं", "आहे,", "एक", "तिकीट", "हवं", "आहे."].map((w) => [w, "mr"] as [string, L]), heard: ["To Pune", "Tomorrow", "1 ticket"] },
-  { name: "Telugu + English", words: [["నాకు", "te"], ["రేపు", "te"], ["Hyderabad", "en"], ["వెళ్ళాలి,", "te"], ["morning", "en"], ["train", "en"], ["కావాలి.", "te"]], heard: ["To Hyderabad", "Tomorrow", "Morning train"] },
-];
-
-function Showcase({ sound, onToggle }: { sound: boolean; onToggle: () => void }) {
-  const [i, setI] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { amount: 0.6 });
-  useEffect(() => { if (sound && inView) playClip(`sc-${i}`, () => setTimeout(() => setI((n) => (n + 1) % EXAMPLES.length), 900)); }, [sound, inView, i]);
-  useEffect(() => { if (sound) return; const id = setInterval(() => setI((n) => (n + 1) % EXAMPLES.length), 5600); return () => clearInterval(id); }, [sound]);
-  const ex = EXAMPLES[i];
-  return (
-    <div className="showcase" ref={ref} aria-label="Speak in any language, or mix them">
-      <div className="sc-top"><span>Say it your way</span><div className="sc-right"><em>{ex.name}</em><SoundToggle on={sound} onToggle={onToggle} /></div></div>
-      <AnimatePresence mode="wait">
-        <motion.div key={i} className="sc-body" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28 }}>
-          <div className="sc-said">
-            {ex.words.map(([w, l], k) => (
-              <motion.span key={w + k} className={`w f-${l} u-${l}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 + k * 0.1 }}>{w}</motion.span>
-            ))}
-          </div>
-          <div className="sc-heard">
-            <span>understood as</span>
-            {ex.heard.map((h, k) => (
-              <motion.b key={h} initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3 + ex.words.length * 0.1 + k * 0.14 }}>{h}</motion.b>
-            ))}
-          </div>
-        </motion.div>
-      </AnimatePresence>
-      <div className="dots on-dark">{EXAMPLES.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
     </div>
   );
 }
@@ -124,7 +81,7 @@ const HERO_BOOKING: HeroEx[] = [
   { name: "Marathi + English", city: "mumbai", from: "delhi", words: [["आम्ही", "mr"], ["दोघं,", "mr"], ["and", "en"], ["we", "en"], ["want", "en"], ["to", "en"], ["go", "en"], ["from", "en"], ["Delhi", "en"], ["to", "en"], ["Mumbai", "en"], ["उद्या.", "mr"]], heard: ["2 people", "From Delhi", "To Mumbai", "Tomorrow"] },
 ];
 // Which set the welcome shows. Both are kept, each with its own saved audio (public/audio/welcome/hero-<version>-<n>.mp3).
-const HERO_VERSION: "booking" | "journey" = "journey";
+const HERO_VERSION = "journey" as "booking" | "journey";
 const HERO_SAYS = HERO_VERSION === "booking" ? HERO_BOOKING : HERO_JOURNEY;
 const MAP_ZOOM = HERO_VERSION === "booking" ? 2.3 : 1.75;
 
@@ -151,36 +108,41 @@ function inside(pt: [number, number], poly: [number, number][]) {
 }
 const MW = 300, MH = 310;
 const proj = (lon: number, lat: number): [number, number] => [((lon - 67.5) / 31) * MW, ((37 - lat) / 31) * MH];
-const DOTS: [number, number, number, number][] = (() => {
-  const out: [number, number, number, number][] = [];
-  for (let lat = 8; lat <= 36.5; lat += 0.55) for (let lon = 68; lon <= 97.5; lon += 0.55) {
+const DOTS: [number, number][] = (() => {
+  const out: [number, number][] = [];
+  for (let lat = 8; lat <= 36.5; lat += 0.5) for (let lon = 68; lon <= 97.5; lon += 0.5) {
     const pt: [number, number] = [lon, lat];
-    if (inside(pt, MAINLAND) || inside(pt, NORTHEAST) || inside(pt, NECK)) { const [x, y] = proj(lon, lat); out.push([x, y, lon, lat]); }
+    if (inside(pt, MAINLAND) || inside(pt, NORTHEAST) || inside(pt, NECK)) out.push(proj(lon, lat));
   }
   return out;
 })();
 
+// The dots are drawn once on a canvas; zooming moves that one layer (cheap), instead of repainting a thousand shapes per frame.
 function IndiaMap({ city, origin }: { city: keyof typeof CITIES; origin?: keyof typeof CITIES }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = cv.current; if (!c) return;
+    const g = c.getContext("2d"); if (!g) return;
+    g.scale(3, 3); g.fillStyle = "#cfd3e0";
+    for (const [x, y] of DOTS) { g.beginPath(); g.arc(x, y, 1.15, 0, Math.PI * 2); g.fill(); }
+  }, []);
   const dest = CITIES[city], from = CITIES[origin ?? "delhi"];
   const [dx, dy] = proj(dest.lon, dest.lat), [fx, fy] = proj(from.lon, from.lat);
   const k = MAP_ZOOM;
-  // Centre the view on the destination: a tidy zoom that glides from one city to the next.
   const tx = MW / 2 - dx * k, ty = MH / 2 - dy * k;
   const mx = (fx + dx) / 2 + (dy - fy) * 0.18, my = (fy + dy) / 2 - Math.abs(dx - fx) * 0.18;
   return (
     <div className="imap" aria-hidden>
-      <svg viewBox={`0 0 ${MW} ${MH}`} role="img">
-        <g style={{ transform: `translate(${tx}px, ${ty}px) scale(${k})`, transformOrigin: "0 0", transition: "transform 1.1s cubic-bezier(.65,.05,.2,1)" }}>
-          {DOTS.map(([x, y, lon, lat], n) => {
-            const near = Math.hypot(lon - dest.lon, lat - dest.lat) < 2.2;
-            return <circle key={n} cx={x} cy={y} r={near ? 1.35 : 1.05} className={near ? "md near" : "md"} />;
-          })}
+      <div className="imap-world" style={{ width: MW, height: MH, transform: `translate(${tx}px, ${ty}px) scale(${k})` }}>
+        <canvas ref={cv} width={MW * 3} height={MH * 3} style={{ width: MW, height: MH }} />
+        <span className="m-glow" style={{ left: dx, top: dy }} />
+        <svg viewBox={`0 0 ${MW} ${MH}`} width={MW} height={MH}>
           {origin && <path key={city + origin} d={`M ${fx} ${fy} Q ${mx} ${my} ${dx} ${dy}`} className="m-arc" vectorEffect="non-scaling-stroke" />}
           {origin && <circle cx={fx} cy={fy} r={2.2} className="m-from" />}
           <circle cx={dx} cy={dy} r={3} className="m-dest" />
-          <circle key={"p" + city} cx={dx} cy={dy} r={3} className="m-pulse" />
-        </g>
-      </svg>
+        </svg>
+        <span className="m-ring" style={{ left: dx, top: dy }} />
+      </div>
       <div className="imap-label"><span>{dest.name}</span></div>
     </div>
   );
@@ -252,6 +214,77 @@ function Timeline() {
 const reveal = { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.25 }, transition: { duration: 0.6 } };
 
 // Welcome: a page you scroll. One idea per screen, then a floating Try it that is always there.
+// ---- the documentation fold: every situation it handles, by stage of the journey, honestly marked Live or Next ----
+type Item = [title: string, line: string, status: "live" | "next"];
+const COVER: { tab: string; items: Item[] }[] = [
+  { tab: "Book", items: [
+    ["Book by voice", "Route, date, people, class, berth. One question at a time.", "live"],
+    ["Check the route", "Repeats where from and to, and waits for a yes.", "live"],
+    ["Best seat first", "Leads with the surest seat. RAC and waitlist in plain words.", "live"],
+    ["Train full?", "Nearby station, nearby date, other class.", "live"],
+    ["No station there", "Kashmir, Shimla, Goa: offers the nearest stations.", "live"],
+    ["People", "Names, age and gender by voice. Saved family. Lower berth for seniors.", "live"],
+    ["Pay and receive", "IRCTC account OTP, UPI, ticket and voice note on WhatsApp.", "live"],
+    ["Tatkal", "A reminder call when nothing is available.", "live"],
+  ] },
+  { tab: "After booking", items: [
+    ["Check status", "PNR, seats, confirmed or not.", "live"],
+    ["Track the train", "Where it is, which platform.", "live"],
+    ["Cancel", "One passenger or all. The refund is said first.", "live"],
+    ["Refund status", "How much, and when it arrives.", "live"],
+    ["Move to another date", "Finds seats, rebooks, cancels the old ticket.", "live"],
+    ["Plan the return", "Asked once after booking, or on a callback.", "live"],
+    ["Change your mind", "Any detail, confirmed before it changes.", "live"],
+  ] },
+  { tab: "We call you", items: [
+    ["After you arrive", "Offers the return journey.", "live"],
+    ["Waitlist confirmed", "Tells you before you have to ask.", "live"],
+    ["Train running late", "The new time and platform.", "live"],
+    ["Train cancelled", "Refund is automatic. Offers another train.", "live"],
+    ["Unfinished booking", "Picks up where the last call stopped.", "live"],
+    ["Platform change, chart ready", "Alerts before departure.", "next"],
+  ] },
+  { tab: "Any situation", items: [
+    ["Unsure or unclear callers", "Guides with examples, never guesses.", "live"],
+    ["Noisy station", "Asks to confirm what it heard.", "live"],
+    ["Slow, repeat, wait", "Speaks slower, repeats, waits.", "live"],
+    ["Payment fails", "Seat held, a new request is sent.", "live"],
+    ["Complaints", "Noted, and passed to Rail Madad (139).", "live"],
+    ["A person", "Hands over with the conversation so far.", "live"],
+    ["Concessions and quotas", "Senior, ladies, disability, wheelchair.", "next"],
+    ["Groups above six", "Splits into more than one ticket.", "next"],
+  ] },
+  { tab: "Any language", items: [
+    ["Ten languages", "Hindi, Bhojpuri, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati, Punjabi, English.", "live"],
+    ["Mixed sentences", "Two languages in one sentence.", "live"],
+    ["Switch mid-call", "It follows you.", "live"],
+    ["Local by number", "The area code of the number picks the starting language.", "live"],
+    ["Any phone", "Keypad phones too: UPI 123PAY and WhatsApp voice notes.", "live"],
+  ] },
+];
+
+function Coverage() {
+  const [t, setT] = useState(0);
+  const all = COVER.flatMap((g) => g.items), live = all.filter((i) => i[2] === "live").length;
+  return (
+    <div className="cover">
+      <p className="cover-count"><b>{live}</b> situations covered in this prototype, <b>{all.length - live}</b> coming next.</p>
+      <div className="cover-tabs" role="tablist">
+        {COVER.map((g, k) => <button key={g.tab} role="tab" aria-selected={k === t} className={k === t ? "on" : ""} onClick={() => setT(k)}>{g.tab}</button>)}
+      </div>
+      <ul className="cover-list">
+        {COVER[t].items.map(([title, line, st]) => (
+          <li key={title}>
+            <i className={st} aria-label={st === "live" ? "Live" : "Next"} />
+            <div><b>{title}</b><span>{line}</span></div>
+            {st === "next" && <em>Next</em>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
     <button className={`sound ${on ? "on" : ""}`} onClick={onToggle} aria-pressed={on} aria-label={on ? "Turn sound off" : "Turn sound on"}>
@@ -265,12 +298,14 @@ function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 }
 
 export function Intro({ onNext }: { onNext: () => void }) {
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(false); // sound is off until the visitor turns it on
   useEffect(() => { if (!sound) stopClip(); }, [sound]);
   useEffect(() => () => stopClip(), []);
   return (
     <motion.div className="welcome" {...rise} transition={{ duration: 0.45 }}>
       <section className="wsec hero">
+        <Rail items={LEFT} side="left" />
+        <Rail items={RIGHT} side="right" />
         <div className="hero-glow" aria-hidden />
         <p className="eyebrow">Rail Saathi · built for India Runs on Voice</p>
         <h1>Indian Railways,<br />on a phone call.</h1>
@@ -279,18 +314,16 @@ export function Intro({ onNext }: { onNext: () => void }) {
         <span className="scroll-cue" aria-hidden><i /></span>
       </section>
 
-      <section className="wsec langs">
-        <Rail items={LEFT} side="left" />
-        <Rail items={RIGHT} side="right" />
-        <motion.div className="wsec-core" {...reveal}>
-          <h2>In any language.<br />Even mixed.</h2>
-          <Showcase sound={sound} onToggle={() => setSound((v) => !v)} />
-        </motion.div>
-      </section>
-
       <section className="wsec journey-sec">
         <motion.h2 className="journey-h" {...reveal}>Everything on your<br />journey, by voice.</motion.h2>
         <Timeline />
+      </section>
+
+      <section className="wsec cover-sec">
+        <motion.div className="wsec-core" {...reveal}>
+          <h2>Every situation,<br />written down.</h2>
+          <Coverage />
+        </motion.div>
       </section>
 
       <button className="fab" onClick={onNext}>Try it <span aria-hidden>→</span></button>

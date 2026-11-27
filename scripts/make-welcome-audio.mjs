@@ -12,14 +12,6 @@ if (!key) throw new Error("SARVAM_API_KEY missing in .env.local");
 
 // id, language code, the sentence exactly as the page shows it
 const CLIPS = [
-  ["sc-0", "en-IN", "I need two tickets to Patna for tomorrow night."],
-  ["sc-1", "ta-IN", "எனக்கு நாளைக்கு Chennai போகணும், night train இருக்கா?"],
-  ["sc-2", "gu-IN", "મારે આવતીકાલે અમદાવાદ જવું છે, બે ટિકિટ જોઈએ છે."],
-  ["sc-3", "hi-IN", "मुझे Delhi से Patna जाना है, कल की ticket चाहिए।"],
-  ["sc-4", "pa-IN", "ਮੈਨੂੰ ਕੱਲ੍ਹ ਅੰਮ੍ਰਿਤਸਰ ਜਾਣਾ ਹੈ, ਇੱਕ ਟਿਕਟ ਚਾਹੀਦੀ ਹੈ।"],
-  ["sc-5", "bn-IN", "আমি Kolkata থেকে Patna যেতে চাই, আমরা two people।"],
-  ["sc-6", "mr-IN", "मला उद्या पुण्याला जायचं आहे, एक तिकीट हवं आहे."],
-  ["sc-7", "te-IN", "నాకు రేపు Hyderabad వెళ్ళాలి, morning train కావాలి."],
   // version "booking": five languages, each booking a ticket
   ["hero-booking-0", "hi-IN", "हमनी के two लोग बानी, काल Delhi से पटना जाए के बा।"],
   ["hero-booking-1", "pa-IN", "ਸਾਨੂੰ ਕੱਲ੍ਹ ਦਿੱਲੀ ਤੋਂ ਅੰਮ੍ਰਿਤਸਰ ਜਾਣਾ ਹੈ, and we are four people."],
