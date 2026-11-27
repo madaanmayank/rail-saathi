@@ -124,7 +124,7 @@ const HERO_BOOKING: HeroEx[] = [
   { name: "Marathi + English", city: "mumbai", from: "delhi", words: [["आम्ही", "mr"], ["दोघं,", "mr"], ["and", "en"], ["we", "en"], ["want", "en"], ["to", "en"], ["go", "en"], ["from", "en"], ["Delhi", "en"], ["to", "en"], ["Mumbai", "en"], ["उद्या.", "mr"]], heard: ["2 people", "From Delhi", "To Mumbai", "Tomorrow"] },
 ];
 // Which set the welcome shows. Both are kept, each with its own saved audio (public/audio/welcome/hero-<version>-<n>.mp3).
-const HERO_VERSION: "booking" | "journey" = "booking";
+const HERO_VERSION: "booking" | "journey" = "journey";
 const HERO_SAYS = HERO_VERSION === "booking" ? HERO_BOOKING : HERO_JOURNEY;
 const MAP_ZOOM = HERO_VERSION === "booking" ? 2.3 : 1.75;
 
