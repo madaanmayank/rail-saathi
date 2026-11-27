@@ -56,6 +56,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   const [micError, setMicError] = useState(false);
   const [, force] = useState(0);
   const sRef = useRef<Session | null>(null);
+  const callSeq = useRef(0); // bumped when a call starts, ends or is reset: late replies from an older call are dropped
   const busyRef = useRef(false);
   const alive = useRef(false);
   const mutedRef = useRef(muted);
@@ -81,8 +82,9 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   const sayTurn = useCallback(async (turn: Turn) => {
     const s = sRef.current;
     if (!s) return;
+    const seq = callSeq.current;
     refresh();
-    if (!alive.current && !turn.say.length) return;
+    if (!alive.current) return; // the call has ended: nothing more may be spoken
     for (const text of turn.say) push("bot", text);
     const whole = turn.say.join(" ");
     lastBot.current = whole;
@@ -90,6 +92,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
       setSpeaking(true);
       await speak(whole, s.lang, { muted: mutedRef.current, rate: s.slow ? 0.82 : 0.98 });
       setSpeaking(false);
+      if (seq !== callSeq.current) return;
     }
     refresh();
     if (turn.end || s.step === "ended" || s.step === "handoff") { alive.current = false; refresh(); return; }
@@ -196,7 +199,8 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
 
   const sendText = useCallback(async (text: string, confidence = 0.9) => {
     const s = sRef.current;
-    if (!s || !text.trim() || busyRef.current) return;
+    if (!s || !text.trim() || busyRef.current || !alive.current) return;
+    const seq = callSeq.current;
     busyRef.current = true;
     stopSpeaking();
     stopListening();
@@ -214,7 +218,9 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     try {
       const turn = await handle(s, { text, confidence }, channel);
       if (fillTimer) clearTimeout(fillTimer);
+      if (seq !== callSeq.current) return;
       if (filler) await filler;
+      if (seq !== callSeq.current) return;
       setBusy(false);
       busyRef.current = false;
       if (pendingText.current) { const more = pendingText.current; pendingText.current = ""; void sendText(more, confidence); return; }
@@ -232,6 +238,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   }, [channel]);
 
   const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en" }) => {
+    callSeq.current++;
     stopSpeaking();
     const s = newSession(phone, device, opts?.lang);
     sRef.current = s;
@@ -254,6 +261,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   }, [device, channel]);
 
   const end = useCallback(() => {
+    callSeq.current++;
     const s = sRef.current;
     stopSpeaking();
     stopListening();
@@ -267,6 +275,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
 
   // Back to a clean line, ready for another case.
   const reset = useCallback(() => {
+    callSeq.current++;
     stopSpeaking();
     stopListening();
     line?.close(); line = null;

@@ -45,7 +45,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
   const lang2 = sel.actsEn ? lang : undefined; // only cases with an English script follow the toggle
   const watch = () => { resetNumber(sel.phone); void sc.play(sel, lang); };
-  const callMe = () => { resetNumber(sel.phone); void c.begin(sel.phone, { lang: lang2 }); };
+  const callMe = () => { sc.stop(); resetNumber(sel.phone); void c.begin(sel.phone, { lang: lang2 }); }; // a live call always cancels any demo script
   const busy = !!sc.running || (!!c.session && c.active);
   // In a live call, show what the caller in this case would say next, so anyone can play along.
   const turns = c.lines.filter((l) => l.who === "user").length;

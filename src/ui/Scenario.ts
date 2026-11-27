@@ -78,6 +78,7 @@ export function useScenario(c: Conversation) {
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
+    if (running && (!c.session || !c.active)) { if (c.session) setRunning(null); return; } // the call was hung up or replaced: the script stops with it
     if (!running || !c.session) return;
     if (c.speaking || c.busy || c.callerTalking) return;
     if (idx.current >= running.acts.length) { setRunning(null); c.setNoisy(false); return; }
