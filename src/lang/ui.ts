@@ -3,7 +3,7 @@ import type { Lang } from "./languages";
 
 const hi = {
   appName: "रेल साथी", tagline: "बोलकर ट्रेन टिकट, किसी भी फ़ोन से", callAs: "किस नंबर से कॉल करें", call: "कॉल करें", callEnded: "कॉल खत्म",
-  callAgain: "फिर से कॉल करें", talk: "बोलिए", listening: "सुन रहा हूँ…", speaking: "बोल रहा हूँ…", thinking: "समझ रहा हूँ…", youSaid: "आपने कहा",
+  callAgain: "फिर से कॉल करें", talk: "बोलिए", listening: "सुन रही हूँ…", speaking: "बोल रही हूँ…", thinking: "समझ रही हूँ…", youSaid: "आपने कहा",
   typeHere: "यहाँ लिखिए", send: "भेजें", hangup: "कॉल काटें", aadhaar: "आधार नंबर", otp: "SMS वाला कोड", newPin: "नया पिन बनाइए", pinAgain: "पिन दोबारा",
   useKeypad: "कीपैड पर दबाइए", to: "कहाँ जाना है", from: "कहाँ से", when: "कब", people: "कितने लोग", time: "समय", lower: "नीचे की सीट",
   seatSure: "सीट पक्की", seatMaybe: "शायद मिलेगी", seatHard: "मुश्किल", another: "दूसरा रास्ता", tatkalTitle: "कल सुबह तत्काल",

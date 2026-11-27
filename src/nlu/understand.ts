@@ -1,39 +1,62 @@
-// Understanding: the LLM (if a key is set on the server) first, the rule parser as the fallback.
+// Understanding: Claude reads each turn with the whole conversation (if a key is set on the server).
+// The rule parser is the fallback, and still supplies family words, regions and spoken digits.
 import { parse, type Parsed } from "./rules";
 import { attempt, getHealth } from "@/services/mode";
 import { CITIES, STATION_NAMES } from "@/data/places";
+import { findStations } from "@/data/stations";
 import type { Lang } from "@/lang/languages";
 
-const PLACE_IDS = new Set([...CITIES.map((c) => c.id), ...Object.keys(STATION_NAMES)]);
+export interface TurnContext { step: string; expecting: string; context: string; history: { who: "bot" | "user"; text: string }[] }
 
-function clean(p: Partial<Parsed>, fallback: Parsed): Parsed {
-  const out: Parsed = { ...fallback, source: "llm" };
-  if (p.intent) out.intent = p.intent;
-  for (const k of ["from", "to"] as const) if (p[k] && PLACE_IDS.has(p[k]!)) out[k] = p[k];
+// "Patna" -> "patna", "Rajendra Nagar" -> "RJPB", "Rohtak" -> "g:ROHTAK"
+export function placeId(name: string | null | undefined): string | undefined {
+  if (!name) return undefined;
+  const n = name.toLowerCase().trim();
+  const city = CITIES.find((c) => c.id === n || c.name.en.toLowerCase() === n || c.aliases.includes(n));
+  if (city) return city.id;
+  const st = Object.entries(STATION_NAMES).find(([code, v]) => code.toLowerCase() === n || v.en.toLowerCase() === n || v.aliases.includes(n));
+  if (st) return st[0];
+  return findStations(name)[0]?.id ?? findStations(name.split(/\s+/)[0])[0]?.id;
+}
+
+function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
+  // Claude is trusted for what was said; rules only add what Claude doesn't return.
+  const out: Parsed = { intent: p.intent ?? "unknown", source: "llm", relations: rules.relations, region: p.to ? undefined : rules.region, self: rules.self, digits: rules.digits, candidates: rules.candidates };
+  const from = placeId(p.from), to = placeId(p.to);
+  if (from) out.from = from;
+  if (to) out.to = to;
+  if (p.to && !to && rules.to) out.to = rules.to;
+  if (p.from && !from && rules.from) out.from = rules.from;
   if (p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date)) out.date = p.date;
-  for (const k of ["pax", "choice", "age"] as const) if (typeof p[k] === "number" && p[k]! > 0 && p[k]! < 120) out[k] = p[k];
-  if (typeof p.lower === "boolean") out.lower = p.lower || fallback.lower;
+  for (const k of ["pax", "choice", "age"] as const) if (typeof p[k] === "number" && p[k] > 0 && p[k] < 120) out[k] = p[k];
+  if (typeof p.lower === "boolean") out.lower = p.lower || rules.lower;
   if (p.cls && ["SL", "3A", "2A", "1A", "CC"].includes(p.cls)) out.cls = p.cls;
   if (p.time && ["morning", "afternoon", "evening", "night", "any"].includes(p.time)) out.time = p.time;
   if (p.kind && ["any", "rajdhani", "fast"].includes(p.kind)) out.kind = p.kind;
   if (p.name) out.name = p.name;
   if (p.gender === "M" || p.gender === "F") out.gender = p.gender;
   if (p.lang) out.lang = p.lang;
+  if (p.reply) out.reply = p.reply;
+  // Claude may call a trip answer "unknown" when it only carries details; treat details as booking info.
+  if (out.intent === "unknown" && (out.to || out.from || out.date || out.pax)) out.intent = "book";
+  if (out.intent === "unknown" && rules.intent !== "unknown") out.intent = rules.intent;
   return out;
 }
 
-export async function understand(text: string, lang: Lang, expecting: string, today: string): Promise<Parsed> {
-  const rules = parse(text, lang, expecting);
+export async function understand(text: string, lang: Lang, ctx: TurnContext, today: string): Promise<Parsed> {
+  const rules = parse(text, lang, ctx.expecting);
+  // Spoken OTP digits are exact; no need to wait for the model.
+  if (ctx.expecting === "otp" && rules.digits && rules.digits.length >= 6) return rules;
   const live = getHealth().llm
     ? async () => {
         const r = await fetch("/api/nlu", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ text, lang, expecting, today, places: [...PLACE_IDS] }),
+          body: JSON.stringify({ text, lang, today, ...ctx }),
         });
         if (!r.ok) throw new Error("nlu " + r.status);
-        return clean(await r.json(), rules);
+        return fromLlm(await r.json(), rules);
       }
     : null;
-  return attempt("Understanding", live, () => rules, 4500, true);
+  return attempt("Understanding", live, () => rules, 9000, true);
 }

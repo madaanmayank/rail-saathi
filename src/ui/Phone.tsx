@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { useConversation, type Conversation } from "./useConversation";
 import { berthSummary, classLabel, dateLabel, journeyCard, localNames, placeLabel, seatColour, spokenTime, spokenTrain, type Session, type Step } from "@/dialog/engine";
 import { hhmm, type Option } from "@/engine/rail";
-import { DEMO_NUMBERS } from "@/store/profiles";
 import { LANGS, type Lang } from "@/lang/languages";
 import { ui } from "@/lang/ui";
 import { SCENARIOS, useScenario } from "./Scenario";
@@ -91,7 +90,7 @@ function CallApp({ c }: { c: Conversation }) {
   const s = c.session;
   const lang: Lang = s?.lang ?? "hi";
   const T = ui(lang);
-  const [phone, setPhone] = useState(DEMO_NUMBERS[2].phone);
+  const [phone, setPhone] = useState(CALLERS[0].phone);
   const [keys, setKeys] = useState(false);
   const [typing, setTyping] = useState(false);
   const [wa, setWa] = useState(false);
@@ -200,24 +199,35 @@ function CtrlBtn({ label, onClick, children, active, green }: { label: string; o
   );
 }
 
+// Demo scenarios, in English for the viewer. Each one is a phone number the app recognises differently.
+const CALLERS = [
+  { phone: "98100 00003", title: "First-time caller", lang: "Hindi", what: "Confirms Aadhaar with one OTP, then books" },
+  { phone: "98350 00001", title: "Returning caller", lang: "Hindi", what: "Known by number, saved trip and passengers" },
+  { phone: "98350 00002", title: "Unfinished booking", lang: "Hindi", what: "Hung up last time, picks up where they left" },
+  { phone: "98300 00004", title: "Bengali speaker", lang: "Bengali", what: "Greeted in Bengali from the number's region" },
+  { phone: "98400 00005", title: "Tamil speaker", lang: "Tamil", what: "Greeted in Tamil, can switch any time" },
+];
+
 function Idle({ phone, setPhone, onCall }: { phone: string; setPhone: (p: string) => void; onCall: () => void }) {
   const T = ui("hi");
+
   return (
     <div className="idle2">
       <div className="idle-hero">
         <div className="app-icon">🚆</div>
-        <h2>{T.appName}</h2>
-        <p>{T.tagline}</p>
+        <h2>Rail Saathi</h2>
+        <p>Book a train ticket by talking</p>
       </div>
       <div className="idle-list">
-        <span className="list-h">{T.callAs}</span>
-        {DEMO_NUMBERS.map((d, i) => (
+        <span className="list-h">Pick a scenario to call as</span>
+        {CALLERS.map((d, i) => (
           <button key={d.phone} className={phone === d.phone ? "on" : ""} onClick={() => setPhone(d.phone)}>
-            <span>{T.callers[i]}</span><small>{d.phone}</small>
+            <span className="sc-n">{i + 1}</span>
+            <span className="sc-t"><b>{d.title} <small>· {d.lang}</small></b><em>{d.what}</em></span>
           </button>
         ))}
       </div>
-      <button className="big-call" onClick={onCall}><PhoneIcon size={22} /> {T.call}</button>
+      <button className="big-call" onClick={onCall}><PhoneIcon size={22} /> Start call</button>
     </div>
   );
 }

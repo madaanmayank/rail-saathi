@@ -6,9 +6,10 @@ const nullable = (schema) => ({ anyOf: [schema, { type: "null" }] });
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["intent", "from", "to", "date", "pax", "lower", "cls", "time", "kind", "choice", "name", "age", "gender", "lang"],
+  required: ["intent", "from", "to", "date", "pax", "lower", "cls", "time", "kind", "choice", "name", "age", "gender", "lang", "reply"],
   properties: {
-    intent: { type: "string", enum: ["book", "yes", "no", "choose", "status", "cancel", "where", "human", "change", "repeat", "more", "lang", "unknown"] },
+    intent: { type: "string", enum: ["book", "yes", "no", "choose", "status", "cancel", "where", "human", "change", "repeat", "slow", "wait", "stop", "price", "dontknow", "cheapest", "fastest", "anyone", "more", "lang", "question", "chat", "noise", "unknown"] },
+    reply: nullable({ type: "string" }),
     from: nullable({ type: "string" }),
     to: nullable({ type: "string" }),
     date: nullable({ type: "string" }),
@@ -25,17 +26,33 @@ const SCHEMA = {
   },
 };
 
-const SYSTEM = `You extract booking details from what a caller said to an Indian Railways ticket assistant.
-Callers speak Hindi, Hinglish, Bhojpuri, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati, Punjabi or English, often mixed, and speech-to-text may be imperfect.
-Return only what the caller actually said. Use null for anything not said; never guess a place or date.
-"from"/"to" must be one of the given place ids (city ids like "patna", or station codes like "RJPB"). Prefer a station code only if a specific station was named.
-"date" is YYYY-MM-DD, resolved against today's date; "before a festival" means about 3 days before it (Diwali 2026-11-08, Chhath 2026-11-15).
-"lower" is true if they want a lower berth or mention an elderly parent needing one.
-"choice" is 1-3 when they pick an option ("doosri wali" = 2).
-"intent": yes/no for confirmations, choose for picking an option, status/cancel/where for an existing ticket, human to talk to a person, lang if they ask to switch language (set "lang"), book for anything that gives trip details.`;
+const SYSTEM = `You are the ears of Rail Saathi, a female voice assistant that books Indian Railways tickets on a phone call.
+Callers are often poor, elderly, children or people who never went to school. They speak Hindi, Hinglish, Bhojpuri, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati, Punjabi or English, often mixed, and speech-to-text is imperfect.
+You get the conversation so far, the step the call is on, and what the caller just said. Read it the way a patient human agent would.
 
-function userPrompt({ text, lang, expecting, today, places }) {
-  return `Today: ${today}. Current language: ${lang}. The assistant is waiting for: ${expecting}.\nPlace ids: ${(places || []).join(", ")}\nCaller said: ${text}`;
+Fill the fields with only what the caller actually said in this turn (use the conversation to resolve "wahi", "same", "doosri wali"). Use null for anything not said; never guess.
+- "from"/"to": the place name in plain English spelling (e.g. "Patna", "Rohtak", "New Delhi", "Anand Vihar"), as the caller meant it. Fix obvious speech-to-text slips of Indian place names.
+- "date": YYYY-MM-DD resolved against today; "before a festival" means about 3 days before it (Diwali 2026-11-08, Chhath 2026-11-15).
+- "pax": number of travellers. "lower": true for a lower berth or an elderly parent. "choice": which option they picked (1-based).
+- "name"/"age"/"gender": a passenger's details when the step asks for them.
+- "intent":
+  yes / no: answers to the question asked. choose: picks an option. book: gives trip details. change: wants to change something already given.
+  repeat: asks to hear the last thing again ("kya bola", "phir se boliye", "samjha nahi", "dobara"). slow: asks to speak slower. wait: asks to hold on.
+  stop: wants to end the call. human: wants a person. price: asks the fare. dontknow: does not know the answer.
+  cheapest / fastest / anyone: how to pick a train. more: wants other options. lang: asks for another language (set "lang").
+  question: asks something you can answer (how this works, is it safe, refund, Tatkal, what is RAC, what was just said).
+  chat: small talk, thanks, a complaint, or something off topic.
+  noise: the text is gibberish, unrelated words, the assistant's own voice, or clearly a speech-to-text error (e.g. "koi screen nahi mili aur din dikh").
+- "reply": only for question, chat, noise, dontknow, or when the caller is confused. One or two short spoken sentences in the caller's language and dialect (simple words, female first person: "main dekh rahi hoon"), written in that language's script, that respond naturally and then ask the current question again in a simpler way. For noise, say you did not catch it and re-ask simply. Never invent train, fare or seat facts. Otherwise null.`;
+
+function userPrompt({ text, lang, expecting, today, step, context, history }) {
+  const h = (history || []).slice(-8).map((l) => `${l.who === "bot" ? "Assistant" : "Caller"}: ${l.text}`).join("\n");
+  return `Today: ${today}. Caller's language so far: ${lang}. Step: ${step || "?"}, waiting for: ${expecting}.
+Booking so far: ${context || "nothing yet"}
+Conversation:
+${h || "(start)"}
+
+Caller just said: ${text}`;
 }
 
 function tidy(out) {
@@ -69,7 +86,7 @@ export default async function handler(req, res) {
     catch (e) { return res.status(e.status || 502).json({ error: String(e.message || e) }); }
   }
   if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: "no key" });
-  const { text, lang, expecting, today, places } = body;
+  
   client ??= new Anthropic();
   try {
     const msg = await client.beta.messages.create({
@@ -81,7 +98,7 @@ export default async function handler(req, res) {
       system: SYSTEM,
       messages: [{
         role: "user",
-        content: userPrompt({ text, lang, expecting, today, places }),
+        content: userPrompt(body),
       }],
     });
     if (msg.stop_reason === "refusal") return res.status(422).json({ error: "refused" });

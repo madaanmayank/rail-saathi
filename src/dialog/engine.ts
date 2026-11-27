@@ -49,6 +49,7 @@ export interface Session {
   lastUser?: string;
   lastParsed?: Parsed;
   lastSay: string[];
+  log: { who: "bot" | "user"; text: string }[];
   slow: boolean;
   otp?: string;
   otpTries: number;
@@ -72,7 +73,7 @@ export function newSession(phoneRaw: string, device: "feature" | "smart"): Sessi
   return {
     phone: profile.phone, device, lang: profile.lang ?? reg.lang, region: reg.region, profile, step: "greet",
     slots: {}, options: [], allOptions: [], alts: [], altIndex: 0, passengers: [], lowConf: 0, silences: 0, pinTries: 0, wa: [],
-    lastSay: [], slow: false, otpTries: 0, relations: [],
+    lastSay: [], log: [], slow: false, otpTries: 0, relations: [],
   };
 }
 
@@ -169,7 +170,7 @@ function startInner(s: Session): Turn {
   }
   // First call from this number: confirm identity once (Aadhaar OTP, then a PIN). Mocked UIDAI e-KYC.
   s.step = "id_confirm";
-  const hello = t(s.lang, "greet_new").split(/(?<=[।.!?])\s/)[0];
+  const hello = t(s.lang, "intro");
   const linked = s.phone.replace(/\D/g, "").padEnd(12, "7").slice(0, 12);
   s.kyc = { ...ekyc(s, linked), last4: linked.slice(-4) };
   report("Aadhaar linked to number", "mock", `${s.kyc.name}, XXXX ${s.kyc.last4}`);
@@ -236,9 +237,13 @@ function expecting(s: Session): string {
 export interface UserInput { text?: string; digits?: string; confidence?: number }
 
 export async function handle(s: Session, input: UserInput, channel: Channel): Promise<Turn> {
+  if (input.text) s.log.push({ who: "user", text: input.text });
   const turn = await handleInner(s, input, channel);
   turn.say = turn.say.map((x) => localNames(x, s.lang));
-  if (turn.say.length) s.lastSay = turn.say;
+  // Never leave the caller in silence: if nothing else applies, say what we need, simply.
+  if (!turn.say.length && !turn.end && !["digilocker_wait", "paying", "ended", "handoff"].includes(s.step)) turn.say = join(say(s, "repeat"), reprompt(s)).say;
+  if (turn.say.length) { s.lastSay = turn.say; s.log.push({ who: "bot", text: turn.say.join(" ") }); }
+  s.log = s.log.slice(-12);
   return turn;
 }
 
@@ -252,7 +257,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   if (input.digits) return keypad(s, input.digits, channel);
 
   const text = input.text ?? "";
-  const p = await understand(text, s.lang, expecting(s), iso(today()));
+  const p = await understand(text, s.lang, { step: s.step, expecting: expecting(s), context: contextLine(s), history: s.log.slice(0, -1) }, iso(today()));
   s.lastParsed = p;
   if (p.intent === "lang" && p.lang) {
     s.lang = p.lang;
@@ -274,7 +279,14 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
     if (!o) return join(say(s, "price_later"), reprompt(s));
     return join(say(s, "price_info", { train: spokenTrain(o, s.lang), fare: o.fare }), reprompt(s));
   }
+  // Questions, small talk and mishearings: Claude answers in the caller's words and asks the current question again.
+  if (p.reply && ["question", "chat", "noise", "dontknow", "unknown"].includes(p.intent)) {
+    report(p.intent === "noise" ? "Didn't catch that" : "Answered in own words", "live", p.intent);
+    if (p.intent === "noise") s.lowConf += 1;
+    return { say: [p.reply] };
+  }
   if (p.intent === "dontknow") return help(s);
+  if (p.intent === "noise" || p.intent === "question" || p.intent === "chat") return join(say(s, "repeat"), reprompt(s));
   const changed = await tripChange(s, p);
   if (changed) return changed;
   if (channel === "wa" && (p.intent === "status" || p.intent === "cancel" || p.intent === "where") && !["collect", "options", "alt"].includes(s.step)) {
@@ -285,6 +297,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   if (from && to) await ensureRoute(from, to);
   const turn = await route(s, p, input);
   if (turn) { s.lowConf = 0; s.silences = 0; return turn; }
+  if (p.reply) { s.lowConf += 1; return { say: [p.reply] }; }
   return lowConfidence(s);
 }
 
@@ -697,7 +710,17 @@ function keypad(s: Session, d: string, channel: Channel): Turn | Promise<Turn> {
   if (s.step === "options" && s.options[n - 1]) return choose(s, s.options[n - 1]);
   if (s.step === "confirm_place" && s.placeCandidates?.[n - 1]) { s.slots[s.placeSlot!] = s.placeCandidates[n - 1]; s.step = "collect"; return nextQuestion(s); }
   if (n === 1 || n === 2) return handle(s, { text: n === 1 ? "haan" : "nahi" }, channel);
-  return { say: [] };
+  if (s.lowConf >= 2) return help(s);
+  return join(say(s, "repeat"), reprompt(s));
+}
+
+// One line about where the booking stands, so the model can read "wahi wali" or "pichhli train".
+function contextLine(s: Session): string {
+  const parts = [describeSlots(s.slots)];
+  if (s.options.length) parts.push("Trains offered: " + s.options.map((o, i) => `${i + 1}. ${o.train.name} ${hhmm(o.depMin)} Rs ${o.fare}`).join("; "));
+  if (s.chosen) parts.push("Chosen: " + s.chosen.train.name);
+  if (s.passengers.length) parts.push("Passengers: " + s.passengers.map((p) => `${p.name} ${p.age}`).join(", "));
+  return parts.filter(Boolean).join(". ");
 }
 
 function nextQuestion(s: Session): Turn {

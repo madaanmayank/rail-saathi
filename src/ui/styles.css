@@ -144,10 +144,15 @@ input { font: inherit; }
 .idle-hero p { margin: 4px 0 0; color: var(--ink-2); font-size: 15px; }
 .idle-list { flex: 1; background: var(--surface); border-radius: 16px; overflow: auto; display: flex; flex-direction: column; }
 .idle-list .list-h { font-size: 12.5px; color: var(--ink-3); padding: 10px 14px 6px; }
-.idle-list button { border: 0; background: none; display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; border-top: 1px solid var(--hair); text-align: left; font-size: 15px; }
-.idle-list button small { color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.idle-list button { border: 0; background: none; display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--hair); text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.idle-list .sc-n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--hair); color: var(--ink-2); font-size: 12px; font-weight: 600; display: grid; place-items: center; }
+.idle-list .sc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.idle-list .sc-t b { font-size: 14px; font-weight: 600; }
+.idle-list .sc-t b small { font-weight: 400; color: var(--ink-3); font-size: 12px; }
+.idle-list .sc-t em { font-style: normal; font-size: 12px; color: var(--ink-3); line-height: 1.3; }
+.idle-list .sc-l { flex: none; font-size: 11px; color: var(--ink-2); background: var(--bg, #f2f2f7); border: 1px solid var(--hair); border-radius: 999px; padding: 2px 8px; }
 .idle-list button.on { background: var(--accent-soft); }
-.idle-list button.on span::before { content: "● "; color: var(--accent); }
+.idle-list button.on .sc-n { background: var(--accent); color: #fff; }
 .big-call { border: 0; background: #34c759; color: #fff; border-radius: 16px; padding: 15px; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; }
 
 /* step visuals */
@@ -365,3 +370,4 @@ input { font: inherit; }
 .ticketrow b { font-size: 14px; }
 .okt { color: var(--ok); }
 .warnt { color: var(--amber); }
+.idle2 .app-icon { transform: scale(0.8); margin-bottom: -6px; }

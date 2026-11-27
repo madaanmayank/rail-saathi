@@ -98,6 +98,7 @@ export interface ListenHandlers {
   onInterim?: (text: string) => void;
   onFinal: (text: string, confidence: number) => void;
   onEnd?: () => void;
+  onSpeech?: () => void; // the caller started talking
   onError?: (msg: string) => void;
 }
 
@@ -141,10 +142,12 @@ function sarvamListen(lang: Lang, h: ListenHandlers): Rec {
   let recorder: MediaRecorder | null = null;
   let stream: MediaStream | null = null;
   const chunks: Blob[] = [];
+  let voicedMs = 0;
   const finish = async () => {
     stream?.getTracks().forEach((t) => t.stop());
     const blob = new Blob(chunks, { type: recorder?.mimeType || "audio/webm" });
-    if (blob.size < 2000) { h.onEnd?.(); return; }
+    // Silence or a cough: don't send it. Speech-to-text invents words from empty audio.
+    if (blob.size < 2000 || voicedMs < 350) { h.onEnd?.(); return; }
     h.onInterim?.("…");
     try {
       const r = await fetch(`/api/stt?lang=${LANGS[lang].bcp}`, { method: "POST", headers: { "content-type": blob.type }, body: blob });
@@ -158,30 +161,36 @@ function sarvamListen(lang: Lang, h: ListenHandlers): Rec {
     }
     h.onEnd?.();
   };
-  navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => {
+  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((s) => {
     if (stopped) { s.getTracks().forEach((t) => t.stop()); return; }
     stream = s;
     recorder = new MediaRecorder(s);
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = finish;
     recorder.start();
-    // Simple end-of-speech detection: stop after 1.3 s of quiet once speech was heard, or after 9 s.
+    // End-of-speech detection against the room's own noise level: learn the floor for 300 ms, then
+    // count speech only when it is clearly louder. Stop 1.2 s after speech ends; give up after 12 s of nothing.
     const ctx = new AudioContext();
     const src = ctx.createMediaStreamSource(s);
     const an = ctx.createAnalyser();
-    an.fftSize = 512;
+    an.fftSize = 1024;
     src.connect(an);
     const buf = new Uint8Array(an.fftSize);
-    let heard = false, quietSince = 0;
-    const startedAt = performance.now();
+    let heard = false, quietSince = 0, floor = 0, floorN = 0, last = performance.now();
+    const startedAt = last;
     const tick = () => {
       if (stopped || recorder?.state !== "recording") { ctx.close(); return; }
       an.getByteTimeDomainData(buf);
-      let peak = 0;
-      for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+      let sum = 0;
+      for (const v of buf) sum += (v - 128) ** 2;
+      const rms = Math.sqrt(sum / buf.length);
       const now = performance.now();
-      if (peak > 12) { heard = true; quietSince = 0; } else if (heard && !quietSince) quietSince = now;
-      if ((heard && quietSince && now - quietSince > 1300) || now - startedAt > 9000) { recorder?.stop(); ctx.close(); return; }
+      const dt = now - last; last = now;
+      if (now - startedAt < 300) { floor = (floor * floorN + rms) / ++floorN; requestAnimationFrame(tick); return; }
+      const loud = rms > Math.max(4, floor * 2.2);
+      if (loud) { voicedMs += dt; if (voicedMs > 150 && !heard) { heard = true; h.onSpeech?.(); } quietSince = 0; }
+      else if (heard && !quietSince) quietSince = now;
+      if ((heard && quietSince && now - quietSince > 1200) || (!heard && now - startedAt > 12000) || now - startedAt > 20000) { recorder?.stop(); ctx.close(); return; }
       requestAnimationFrame(tick);
     };
     tick();

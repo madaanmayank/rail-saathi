@@ -8,7 +8,7 @@ import { namedLanguage, type Lang } from "@/lang/languages";
 
 export type Intent =
   | "book" | "yes" | "no" | "choose" | "status" | "cancel" | "where" | "human" | "change" | "repeat" | "more" | "lang"
-  | "wait" | "price" | "dontknow" | "stop" | "cheapest" | "fastest" | "anyone" | "slow" | "unknown";
+  | "wait" | "price" | "dontknow" | "stop" | "cheapest" | "fastest" | "anyone" | "slow" | "question" | "chat" | "noise" | "unknown";
 
 export interface Parsed {
   intent: Intent;
@@ -30,6 +30,7 @@ export interface Parsed {
   relations?: { rel: string; gender: "M" | "F"; senior: boolean; child: boolean }[];
   self?: boolean; // caller included themselves ("main", "hum")
   digits?: string; // a long number said aloud (Aadhaar)
+  reply?: string; // Claude's own answer to a question, small talk or a mishearing, ending with the current question
   source: "rules" | "llm";
 }
 

@@ -6,6 +6,13 @@ import {
 import { listen, speak, stopListening, stopSpeaking } from "@/voice/speech";
 import { onService, report, type ServiceEvent } from "@/services/mode";
 import { LANGS } from "@/lang/languages";
+import { reprompt } from "@/dialog/engine";
+import { t } from "@/lang/strings";
+
+// "Are you there?" then the current question, once.
+function nudge(s: Session): string[] {
+  return [t(s.lang, "still_there"), ...reprompt(s).say];
+}
 
 export interface Line { id: number; who: "bot" | "user"; text: string; lang: string }
 
@@ -64,7 +71,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     if (turn.end || s.step === "ended" || s.step === "handoff") { alive.current = false; refresh(); return; }
     retries.current = 0;
     if (alive.current && handsFreeRef.current && !["paying", "digilocker_wait", "pin"].includes(s.step)) {
-      await new Promise((r) => setTimeout(r, 400)); // let the speaker go quiet so the mic doesn't hear the app
+      await new Promise((r) => setTimeout(r, 600)); // let the speaker go quiet so the mic doesn't hear the app
       startListening();
     }
   }, []);
@@ -97,8 +104,12 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
       onEnd: () => {
         setListening(false);
         setInterim("");
-        // Nothing heard: listen once more, then wait for the user to tap Talk. Never move the conversation on by itself.
-        if (!gotFinal && alive.current && handsFreeRef.current && retries.current < 1) { retries.current += 1; setTimeout(startListening, 250); }
+        // Nothing heard: keep the line open. After the first long silence, gently ask again once; then just keep listening.
+        if (gotFinal || !alive.current || !handsFreeRef.current || busyRef.current) return;
+        retries.current += 1;
+        const s2 = sRef.current;
+        if (retries.current === 1 && s2) { void sayTurn({ say: nudge(s2) }).then(() => { retries.current = 1; }); return; }
+        setTimeout(startListening, 200);
       },
       onError: (m) => {
         setListening(false);
