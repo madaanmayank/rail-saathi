@@ -765,3 +765,23 @@ body { background: radial-gradient(1200px 500px at 50% -200px, #ffffff 0%, var(-
 .path { width: min(880px, 100vw - 32px); }
 .lang-rail.left { left: 0; } .lang-rail.right { right: 0; }
 @media (max-width: 1340px) { .lang-rail { display: none; } }
+
+/* ---- welcome as a scrolling page: one idea per screen, a floating Try it ---- */
+.welcome { position: relative; max-width: none; margin: 0; padding: 0 0 120px; }
+.wsec { position: relative; min-height: calc(100vh - 150px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 0; }
+.wsec.hero { min-height: calc(100vh - 170px); gap: 14px; }
+.wsec.hero h1 { font-size: clamp(42px, 7vw, 76px); line-height: 1.02; letter-spacing: -0.04em; font-weight: 690; margin: 0; }
+.wsec.hero .lede { font-size: 21px; color: var(--ink-2); margin: 6px 0 0; }
+.wsec.hero .eyebrow { margin: 0 0 6px; }
+.wsec-core { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 34px; width: 100%; max-width: 920px; }
+.wsec-core h2 { margin: 0; font-size: clamp(30px, 4.6vw, 46px); line-height: 1.08; letter-spacing: -0.03em; font-weight: 670; }
+.scroll-cue { position: absolute; bottom: 34px; left: 50%; width: 24px; height: 38px; margin-left: -12px; border-radius: 14px; box-shadow: inset 0 0 0 2px var(--hair-2); }
+.scroll-cue i { position: absolute; left: 50%; top: 8px; width: 4px; height: 8px; margin-left: -2px; border-radius: 2px; background: var(--ink-3); animation: cue 1.8s ease-in-out infinite; }
+@keyframes cue { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px); } }
+.fab { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 30; border: 0; background: var(--graphite); color: #fff; font-size: 16px; font-weight: 600; padding: 15px 34px; border-radius: 999px; cursor: pointer; box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06) inset; transition: transform .2s; }
+.fab:hover { transform: translateX(-50%) translateY(-2px); }
+.fab span { display: inline-block; margin-left: 6px; }
+.welcome-core { display: none; }
+.showcase { margin: 0; }
+.path { margin: 0; width: min(900px, 100vw - 32px); }
+.lang-rail { top: 6%; bottom: 6%; }

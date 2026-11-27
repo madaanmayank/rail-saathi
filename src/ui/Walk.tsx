@@ -74,7 +74,7 @@ function Showcase() {
   const ex = EXAMPLES[i];
   return (
     <div className="showcase" aria-label="Speak in any language, or mix them">
-      <div className="sc-top"><span>Say it in your language, or mix two</span><em>{ex.name}</em></div>
+      <div className="sc-top"><span>Say it your way</span><em>{ex.name}</em></div>
       <AnimatePresence mode="wait">
         <motion.div key={i} className="sc-body" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28 }}>
           <div className="sc-said">
@@ -99,7 +99,6 @@ function Showcase() {
 function Path() {
   return (
     <div className="path">
-      <p className="path-label">Your whole journey, by voice</p>
       <ol className="path-steps">
         <li>
           <i className="pn">1</i><b>Book</b>
@@ -126,20 +125,39 @@ function Path() {
   );
 }
 
-// Screen 1: railways on a call, in every language, the whole journey. Then try it.
+const reveal = { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.25 }, transition: { duration: 0.6 } };
+
+// Welcome: a page you scroll. One idea per screen, then a floating Try it that is always there.
 export function Intro({ onNext }: { onNext: () => void }) {
   return (
-    <motion.section className="welcome" {...rise} transition={{ duration: 0.45 }}>
-      <Rail items={LEFT} side="left" />
-      <Rail items={RIGHT} side="right" />
-      <div className="welcome-core">
+    <motion.div className="welcome" {...rise} transition={{ duration: 0.45 }}>
+      {/* 1. what it is */}
+      <section className="wsec hero">
         <p className="eyebrow">Rail Saathi · built for India Runs on Voice</p>
         <h1>Indian Railways,<br />on a phone call.</h1>
-        <p className="lede">Just say where you want to go. In any language, even mixed.</p>
-        <Showcase />
-        <Path />
-        <button className="btn-primary big" onClick={onNext}>Try it</button>
-      </div>
-    </motion.section>
+        <p className="lede">Just say where you want to go.</p>
+        <span className="scroll-cue" aria-hidden><i /></span>
+      </section>
+
+      {/* 2. in any language */}
+      <section className="wsec langs">
+        <Rail items={LEFT} side="left" />
+        <Rail items={RIGHT} side="right" />
+        <motion.div className="wsec-core" {...reveal}>
+          <h2>In any language.<br />Even mixed.</h2>
+          <Showcase />
+        </motion.div>
+      </section>
+
+      {/* 3. the journey */}
+      <section className="wsec journey-sec">
+        <motion.div className="wsec-core" {...reveal}>
+          <h2>Everything on your<br />journey, by voice.</h2>
+          <Path />
+        </motion.div>
+      </section>
+
+      <button className="fab" onClick={onNext}>Try it <span aria-hidden>→</span></button>
+    </motion.div>
   );
 }
