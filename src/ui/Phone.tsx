@@ -18,7 +18,7 @@ const STAGES = [
   { title: "Identity", text: "Aadhaar OTP and a PIN, once. The OTP is typed, never spoken." },
   { title: "Trip", text: "Where to, from where, when, how many. One question at a time." },
   { title: "Train", text: "Up to three trains, marked sure, maybe or unlikely. Finds another station if full." },
-  { title: "Passengers", text: "Saved family, DigiLocker, or names said aloud and read back." },
+  { title: "Passengers", text: "Saved family, or names said aloud and read back." },
   { title: "Payment", text: "Everything read back, a yes, the PIN, then UPI or UPI 123PAY." },
   { title: "Ticket", text: "Ticket and a voice note on WhatsApp. Status and cancel by voice later." },
 ];

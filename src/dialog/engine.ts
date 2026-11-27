@@ -57,6 +57,7 @@ export interface Session {
   pinDraft?: string;
   regionChoices?: string[];
   regionSlot?: "to" | "from";
+  paxBase?: number;
   regionPlace?: string;
   relations: NonNullable<Parsed["relations"]>;
   sms?: { text: string; at: number };
@@ -388,6 +389,7 @@ async function tripChange(s: Session, p: Parsed): Promise<Turn | null> {
   const wantsChange = p.intent === "change" || /badal|बदल|change|galat|गलत|nahi.*jaana|नहीं.*जाना|instead|की जगह/.test(lu);
   const inPassengerStep = ["pax_name", "pax_age", "pax_gender"].includes(s.step);
   if (s.step === "region_pick") return null; // answering the station question, not changing the trip
+  if (inPassengerStep && !wantsChange) return null; // a name like "Gaya" or "Kamla" is a name, not a station
   if (p.nearby && !inPassengerStep) { mergeSlots(s, p); return offerNearby(s, p.nearby); }
   const upd: Slots = {};
   if (p.to && p.to !== s.slots.to) upd.to = p.to;
@@ -910,14 +912,23 @@ function startPassengers(s: Session): Turn {
     feat(s, "passengers", `Suggested saved passengers: ${s.passengers.map((x) => x.name).join(", ")}. No names to spell.`);
     return paxSavedQuestion(s);
   }
+  // Names come from the call itself: the caller just says them, and they are read back before payment.
   s.passengers = [...s.profile.passengers];
-  s.step = "digilocker_q";
-  return say(s, "digilocker_offer");
+  // The caller confirmed their own Aadhaar details, so if they are travelling, they are passenger 1 already.
+  const everyoneElseNamed = s.relations.length === n - 1;
+  if (s.kyc && !s.passengers.length && (everyoneElseNamed || (n === 1 && !s.relations.length))) {
+    s.passengers = [{ name: s.kyc.name, age: s.kyc.age, gender: s.kyc.gender, verified: true, lower: !!s.slots.lower && n === 1 }];
+    feat(s, "identity", "Used the confirmed Aadhaar details for the caller's own seat, nothing to say again.");
+    if (s.passengers.length >= n) return readback(s);
+  }
+  s.paxBase = s.passengers.length;
+  feat(s, "names", "No form to fill: names and ages are taken from what the caller says, then read back before payment.");
+  return join(say(s, "names_intro"), askNextPassenger(s));
 }
 
 function askNextPassenger(s: Session): Turn {
   s.step = "pax_name";
-  const named = s.passengers.length - (s.profile.passengers.length ? 1 : 0);
+  const named = s.passengers.length - (s.paxBase ?? (s.profile.passengers.length ? 1 : 0));
   const rel = s.relations[named];
   if (rel && (s.lang === "hi" || s.lang === "bho")) {
     s.draft = { gender: rel.gender, lower: rel.senior };

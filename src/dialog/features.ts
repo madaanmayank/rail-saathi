@@ -1,7 +1,7 @@
 // What Rail Saathi does for the caller, named so a viewer can see each one fire during a call.
 export type FeatureId =
   | "language" | "identity" | "remember" | "resume" | "understand" | "change" | "home"
-  | "nearby" | "dates" | "otherclass" | "tatkal" | "waitlist" | "passengers" | "digilocker" | "upi" | "whatsapp" | "service" | "proximity";
+  | "nearby" | "dates" | "otherclass" | "tatkal" | "waitlist" | "passengers" | "digilocker" | "upi" | "whatsapp" | "service" | "proximity" | "names";
 
 export const FEATURES: { id: FeatureId; title: string; what: string }[] = [
   { id: "language", title: "Speaks your language", what: "Starts in the language of the number's region, then switches to the language the caller speaks." },
@@ -18,7 +18,7 @@ export const FEATURES: { id: FeatureId; title: string; what: string }[] = [
   { id: "tatkal", title: "Tatkal reminder", what: "Calls back just before Tatkal opens, with the refund rule said upfront." },
   { id: "waitlist", title: "Waitlist in plain words", what: "Says the chance of confirmation in words, no codes like WL 81." },
   { id: "passengers", title: "Saved passengers", what: "Pick family by name (\"Maa aur main\"), no spelling out names and ages again." },
-  { id: "digilocker", title: "Passengers from DigiLocker", what: "Names and ages come from DigiLocker after consent on WhatsApp. Nothing to spell." },
+  { id: "names", title: "Names from the call", what: "Passengers just say names and ages aloud, and they are read back before payment. No form." },
   { id: "upi", title: "UPI on any phone", what: "UPI 123PAY on a keypad phone, a UPI link on WhatsApp for smartphones." },
   { id: "service", title: "Status, cancel, train location", what: "Not just booking: ask for ticket status, cancel (one passenger or all) or where the train is." },
   { id: "whatsapp", title: "Ticket on WhatsApp", what: "Ticket plus a voice note; ask status, train location or cancel by voice later." },

@@ -176,7 +176,7 @@ function renderSection(i: number, s: Session, c: Conversation) {
         {s.passengers.map((p, k) => (
           <motion.div key={p.name + k} className="prow" {...fade}>
             <b>{p.name}</b><span>{p.age} · {p.gender === "F" ? "Female" : "Male"}{p.lower ? " · Lower berth" : ""}</span>
-            <span className="src">{p.verified ? "Aadhaar / DigiLocker" : "Said on call"}</span>
+            <span className="src">{p.verified ? "Saved passenger" : "Said on call"}</span>
           </motion.div>
         ))}
         {Array.from({ length: need }, (_, k) => <div key={k} className="prow empty"><b>Passenger {s.passengers.length + k + 1}</b><span>{k === 0 && live && s.step.startsWith("pax_") ? "listening…" : "—"}</span></div>)}

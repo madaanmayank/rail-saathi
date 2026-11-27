@@ -19,11 +19,11 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: "newcaller", title: "New caller: Aadhaar, family, waitlist", phone: "98100 00003", channel: "call",
+    id: "newcaller", title: "New caller: OTP, family names by voice", phone: "98100 00003", channel: "call",
     acts: [
       { say: "हाँ, मैं ही हूँ" }, { wait: 900 }, { keys: "OTP" },
       { say: "Patna jaana hai Chhath se pehle, main, meri wife aur meri mummy, mummy ko neeche ki seat" }, { say: "Delhi se" }, { say: "subah ki koi bhi" },
-      { say: "pehli" }, { say: "haan" }, { say: "haan" }, { wait: 1200 }, { dl: true }, { say: "haan" }, { wait: 900 }, { pay: true },
+      { say: "pehli" }, { say: "haan" }, { say: "Kamla Devi" }, { say: "62" }, { say: "Sunita Devi" }, { say: "34" }, { say: "haan" }, { wait: 900 }, { pay: true },
     ],
   },
   {

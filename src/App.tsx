@@ -49,7 +49,7 @@ export default function App() {
           <h4>Behind the scenes</h4>
           <ServiceLog events={c.events} />
         </section>
-        <p className="note">Timetable: {DATA_SOURCE}. Seats, fares, IRCTC booking, Aadhaar OTP, DigiLocker and UPI are simulated. Not affiliated with IRCTC or Indian Railways.</p>
+        <p className="note">Timetable: {DATA_SOURCE}. Seats, fares, IRCTC booking, Aadhaar OTP and UPI are simulated. Not affiliated with IRCTC or Indian Railways.</p>
       </aside>
     </>
   );
