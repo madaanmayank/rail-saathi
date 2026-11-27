@@ -11,6 +11,7 @@ import { SCENARIOS, useScenario } from "./Scenario";
 import { setNoise } from "@/voice/speech";
 import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import Desk, { FeaturePanel } from "./Desk";
+import { resetNumber } from "@/store/profiles";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
 const STAGES = [
@@ -116,7 +117,7 @@ function CallApp({ c }: { c: Conversation }) {
   const lastUser = c.lines.filter((l) => l.who === "user").slice(-1)[0];
   const state = c.listening ? T.listening : c.busy ? T.thinking : c.speaking ? T.speaking : "";
 
-  if (!s) return <Idle phone={phone} setPhone={setPhone} onCall={() => call()} />;
+  if (!s) return <Idle phone={phone} setPhone={setPhone} onCall={() => { resetNumber(phone); void call(); }} />;
   if (wa) return (
     <div className="wa-wrap">
       <WhatsApp c={c} compact />

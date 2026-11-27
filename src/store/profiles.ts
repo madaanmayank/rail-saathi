@@ -97,6 +97,13 @@ export function ensureProfile(phone: string): Profile {
   return getProfile(phone) ?? { phone: digits(phone), pin: "1234", passengers: [], bookings: [], tatkalJobs: [] };
 }
 
+// Put one demo number back to its starting state, so each scenario plays the same every time.
+export function resetNumber(phone: string): void {
+  const fresh = seed()[digits(phone)];
+  if (fresh) all()[digits(phone)] = fresh; else delete all()[digits(phone)];
+  try { localStorage.setItem(KEY, JSON.stringify(all())); } catch { /* ignore */ }
+}
+
 export function resetDemo(): void {
   cache = seed();
   try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* ignore */ }
