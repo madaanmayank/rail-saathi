@@ -20,14 +20,25 @@ const CLIPS = [
   ["sc-5", "bn-IN", "আমি Kolkata থেকে Patna যেতে চাই, আমরা two people।"],
   ["sc-6", "mr-IN", "मला उद्या पुण्याला जायचं आहे, एक तिकीट हवं आहे."],
   ["sc-7", "te-IN", "నాకు రేపు Hyderabad వెళ్ళాలి, morning train కావాలి."],
-  ["hero-0", "en-IN", "We are two people, and we want to go from Delhi to Patna tomorrow."],
-  ["hero-1", "hi-IN", "हम दो लोग हैं और हमें कल दिल्ली से पटना जाना है।"],
-  ["hero-2", "ta-IN", "நாங்கள் இரண்டு பேர், நாளை டெல்லியிலிருந்து பாட்னா போக வேண்டும்."],
-  ["hero-3", "pa-IN", "ਅਸੀਂ ਦੋ ਜਣੇ ਹਾਂ, ਸਾਨੂੰ ਕੱਲ੍ਹ ਦਿੱਲੀ ਤੋਂ ਪਟਨਾ ਜਾਣਾ ਹੈ।"],
+  // version "booking": five languages, each booking a ticket
+  ["hero-booking-0", "hi-IN", "हमनी के two लोग बानी, काल Delhi से पटना जाए के बा।"],
+  ["hero-booking-1", "pa-IN", "ਸਾਨੂੰ ਕੱਲ੍ਹ ਦਿੱਲੀ ਤੋਂ ਅੰਮ੍ਰਿਤਸਰ ਜਾਣਾ ਹੈ, and we are four people."],
+  ["hero-booking-2", "ta-IN", "நாங்கள் 2 பேர், and we want to go from Delhi to Chennai நாளை."],
+  ["hero-booking-3", "bn-IN", "আমরা তিনজন, and we want to go from Delhi to Kolkata কাল।"],
+  ["hero-booking-4", "mr-IN", "आम्ही दोघं, and we want to go from Delhi to Mumbai उद्या."],
+  // version "journey": six languages, six different jobs
+  ["hero-journey-0", "hi-IN", "हमनी के two लोग बानी, काल Delhi से पटना जाए के बा।"],
+  ["hero-journey-1", "pa-IN", "ਮੇਰੀ ਅੰਮ੍ਰਿਤਸਰ ਵਾਲੀ ticket confirm ਹੋਈ ਕਿ ਨਹੀਂ?"],
+  ["hero-journey-2", "bn-IN", "আমার Howrah Rajdhani এখন কোথায় আছে?"],
+  ["hero-journey-3", "ta-IN", "Chennai ticket-ல Rohit-உடைய ticket-ஐ cancel பண்ணுங்க."],
+  ["hero-journey-4", "hi-IN", "मुझे Patna से Delhi वापसी का ticket बुक करना है, बीस तारीख को।"],
+  ["hero-journey-5", "mr-IN", "पाच दिवसांनी मला call करा, परतीचं तिकीट बुक करायचं आहे."],
 ];
 
 fs.mkdirSync("public/audio/welcome", { recursive: true });
+const only = (process.argv.find((a) => a.startsWith("--only=")) ?? "").slice(7);
 for (const [id, lang, text] of CLIPS) {
+  if (only && !id.startsWith(only)) continue;
   const out = `public/audio/welcome/${id}.mp3`;
   if (fs.existsSync(out) && !process.argv.includes("--force")) { console.log("skip", id); continue; }
   const r = await fetch("https://api.sarvam.ai/text-to-speech", {

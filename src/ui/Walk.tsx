@@ -73,7 +73,7 @@ const EXAMPLES: Ex[] = [
   { name: "Telugu + English", words: [["నాకు", "te"], ["రేపు", "te"], ["Hyderabad", "en"], ["వెళ్ళాలి,", "te"], ["morning", "en"], ["train", "en"], ["కావాలి.", "te"]], heard: ["To Hyderabad", "Tomorrow", "Morning train"] },
 ];
 
-function Showcase({ sound }: { sound: boolean }) {
+function Showcase({ sound, onToggle }: { sound: boolean; onToggle: () => void }) {
   const [i, setI] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.6 });
@@ -82,7 +82,7 @@ function Showcase({ sound }: { sound: boolean }) {
   const ex = EXAMPLES[i];
   return (
     <div className="showcase" ref={ref} aria-label="Speak in any language, or mix them">
-      <div className="sc-top"><span>Say it your way</span><em>{ex.name}</em></div>
+      <div className="sc-top"><span>Say it your way</span><div className="sc-right"><em>{ex.name}</em><SoundToggle on={sound} onToggle={onToggle} /></div></div>
       <AnimatePresence mode="wait">
         <motion.div key={i} className="sc-body" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28 }}>
           <div className="sc-said">
@@ -104,31 +104,113 @@ function Showcase({ sound }: { sound: boolean }) {
 }
 
 // ---- first screen: someone speaks, and the route, the people and the day are picked out of it ----
-const HERO_SAYS: { t: string; l: L }[] = [
-  { t: "We are two people, and we want to go from Delhi to Patna tomorrow.", l: "en" },
-  { t: "हम दो लोग हैं और हमें कल दिल्ली से पटना जाना है।", l: "hi" },
-  { t: "நாங்கள் இரண்டு பேர், நாளை டெல்லியிலிருந்து பாட்னா போக வேண்டும்.", l: "ta" },
-  { t: "ਅਸੀਂ ਦੋ ਜਣੇ ਹਾਂ, ਸਾਨੂੰ ਕੱਲ੍ਹ ਦਿੱਲੀ ਤੋਂ ਪਟਨਾ ਜਾਣਾ ਹੈ।", l: "pa" },
+type HeroEx = { name: string; city: keyof typeof CITIES; from?: keyof typeof CITIES; words: [string, L][]; heard: string[] };
+// Version "journey": six languages, six different jobs: book, status, track, cancel, return, call back.
+const HERO_JOURNEY: HeroEx[] = [
+  { name: "Bhojpuri + English", city: "patna", from: "delhi", words: [["हमनी", "hi"], ["के", "hi"], ["two", "en"], ["लोग", "hi"], ["बानी,", "hi"], ["काल", "hi"], ["Delhi", "en"], ["से", "hi"], ["पटना", "hi"], ["जाए", "hi"], ["के", "hi"], ["बा।", "hi"]], heard: ["Book a ticket", "2 people", "Delhi → Patna", "Tomorrow"] },
+  { name: "Punjabi + English", city: "amritsar", words: [["ਮੇਰੀ", "pa"], ["ਅੰਮ੍ਰਿਤਸਰ", "pa"], ["ਵਾਲੀ", "pa"], ["ticket", "en"], ["confirm", "en"], ["ਹੋਈ", "pa"], ["ਕਿ", "pa"], ["ਨਹੀਂ?", "pa"]], heard: ["Check status", "Amritsar ticket"] },
+  { name: "Bengali + English", city: "kolkata", words: [["আমার", "bn"], ["Howrah", "en"], ["Rajdhani", "en"], ["এখন", "bn"], ["কোথায়", "bn"], ["আছে?", "bn"]], heard: ["Track my train", "Howrah Rajdhani"] },
+  { name: "Tamil + English", city: "chennai", words: [["Chennai", "en"], ["ticket-ல", "ta"], ["Rohit-உடைய", "ta"], ["ticket-ஐ", "ta"], ["cancel", "en"], ["பண்ணுங்க.", "ta"]], heard: ["Cancel a passenger", "Rohit", "Chennai ticket"] },
+  { name: "Hindi + English", city: "delhi", from: "patna", words: [["मुझे", "hi"], ["Patna", "en"], ["से", "hi"], ["Delhi", "en"], ["वापसी", "hi"], ["का", "hi"], ["ticket", "en"], ["बुक", "hi"], ["करना", "hi"], ["है,", "hi"], ["बीस", "hi"], ["तारीख", "hi"], ["को।", "hi"]], heard: ["Book the return", "Patna → Delhi", "On the 20th"] },
+  { name: "Marathi + English", city: "mumbai", words: [["पाच", "mr"], ["दिवसांनी", "mr"], ["मला", "mr"], ["call", "en"], ["करा,", "mr"], ["परतीचं", "mr"], ["तिकीट", "mr"], ["बुक", "mr"], ["करायचं", "mr"], ["आहे.", "mr"]], heard: ["Call me back", "In 5 days", "To book the return"] },
 ];
-function HeroCall({ sound }: { sound: boolean }) {
+
+// Version "booking": five languages, each booking a ticket to a place its speakers would go. The map zooms to the destination.
+const HERO_BOOKING: HeroEx[] = [
+  { name: "Bhojpuri + English", city: "patna", from: "delhi", words: [["हमनी", "hi"], ["के", "hi"], ["two", "en"], ["लोग", "hi"], ["बानी,", "hi"], ["काल", "hi"], ["Delhi", "en"], ["से", "hi"], ["पटना", "hi"], ["जाए", "hi"], ["के", "hi"], ["बा।", "hi"]], heard: ["2 people", "From Delhi", "To Patna", "Tomorrow"] },
+  { name: "Punjabi + English", city: "amritsar", from: "delhi", words: [["ਸਾਨੂੰ", "pa"], ["ਕੱਲ੍ਹ", "pa"], ["ਦਿੱਲੀ", "pa"], ["ਤੋਂ", "pa"], ["ਅੰਮ੍ਰਿਤਸਰ", "pa"], ["ਜਾਣਾ", "pa"], ["ਹੈ,", "pa"], ["and", "en"], ["we", "en"], ["are", "en"], ["four", "en"], ["people.", "en"]], heard: ["From Delhi", "To Amritsar", "Tomorrow", "4 people"] },
+  { name: "Tamil + English", city: "chennai", from: "delhi", words: [["நாங்கள்", "ta"], ["2", "ta"], ["பேர்,", "ta"], ["and", "en"], ["we", "en"], ["want", "en"], ["to", "en"], ["go", "en"], ["from", "en"], ["Delhi", "en"], ["to", "en"], ["Chennai", "en"], ["நாளை.", "ta"]], heard: ["2 people", "From Delhi", "To Chennai", "Tomorrow"] },
+  { name: "Bengali + English", city: "kolkata", from: "delhi", words: [["আমরা", "bn"], ["তিনজন,", "bn"], ["and", "en"], ["we", "en"], ["want", "en"], ["to", "en"], ["go", "en"], ["from", "en"], ["Delhi", "en"], ["to", "en"], ["Kolkata", "en"], ["কাল।", "bn"]], heard: ["3 people", "From Delhi", "To Kolkata", "Tomorrow"] },
+  { name: "Marathi + English", city: "mumbai", from: "delhi", words: [["आम्ही", "mr"], ["दोघं,", "mr"], ["and", "en"], ["we", "en"], ["want", "en"], ["to", "en"], ["go", "en"], ["from", "en"], ["Delhi", "en"], ["to", "en"], ["Mumbai", "en"], ["उद्या.", "mr"]], heard: ["2 people", "From Delhi", "To Mumbai", "Tomorrow"] },
+];
+// Which set the welcome shows. Both are kept, each with its own saved audio (public/audio/welcome/hero-<version>-<n>.mp3).
+const HERO_VERSION: "booking" | "journey" = "booking";
+const HERO_SAYS = HERO_VERSION === "booking" ? HERO_BOOKING : HERO_JOURNEY;
+const MAP_ZOOM = HERO_VERSION === "booking" ? 2.3 : 1.75;
+
+// ---- a dotted map of India: the places an example is about, with the destination zoomed in ----
+const CITIES = {
+  delhi: { name: "Delhi", lon: 77.2, lat: 28.6 },
+  patna: { name: "Patna", lon: 85.14, lat: 25.6 },
+  amritsar: { name: "Amritsar", lon: 74.87, lat: 31.63 },
+  chennai: { name: "Chennai", lon: 80.27, lat: 13.08 },
+  kolkata: { name: "Kolkata", lon: 88.36, lat: 22.57 },
+  mumbai: { name: "Mumbai", lon: 72.88, lat: 19.08 },
+} as const;
+// A rough outline of the country as three shapes (lon, lat): the mainland, the north-east, and the narrow neck between them.
+const MAINLAND: [number, number][] = [[68.2,23.6],[68.7,22.9],[69.0,22.3],[69.7,21.7],[70.5,20.9],[71.1,20.7],[72.0,21.1],[72.8,20.7],[72.8,19.5],[73.0,18.5],[73.4,17.2],[73.8,15.6],[74.1,14.9],[74.6,13.5],[74.9,12.8],[75.3,11.9],[75.8,11.0],[76.3,9.8],[76.6,8.9],[77.2,8.2],[77.5,8.1],[78.0,8.4],[78.5,8.8],[79.1,9.2],[79.3,9.3],[79.8,10.3],[79.9,11.2],[80.2,12.6],[80.3,13.5],[80.1,14.7],[80.2,15.8],[81.1,16.6],[82.3,17.0],[83.4,17.8],[84.8,18.9],[85.8,19.7],[86.8,20.3],[87.0,21.2],[87.1,21.6],[88.0,21.6],[88.9,21.7],[89.0,22.3],[88.7,23.4],[88.3,24.1],[88.2,24.9],[88.4,25.4],[88.1,26.0],[88.4,26.5],[88.9,26.6],[88.9,27.5],[88.5,27.9],[88.0,27.8],[88.0,27.3],[87.0,26.8],[86.0,26.6],[84.5,27.2],[83.5,27.4],[82.5,27.8],[81.5,28.4],[80.5,28.8],[80.1,29.7],[80.2,30.2],[79.0,31.0],[78.8,31.8],[79.2,32.7],[78.6,33.6],[79.4,34.6],[78.0,35.5],[77.0,35.6],[76.0,35.5],[75.0,36.0],[74.3,35.0],[74.0,34.5],[74.7,33.6],[75.2,32.8],[74.7,32.3],[74.6,31.2],[73.9,30.3],[73.0,29.2],[72.0,28.4],[71.0,27.8],[70.3,26.4],[70.0,25.5],[70.7,24.8],[70.0,24.2],[69.2,24.2],[68.6,23.8]];
+const NORTHEAST: [number, number][] = [[89.0,26.5],[89.8,26.6],[91.5,26.8],[92.1,26.9],[92.2,27.8],[94.0,28.6],[95.4,29.1],[96.7,28.6],[97.3,28.1],[96.6,27.2],[95.9,26.7],[95.1,26.0],[94.6,25.1],[94.3,24.3],[93.4,23.2],[93.1,22.0],[92.7,22.6],[92.3,23.0],[91.5,23.4],[91.3,24.1],[92.0,24.4],[92.6,24.9],[92.0,25.1],[90.3,25.2],[89.7,25.5],[89.9,26.0],[89.6,26.3]];
+const NECK: [number, number][] = [[88.1,26.2],[89.2,26.2],[89.2,26.9],[88.1,26.9]];
+function inside(pt: [number, number], poly: [number, number][]) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+const MW = 300, MH = 310;
+const proj = (lon: number, lat: number): [number, number] => [((lon - 67.5) / 31) * MW, ((37 - lat) / 31) * MH];
+const DOTS: [number, number, number, number][] = (() => {
+  const out: [number, number, number, number][] = [];
+  for (let lat = 8; lat <= 36.5; lat += 0.55) for (let lon = 68; lon <= 97.5; lon += 0.55) {
+    const pt: [number, number] = [lon, lat];
+    if (inside(pt, MAINLAND) || inside(pt, NORTHEAST) || inside(pt, NECK)) { const [x, y] = proj(lon, lat); out.push([x, y, lon, lat]); }
+  }
+  return out;
+})();
+
+function IndiaMap({ city, origin }: { city: keyof typeof CITIES; origin?: keyof typeof CITIES }) {
+  const dest = CITIES[city], from = CITIES[origin ?? "delhi"];
+  const [dx, dy] = proj(dest.lon, dest.lat), [fx, fy] = proj(from.lon, from.lat);
+  const k = MAP_ZOOM;
+  // Centre the view on the destination: a tidy zoom that glides from one city to the next.
+  const tx = MW / 2 - dx * k, ty = MH / 2 - dy * k;
+  const mx = (fx + dx) / 2 + (dy - fy) * 0.18, my = (fy + dy) / 2 - Math.abs(dx - fx) * 0.18;
+  return (
+    <div className="imap" aria-hidden>
+      <svg viewBox={`0 0 ${MW} ${MH}`} role="img">
+        <g style={{ transform: `translate(${tx}px, ${ty}px) scale(${k})`, transformOrigin: "0 0", transition: "transform 1.1s cubic-bezier(.65,.05,.2,1)" }}>
+          {DOTS.map(([x, y, lon, lat], n) => {
+            const near = Math.hypot(lon - dest.lon, lat - dest.lat) < 2.2;
+            return <circle key={n} cx={x} cy={y} r={near ? 1.35 : 1.05} className={near ? "md near" : "md"} />;
+          })}
+          {origin && <path key={city + origin} d={`M ${fx} ${fy} Q ${mx} ${my} ${dx} ${dy}`} className="m-arc" vectorEffect="non-scaling-stroke" />}
+          {origin && <circle cx={fx} cy={fy} r={2.2} className="m-from" />}
+          <circle cx={dx} cy={dy} r={3} className="m-dest" />
+          <circle key={"p" + city} cx={dx} cy={dy} r={3} className="m-pulse" />
+        </g>
+      </svg>
+      <div className="imap-label"><span>{dest.name}</span></div>
+    </div>
+  );
+}
+
+function HeroCall({ sound, onToggle }: { sound: boolean; onToggle: () => void }) {
   const [i, setI] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.6 });
   // Muted: the sentence changes every few seconds. With sound on, it waits for the spoken sentence to finish, then moves on.
-  useEffect(() => { if (sound && inView) playClip(`hero-${i}`, () => setTimeout(() => setI((n) => (n + 1) % HERO_SAYS.length), 800)); }, [sound, inView, i]);
-  useEffect(() => { if (sound) return; const id = setInterval(() => setI((n) => (n + 1) % HERO_SAYS.length), 5200); return () => clearInterval(id); }, [sound]);
+  useEffect(() => { if (sound && inView) playClip(`hero-${HERO_VERSION}-${i}`, () => setTimeout(() => setI((n) => (n + 1) % HERO_SAYS.length), 800)); }, [sound, inView, i]);
+  useEffect(() => { if (sound) return; const id = setInterval(() => setI((n) => (n + 1) % HERO_SAYS.length), 5600); return () => clearInterval(id); }, [sound]);
+  const ex = HERO_SAYS[i];
   return (
-    <div className="hero-call" ref={ref} aria-hidden>
+    <div className="hero-block">
+    <IndiaMap city={ex.city} origin={ex.from} />
+    <div className="hero-call" ref={ref}>
       <div className="hc-row">
-        <span className="hc-mic"><i /><i /></span>
-        <div className="hc-bars">{Array.from({ length: 22 }, (_, k) => <b key={k} style={{ animationDelay: `${(k % 7) * 0.11}s` }} />)}</div>
+        <span className="hc-mic" aria-hidden><i /><i /></span>
+        <div className="hc-bars" aria-hidden>{Array.from({ length: 18 }, (_, k) => <b key={k} style={{ animationDelay: `${(k % 7) * 0.11}s` }} />)}</div>
+        <SoundToggle on={sound} onToggle={onToggle} />
       </div>
-      <div key={i} className={`hc-say f-${HERO_SAYS[i].l}`}>{HERO_SAYS[i].t}</div>
-      <div key={"c" + i} className="hc-chips">
-        {["From Delhi", "To Patna", "2 people", "Tomorrow"].map((t, k) => (
-          <span key={t} style={{ animationDelay: `${0.9 + k * 0.28}s` }}>{t}</span>
-        ))}
+      <div key={i} className="hc-say">
+        {ex.words.map(([w, l], k) => (<span key={w + k} className={`w f-${l} hu-${l}`} style={{ animationDelay: `${0.05 + k * 0.07}s` }}>{w}</span>))}
       </div>
+      <div key={"c" + i} className="hc-chips" aria-hidden>
+        <small>{ex.name}</small>
+        {ex.heard.map((t, k) => (<span key={t} className={k === 0 ? "intent" : ""} style={{ animationDelay: `${0.9 + k * 0.25}s` }}>{t}</span>))}
+      </div>
+    </div>
     </div>
   );
 }
@@ -193,7 +275,7 @@ export function Intro({ onNext }: { onNext: () => void }) {
         <p className="eyebrow">Rail Saathi · built for India Runs on Voice</p>
         <h1>Indian Railways,<br />on a phone call.</h1>
         <p className="lede">Just say where you want to go.</p>
-        <HeroCall sound={sound} />
+        <HeroCall sound={sound} onToggle={() => setSound((v) => !v)} />
         <span className="scroll-cue" aria-hidden><i /></span>
       </section>
 
@@ -202,7 +284,7 @@ export function Intro({ onNext }: { onNext: () => void }) {
         <Rail items={RIGHT} side="right" />
         <motion.div className="wsec-core" {...reveal}>
           <h2>In any language.<br />Even mixed.</h2>
-          <Showcase sound={sound} />
+          <Showcase sound={sound} onToggle={() => setSound((v) => !v)} />
         </motion.div>
       </section>
 
@@ -211,7 +293,6 @@ export function Intro({ onNext }: { onNext: () => void }) {
         <Timeline />
       </section>
 
-      <SoundToggle on={sound} onToggle={() => setSound((v) => !v)} />
       <button className="fab" onClick={onNext}>Try it <span aria-hidden>→</span></button>
     </motion.div>
   );
