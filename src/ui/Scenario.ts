@@ -2,22 +2,22 @@
 import { useEffect, useRef, useState } from "react";
 import type { Conversation } from "./useConversation";
 
-export type Act = { say: string; conf?: number } | { keys: string } | { pay: boolean } | { dl: true } | { wa: string } | { noise: boolean } | { wait: number };
-export type CaseGroup = "Start here" | "Ticket help" | "Returning callers" | "Edge cases";
-export interface Scenario { id: string; title: string; blurb: string; group: CaseGroup; lang: string; phone: string; channel: "call" | "app"; acts: Act[]; actsEn?: Act[] }
+export type Act = { say: string; conf?: number } | { keys: string } | { pay: boolean } | { dl: true } | { wa: string } | { noise: boolean } | { wait: number } | { yesUntil: string };
+export type CaseGroup = "Start here" | "Ticket help" | "Returning callers" | "We call you" | "Edge cases";
+export interface Scenario { id: string; title: string; blurb: string; group: CaseGroup; lang: string; phone: string; channel: "call" | "app"; acts: Act[]; actsEn?: Act[]; callback?: boolean }
 
 // The cases, in the order a viewer should watch them. Each is a phone number the app recognises differently.
 export const SCENARIOS: Scenario[] = [
   {
     id: "first", group: "Start here", title: "First-time caller", lang: "Hindi", phone: "98100 00003", channel: "call",
-    blurb: "Full booking, start to ticket.",
+    blurb: "Full booking, then a return call is set.",
     acts: [
       { say: "पटना जाना है छठ से पहले, मैं, मेरी पत्नी और मेरी माँ, माँ को नीचे की सीट" }, { say: "दिल्ली से" }, { say: "स्लीपर" }, { say: "सुबह की कोई भी" },
-      { say: "पहली" }, { say: "हाँ" }, { say: "कमला देवी, 62" }, { say: "सुनीता देवी, 34" }, { say: "हाँ" }, { wait: 900 }, { say: "हाँ, मैं ही हूँ" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+      { say: "पहली" }, { say: "हाँ" }, { say: "कमला देवी, 62" }, { say: "सुनीता देवी, 34" }, { say: "हाँ" }, { wait: 900 }, { say: "हाँ, मैं ही हूँ" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "वहाँ पहुँचकर आप ही कॉल कर लेना" },
     ],
     actsEn: [
       { say: "I want to go to Patna before Chhath. Me, my wife and my mother, a lower berth for my mother" }, { say: "From Delhi" }, { say: "Sleeper" }, { say: "Morning, any" },
-      { say: "The first one" }, { say: "Yes" }, { say: "Kamla Devi, 62, female" }, { say: "Sunita Devi, 34, female" }, { say: "Yes" }, { wait: 900 }, { say: "Yes, that is me" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+      { say: "The first one" }, { say: "Yes" }, { say: "Kamla Devi, 62, female" }, { say: "Sunita Devi, 34, female" }, { say: "Yes" }, { wait: 900 }, { say: "Yes, that is me" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "Call me after I reach there" },
     ],
   },
   {
@@ -39,13 +39,31 @@ export const SCENARIOS: Scenario[] = [
       { say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { say: "रात की" }, { say: "पहली वाली" }, { say: "हाँ" }, { say: "हाँ" },
       { wait: 900 }, { pay: true },
     ],
-    actsEn: [{ say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { say: "Night" }, { say: "The first one" }, { say: "Yes" }, { say: "Yes" }, { wait: 900 }, { pay: true }],
+    actsEn: [{ say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
     id: "resume", group: "Returning callers", title: "Unfinished booking", lang: "Hindi / Bhojpuri", phone: "98350 00002", channel: "call",
     blurb: "Continues where the last call stopped.",
-    acts: [{ say: "हाँ" }, { say: "रात की" }, { say: "पहली" }, { say: "हाँ" }, { say: "हाँ" }, { say: "हाँ" }, { wait: 900 }, { pay: true }],
-    actsEn: [{ say: "Yes" }, { say: "Night" }, { say: "The first one" }, { say: "Yes" }, { say: "Yes" }, { say: "Yes" }, { wait: 900 }, { pay: true }],
+    acts: [{ say: "हाँ" }, { say: "रात की" }, { say: "पहली" }, { say: "हाँ" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    actsEn: [{ say: "Yes" }, { say: "Night" }, { say: "The first one" }, { say: "Yes" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+  },
+  {
+    id: "returnnow", group: "Returning callers", title: "Book the return too", lang: "Hindi", phone: "98350 00001", channel: "call",
+    blurb: "After booking, gives the return date and books it in the same call.",
+    acts: [
+      { say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { say: "रात की" }, { say: "पहली वाली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
+      { wait: 600 }, { say: "20 नवंबर को लौटना है" }, { say: "रात की" }, { say: "पहली वाली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
+    ],
+    actsEn: [
+      { say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
+      { wait: 600 }, { say: "I come back on 20 November" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
+    ],
+  },
+  {
+    id: "callback", group: "We call you", title: "We call after they arrive", lang: "Hindi", phone: "98350 00004", channel: "call", callback: true,
+    blurb: "Rail Saathi phones the caller at the destination and offers the return journey.",
+    acts: [{ say: "हाँ, 3 नवंबर को लौटना है" }, { say: "रात की" }, { say: "पहली वाली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    actsEn: [{ say: "Yes, I come back on 3 November" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
     id: "nostation", group: "Edge cases", title: "No station: Kashmir", lang: "Hindi", phone: "98350 00001", channel: "call",
@@ -64,6 +82,18 @@ export const SCENARIOS: Scenario[] = [
     id: "noisy", group: "Edge cases", title: "Noisy station", lang: "Hindi / English", phone: "98100 00003", channel: "call",
     blurb: "Misheard place. Offers two to pick.",
     acts: [{ noise: true }, { say: "patna jana hai", conf: 0.4 }, { say: "patna jana hai", conf: 0.4 }, { keys: "1" }, { noise: false }, { say: "Delhi se kal, do log" }],
+  },
+  {
+    id: "payfail", group: "Edge cases", title: "Payment fails, then works", lang: "Hindi", phone: "98350 00001", channel: "call",
+    blurb: "The UPI payment fails. The seat is held and a new request is sent.",
+    acts: [{ say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { say: "रात की" }, { say: "पहली वाली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: false }, { wait: 1500 }, { pay: true }],
+    actsEn: [{ say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: false }, { wait: 1500 }, { pay: true }],
+  },
+  {
+    id: "human", group: "Edge cases", title: "Asks for a person", lang: "Hindi", phone: "98350 00001", channel: "call",
+    blurb: "Hands over to a human, with the conversation so far.",
+    acts: [{ say: "मुझे किसी इंसान से बात करनी है" }],
+    actsEn: [{ say: "I want to talk to a person" }],
   },
   {
     id: "bengali", group: "Edge cases", title: "Bengali caller", lang: "Bengali", phone: "98300 00004", channel: "call",
@@ -86,6 +116,10 @@ export function useScenario(c: Conversation) {
       const a = running.acts[idx.current++];
       if ("say" in a) await c.callerSays(a.say, a.conf ?? 0.92);
       else if ("keys" in a) await c.sendDigits(a.keys === "OTP" ? c.session?.otp ?? "" : a.keys);
+      else if ("yesUntil" in a) {
+        // Say "yes" until the call reaches the step (the number of confirmations varies with what the data offers).
+        for (let i = 0; i < 6 && c.session && c.session.step !== a.yesUntil && c.active; i++) await c.callerSays(c.session.lang === "en" ? "Yes" : "हाँ");
+      }
       else if ("pay" in a) await c.pay(a.pay);
       else if ("dl" in a) await c.approveDigilocker();
       else if ("wa" in a) await c.waSend(a.wa);
@@ -102,7 +136,7 @@ export function useScenario(c: Conversation) {
     c.stopListening();
     idx.current = 0;
     const english = lang === "en" && !!sc.actsEn;
-    await c.begin(sc.phone, { demo: true, lang: english ? "en" : undefined });
+    await c.begin(sc.phone, { demo: true, lang: english ? "en" : undefined, callback: sc.callback });
     setRunning(english ? { ...sc, acts: sc.actsEn! } : sc);
   };
   const stop = () => { setRunning(null); c.setNoisy(false); };

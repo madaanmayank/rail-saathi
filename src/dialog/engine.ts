@@ -17,7 +17,7 @@ export type Step =
   | "greet" | "resume_q" | "returning_q" | "collect" | "confirm_place" | "pref" | "options" | "alt" | "tatkal_q"
   | "pax_saved_q" | "digilocker_q" | "digilocker_wait" | "pax_name" | "pax_age" | "pax_gender" | "readback" | "change"
   | "pin" | "paying" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard"
-  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm";
+  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm" | "return_q";
 
 export interface Slots { from?: string; to?: string; date?: string; pax?: number; lower?: boolean; cls?: ClassCode; berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; time?: TimeOfDay | "any"; kind?: TrainKind }
 
@@ -60,6 +60,10 @@ export interface Session {
   paxBase?: number;
   recMode?: "best" | "none"; // the options were presented as a recommendation, not a plain list
   showAll?: boolean;
+  outbound?: Booking; // the trip just booked (or the one a callback is about), for the return journey
+  outSlots?: Slots;
+  returnDone?: boolean;
+  callbackAt?: string; // when we will call after they arrive
   pendingChange?: { upd: Slots; back: Step }; // a change of trip heard mid-call, waiting for a yes
   idVerified?: boolean; // the caller's Aadhaar was confirmed on this call
   afterId?: "pay"; // what to do once identity is confirmed
@@ -251,6 +255,7 @@ function expecting(s: Session): string {
     case "pax_gender": return "gender";
     case "pin": case "id_pin1": case "id_pin2": return "pin";
     case "id_aadhaar": return "aadhaar";
+    case "return_q": return "date";
     case "cls": return "class";
     case "berth": return "berth";
     case "id_confirm": case "wl_q": case "retry_q": return "yesno";
@@ -324,7 +329,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   const hasTicket = !!s.booking || s.profile.bookings.some((b) => b.passengers.some((x) => !x.cancelled));
   if (serviceAsked && channel === "wa" && !["collect", "options", "alt"].includes(s.step)) return waService(s, p, text);
   // On a call: status, cancel and train location any time before a new trip is underway, then back to "anything else?".
-  if (serviceAsked && channel !== "wa" && ["collect", "returning_q", "resume_q", "booked", "ended", "greet", "id_confirm"].includes(s.step) && !s.slots.to) {
+  if (serviceAsked && channel !== "wa" && ["collect", "returning_q", "resume_q", "booked", "return_q", "ended", "greet", "id_confirm"].includes(s.step) && !s.slots.to) {
     if (!hasTicket) return join(say(s, "no_ticket"), reprompt(s));
     const t = waService(s, p, text);
     feat(s, "service", p.intent === "status" ? "Read out the ticket status by PNR, no app needed." : p.intent === "cancel" ? "Cancelled by voice, with the refund said upfront." : "Told where the train is.");
@@ -384,8 +389,8 @@ async function naturalise(s: Session, turn: Turn, userText: string): Promise<str
 }
 
 // The opening line of a call, in the caller's own language.
-export async function startAsync(s: Session): Promise<Turn> {
-  const turn = start(s);
+export async function startAsync(s: Session, callback = false): Promise<Turn> {
+  const turn = callback ? startCallback(s) : start(s);
   turn.say = await naturalise(s, turn, "");
   return turn;
 }
@@ -441,6 +446,53 @@ async function applyChange(s: Session, upd: Slots): Promise<Turn> {
   return join(say(s, "changed_to", { what: changeWords(s, upd) }), nextQuestion(s));
 }
 
+// A return ticket: same people, class and berth, the route turned around, on the date they give.
+async function startReturn(s: Session, date: string): Promise<Turn> {
+  const o = s.outSlots!;
+  s.slots = { from: o.to, to: o.from, date, pax: o.pax, cls: o.cls, berth: o.berth, lower: o.lower };
+  s.chosen = undefined; s.options = []; s.alts = []; s.booking = undefined; s.recMode = undefined; s.showAll = false;
+  s.returnDone = true;
+  s.step = "collect";
+  if (s.slots.from && s.slots.to) await ensureRoute(s.slots.from, s.slots.to);
+  feat(s, "return", `Return booked from the same call: ${placeLabel(s.slots.from, "en")} to ${placeLabel(s.slots.to, "en")} on ${dateLabel(date, "en")}, same people and class.`);
+  report("Return journey", "mock", describeSlots(s.slots));
+  return join(say(s, "return_ok", { date: dateLabel(date, s.lang), from: placeLabel(s.slots.from, s.lang), to: placeLabel(s.slots.to, s.lang) }), nextQuestion(s));
+}
+
+// "Call me after I reach": we schedule an outbound call for after they arrive.
+function scheduleReturnCall(s: Session): Turn {
+  const ob = s.outbound!, o = s.outSlots!;
+  const arrive = new Date(ob.date + "T00:00:00");
+  if (ob.arrMin < ob.depMin) arrive.setDate(arrive.getDate() + 1); // overnight train
+  arrive.setMinutes(ob.arrMin % 1440 + 180); // a few hours after arrival
+  const when = `${dateLabel(iso(arrive), s.lang)}`;
+  const cb = { id: "cb-" + Date.now(), kind: "return" as const, due: arrive.toISOString(), pnr: ob.pnr, outDate: ob.date, outSlots: o, passengers: s.passengers };
+  s.profile.callbacks = [...(s.profile.callbacks ?? []), cb];
+  saveProfile(s.profile);
+  s.callbackAt = `${dateLabel(iso(arrive), "en")}, a few hours after arrival`;
+  s.step = "booked";
+  feat(s, "return", `Call scheduled for ${s.callbackAt}: we ring them at the destination and offer the return.`);
+  report("Callback scheduled", "mock", `Return help, ${s.callbackAt}`);
+  return say(s, "cb_set", { place: placeLabel(o.to, s.lang), when });
+}
+
+// The outbound call: we phone the caller after they reached, and ask about the way back.
+export function startCallback(s: Session): Turn {
+  const cb = s.profile.callbacks?.[0];
+  if (!cb) return start(s);
+  s.outSlots = cb.outSlots as Slots;
+  s.outbound = { date: cb.outDate, pnr: cb.pnr } as Booking;
+  s.passengers = cb.passengers;
+  s.step = "return_q";
+  s.profile.callbacks = (s.profile.callbacks ?? []).slice(1);
+  saveProfile(s.profile);
+  feat(s, "return", "We called them after they reached, and offered help with the return journey.");
+  report("Outbound call", "mock", "Return journey callback");
+  const turn = say(s, "cb_hello", { name: s.profile.name ?? "", place: placeLabel(s.outSlots.to, s.lang) });
+  turn.say = turn.say.map((x) => localNames(x, s.lang));
+  return turn;
+}
+
 // The caller changes their mind ("nahi, Lucknow jaana hai", "date badalni hai") at any point before payment.
 const AFTER_TRIP: Step[] = ["cls", "berth", "retry_q", "pref", "options", "alt", "tatkal_q", "wl_q", "pax_saved_q", "digilocker_q", "pax_name", "pax_age", "pax_gender", "readback", "change", "confirm_place", "region_pick", "collect"];
 async function tripChange(s: Session, p: Parsed): Promise<Turn | null> {
@@ -479,6 +531,7 @@ function help(s: Session): Turn {
   const key: StringKey | null =
     s.step === "collect" || s.step === "greet" ? (!s.slots.to && !s.slots.from ? "help_route" : !s.slots.to ? "help_to" : !s.slots.from ? "help_from" : !s.slots.date ? "help_date" : "help_pax")
     : s.step === "pref" ? "help_pref"
+    : s.step === "return_q" ? "return_ask"
     : s.step === "cls" ? "help_class"
     : s.step === "berth" ? "help_berth"
     : s.step === "options" || s.step === "region_pick" || s.step === "confirm_place" ? "help_choice"
@@ -511,6 +564,7 @@ export function reprompt(s: Session): Turn {
     case "greet": case "collect": return nextQuestion(s);
     case "returning_q": case "resume_q": return start({ ...s, step: "greet" } as Session);
     case "pref": return say(s, "ask_pref");
+    case "return_q": return say(s, "return_ask");
     case "change_confirm": return say(s, "confirm_change", { what: s.pendingChange ? changeWords(s, s.pendingChange.upd) : "" });
     case "cls": return say(s, "ask_class");
     case "berth": return say(s, "ask_berth");
@@ -567,6 +621,19 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         return say(s, "id_no");
       }
       if (p.to || p.from) { mergeSlots(s, p); s.step = "collect"; s.kyc = undefined; return nextQuestion(s); }
+      return null;
+    }
+    case "return_q": {
+      const ob = s.outbound;
+      if (!ob) { s.step = "booked"; return null; }
+      const wantsCall = /call|कॉल|फोन|बाद में|बाद मे|later|पहुँच|पहुंच|पहुंचकर|arriv|reach|get there/i.test(s.lastUser ?? "");
+      if (p.date) {
+        if (p.date <= ob.date) return say(s, "return_date_after");
+        return startReturn(s, p.date);
+      }
+      if (wantsCall) return scheduleReturnCall(s);
+      if (p.intent === "no") { s.step = "booked"; return say(s, "return_no"); }
+      if (p.intent === "yes") return say(s, "ask_return_date");
       return null;
     }
     case "change_confirm": {
@@ -1205,6 +1272,14 @@ export function paymentDone(s: Session, ok: boolean): Turn {
   const line = st === "CNF" ? t(s.lang, "booked_cnf", { coach: b.passengers[0].coach })
     : st.startsWith("RAC") ? t(s.lang, "booked_rac")
     : t(s.lang, "booked_wl", { chance: o.avail.chance >= 0.6 ? (s.lang === "en" ? "good" : "अच्छी") : (s.lang === "en" ? "low" : "कम") });
+  // The journey is booked: ask about the way back, once. Either a date now, or we call after they arrive.
+  if (!s.returnDone && s.slots.from && s.slots.to) {
+    s.outbound = b;
+    s.outSlots = { ...s.slots };
+    s.step = "return_q";
+    feat(s, "return", "Asked about the return right after booking: a date now, or a call from us after they arrive.");
+    return { say: [line, t(s.lang, "return_ask")], end: false };
+  }
   return { say: [line], end: false };
 }
 

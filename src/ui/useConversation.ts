@@ -237,7 +237,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     await sayTurn(turn);
   }, [channel]);
 
-  const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en" }) => {
+  const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en"; callback?: boolean }) => {
     callSeq.current++;
     stopSpeaking();
     const s = newSession(phone, device, opts?.lang);
@@ -257,7 +257,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
         try { await l.openOutput(); line = l; } catch { l.close(); }
       }
     } else if (channel === "call") await openLine(s.lang);
-    await sayTurn(await startAsync(s));
+    await sayTurn(await startAsync(s, opts?.callback));
   }, [device, channel]);
 
   const end = useCallback(() => {

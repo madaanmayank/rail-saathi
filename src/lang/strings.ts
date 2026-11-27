@@ -13,7 +13,7 @@ type Key =
   | "wa_hello" | "wa_which" | "st_maybe" | "st_hard" | "wait_ok" | "price_info" | "price_later" | "help_to" | "help_from" | "help_date" | "help_pax"
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
-  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "ask_route" | "help_route" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
+  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "return_ask" | "ask_return_date" | "return_ok" | "return_date_after" | "return_no" | "cb_set" | "cb_hello" | "ask_route" | "help_route" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
 
 type Table = Partial<Record<Key, string>>;
 
@@ -86,6 +86,13 @@ const hi: Table = {
   keep_choice: "ठीक है, यही ट्रेन रखते हैं।",
   ask_route: "आप कहाँ से कहाँ जाना चाहते हैं?",
   help_route: "बस बता दीजिए कि कहाँ से कहाँ जाना है, जैसे दिल्ली से पटना।",
+  return_ask: "वापसी कब है? तारीख बता दीजिए, या मैं आपके पहुँचने के बाद कॉल करके पूछ लूँ?",
+  ask_return_date: "ठीक है, कौन सी तारीख को लौटना है?",
+  return_ok: "ठीक है, {date} को {from} से {to}।",
+  return_date_after: "वापसी की तारीख जाने के बाद की होनी चाहिए। कब लौटना है?",
+  return_no: "ठीक है। जब भी वापसी की टिकट चाहिए हो, बस कॉल कर लीजिए।",
+  cb_set: "ठीक है। {place} पहुँचने के बाद मैं खुद कॉल करूँगी और वापसी में मदद करूँगी।",
+  cb_hello: "नमस्ते {name} जी, मैं रेल साथी बोल रही हूँ। आप {place} पहुँच गए होंगे। वापसी की टिकट देख लूँ? कब लौटना है?",
   intro: "नमस्ते, मैं रेल साथी हूँ। टिकट बुक करना, स्टेटस, कैंसल या ट्रेन कहाँ है, सब बोलकर पूछिए। जैसे: चार लोग, दिल्ली से पटना, चौबीस दिसंबर।",
   no_ticket: "अभी आपके नंबर पर कोई टिकट नहीं दिख रहा। नया टिकट बुक करना हो तो बताइए।",
   anything_else: "और कुछ मदद चाहिए? नया टिकट बुक कर सकती हूँ।",
@@ -242,6 +249,13 @@ const en: Table = {
   keep_choice: "Okay, we keep this train.",
   ask_route: "Where are you travelling from, and where to?",
   help_route: "Just tell me where from and where to, like Delhi to Patna.",
+  return_ask: "When are you coming back? Tell me the date, or I can call you after you arrive and ask.",
+  ask_return_date: "Okay, which date do you want to come back?",
+  return_ok: "Okay, {from} to {to} on {date}.",
+  return_date_after: "The return date has to be after you leave. When do you want to come back?",
+  return_no: "Okay. Whenever you want a return ticket, just call.",
+  cb_set: "Okay. After you reach {place}, I will call you myself and help with the return.",
+  cb_hello: "Hello {name}, this is Rail Saathi. You must have reached {place} by now. Shall I look at your return ticket? When do you want to come back?",
   intro: "Hi, I'm Rail Saathi. Book a ticket, check status, cancel, or track your train, just by talking. For example: four people, Delhi to Patna, 24 December.",
   no_ticket: "I can't see any ticket on your number right now. Tell me if you want to book a new one.",
   anything_else: "Anything else I can help with? I can book a new ticket.",

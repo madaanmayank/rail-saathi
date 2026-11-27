@@ -13,7 +13,7 @@ export function stageOf(step: Step): number {
   if (["options", "alt", "tatkal_q", "wl_q", "retry_q"].includes(step)) return 2;
   if (["pax_saved_q", "digilocker_q", "digilocker_wait", "pax_name", "pax_age", "pax_gender"].includes(step)) return 3;
   if (["readback", "pin", "paying"].includes(step)) return 4;
-  if (["booked", "wa_cancel_q"].includes(step)) return 5;
+  if (["booked", "wa_cancel_q", "return_q"].includes(step)) return 5;
   return 1;
 }
 
@@ -213,6 +213,7 @@ function renderSection(i: number, s: Session, c: Conversation) {
       <div><span>Journey</span><b>{placeLabel(b.from, "en")} → {placeLabel(b.to, "en")}, {dateLabel(b.date, "en")} {hhmm(b.depMin)}</b></div>
       <div><span>Status</span><b className={st === "CNF" ? "okt" : "warnt"}>{human}</b></div>
       <div><span>Sent</span><b>Ticket and voice note on WhatsApp</b></div>
+      {s.callbackAt && <div><span>Return call</span><b>{s.callbackAt}</b></div>}
     </motion.div>
   );
 }

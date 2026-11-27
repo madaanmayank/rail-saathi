@@ -28,7 +28,7 @@ export function stageOf(step: Step): number {
   if (["options", "alt", "tatkal_q"].includes(step)) return 2;
   if (["pax_saved_q", "digilocker_q", "digilocker_wait", "pax_name", "pax_age", "pax_gender"].includes(step)) return 3;
   if (["readback", "pin", "paying"].includes(step)) return 4;
-  if (["booked", "wa_cancel_q"].includes(step)) return 5;
+  if (["booked", "wa_cancel_q", "return_q"].includes(step)) return 5;
   return 1;
 }
 
@@ -45,7 +45,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
   const lang2 = sel.actsEn ? lang : undefined; // only cases with an English script follow the toggle
   const watch = () => { resetNumber(sel.phone); void sc.play(sel, lang); };
-  const callMe = () => { sc.stop(); resetNumber(sel.phone); void c.begin(sel.phone, { lang: lang2 }); }; // a live call always cancels any demo script
+  const callMe = () => { sc.stop(); resetNumber(sel.phone); void c.begin(sel.phone, { lang: lang2, callback: sel.callback }); }; // a live call always cancels any demo script
   const busy = !!sc.running || (!!c.session && c.active);
   // In a live call, show what the caller in this case would say next, so anyone can play along.
   const turns = c.lines.filter((l) => l.who === "user").length;
@@ -70,7 +70,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       <div className="exp-layout">
         <aside className="cases" aria-label="Cases">
           <div className="cases-h"><b>Cases</b></div>
-          {(["Start here", "Ticket help", "Returning callers", "Edge cases"] as const).map((g) => (
+          {(["Start here", "Ticket help", "Returning callers", "We call you", "Edge cases"] as const).map((g) => (
             <div key={g} className="case-group">
               <h3>{g}</h3>
               {SCENARIOS.filter((x) => x.group === g).map((x) => {
@@ -89,7 +89,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
                         <div className="case-actions">
                           {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button> : (
                             <>
-                              <button className="btn-primary" onClick={callMe} disabled={busy}><PhoneIcon size={14} /> Start call</button>
+                              <button className="btn-primary" onClick={callMe} disabled={busy}><PhoneIcon size={14} /> {x.callback ? "Receive call" : "Start call"}</button>
                               <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch demo</button>
                             </>
                           )}
@@ -262,9 +262,9 @@ function Idle({ scenario, onCall }: { scenario: Scenario; onCall: () => void }) 
       <div className="idle-case">
         <span>Case</span>
         <b>{scenario.title}</b>
-        <small>{scenario.lang}</small>
+        <small>{scenario.callback ? "Rail Saathi calls them" : scenario.lang}</small>
       </div>
-      <button className="big-call" onClick={onCall}><PhoneIcon size={22} /> Start call</button>
+      <button className="big-call" onClick={onCall}><PhoneIcon size={22} /> {scenario.callback ? "Receive call" : "Start call"}</button>
     </div>
   );
 }

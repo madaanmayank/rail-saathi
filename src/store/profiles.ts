@@ -32,6 +32,12 @@ export interface Profile {
   bookings: Booking[];
   pending?: unknown; // a saved, half-finished session
   tatkalJobs: { train: string; date: string; at: string }[];
+  callbacks?: Callback[]; // calls Rail Saathi will make, e.g. "after you arrive, help with the return"
+}
+export interface Callback {
+  id: string; kind: "return"; due: string; pnr: string; outDate: string;
+  outSlots: { from?: string; to?: string; pax?: number; cls?: string; berth?: string; lower?: boolean };
+  passengers: Passenger[];
 }
 
 const KEY = "railsaathi.profiles.v1";
@@ -40,6 +46,7 @@ export const DEMO_NUMBERS = [
   { phone: "98350 00001", label: "Ramesh, returning, Bihar" },
   { phone: "98350 00002", label: "Booking left halfway" },
   { phone: "98350 00003", label: "Ticket help" },
+  { phone: "98350 00004", label: "Return call" },
   { phone: "98100 00003", label: "New caller, Delhi" },
   { phone: "98300 00004", label: "New caller, Kolkata" },
   { phone: "98400 00005", label: "New caller, Chennai" },
@@ -81,6 +88,24 @@ function seed(): Record<string, Profile> {
         ],
       } as unknown as Booking],
       tatkalJobs: [],
+    },
+    "9835000004": {
+      phone: "9835000004", name: "Anil", lang: "hi", pin: "1234",
+      lastRoute: { from: "delhi", to: "patna" },
+      passengers: [
+        { name: "Anil Kumar", age: 36, gender: "M", verified: true },
+        { name: "Rina Devi", age: 33, gender: "F", verified: true },
+      ],
+      bookings: [],
+      tatkalJobs: [],
+      callbacks: [{
+        id: "cb-1", kind: "return", due: "2026-10-25T18:00:00", pnr: "7340182956", outDate: "2026-10-24",
+        outSlots: { from: "delhi", to: "patna", pax: 2, cls: "SL", berth: "any" },
+        passengers: [
+          { name: "Anil Kumar", age: 36, gender: "M", verified: true },
+          { name: "Rina Devi", age: 33, gender: "F", verified: true },
+        ],
+      }],
     },
     "9835000002": {
       phone: "9835000002", name: "Sunil", lang: "bho", pin: "1234",
