@@ -1,0 +1,28 @@
+// What Rail Saathi does for the caller, named so a viewer can see each one fire during a call.
+export type FeatureId =
+  | "language" | "identity" | "remember" | "resume" | "understand" | "change" | "home"
+  | "nearby" | "dates" | "otherclass" | "tatkal" | "waitlist" | "passengers" | "digilocker" | "upi" | "whatsapp";
+
+export const FEATURES: { id: FeatureId; title: string; what: string }[] = [
+  { id: "language", title: "Speaks your language", what: "Starts in the language of the number's region, then switches to the language the caller speaks." },
+  { id: "identity", title: "Identity, only once", what: "Aadhaar linked to the number is confirmed with one OTP on the first call. Later calls skip it." },
+  { id: "remember", title: "Remembers the caller", what: "Known by phone number: last route and saved passengers, so a repeat trip is one question." },
+  { id: "resume", title: "Picks up where you left", what: "If the call drops or the caller hangs up, the next call or WhatsApp resumes the same booking." },
+  { id: "understand", title: "Understands messy speech", what: "Mixed languages, everything in one sentence, mishearings and side questions, answered in plain words." },
+  { id: "change", title: "Change your mind anytime", what: "New destination, date or people at any step. It updates and carries on." },
+  { id: "home", title: "Knows 'home'", what: "\"Gaon jaana hai\" or a state name gets the nearest big stations from the caller's region." },
+  { id: "nearby", title: "Nearby station", what: "No seat to the station asked? Get off at a nearby one, book till a further one, or board from an earlier one." },
+  { id: "dates", title: "Nearby dates", what: "No seat that day? Checks one or two days earlier or later." },
+  { id: "otherclass", title: "Other class", what: "Offers 3AC or Sleeper if that is where the seats are." },
+  { id: "tatkal", title: "Tatkal reminder", what: "Calls back just before Tatkal opens, with the refund rule said upfront." },
+  { id: "waitlist", title: "Waitlist in plain words", what: "Says the chance of confirmation in words, no codes like WL 81." },
+  { id: "passengers", title: "Saved passengers", what: "Pick family by name (\"Maa aur main\"), no spelling out names and ages again." },
+  { id: "digilocker", title: "Passengers from DigiLocker", what: "Names and ages come from DigiLocker after consent on WhatsApp. Nothing to spell." },
+  { id: "upi", title: "UPI on any phone", what: "UPI 123PAY on a keypad phone, a UPI link on WhatsApp for smartphones." },
+  { id: "whatsapp", title: "Ticket on WhatsApp", what: "Ticket plus a voice note; ask status, train location or cancel by voice later." },
+];
+
+export function useFeature(s: { features: Partial<Record<FeatureId, string>> }, id: FeatureId, detail: string) {
+  delete s.features[id]; // re-insert so the newest is last
+  s.features[id] = detail;
+}

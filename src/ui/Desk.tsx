@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { Conversation } from "./useConversation";
 import { classLabel, dateLabel, placeLabel, seatColour, type Session, type Step } from "@/dialog/engine";
 import { hhmm, type Option } from "@/engine/rail";
+import { FEATURES, type FeatureId } from "@/dialog/features";
 
 const SECTIONS = ["Identity", "Trip", "Train", "Passengers", "Payment", "Ticket"] as const;
 
@@ -36,6 +37,34 @@ function Seat({ o }: { o: Option }) {
   return <span className={`chip ${c}`}><i />{word}</span>;
 }
 
+function latest(s: Session): [FeatureId, string] | undefined {
+  const e = Object.entries(s.features);
+  return e.length ? (e[e.length - 1] as [FeatureId, string]) : undefined;
+}
+
+// Everything the product does, lit up as it happens in this call.
+export function FeaturePanel({ c }: { c: Conversation }) {
+  const used = c.session?.features ?? {};
+  const n = Object.keys(used).length;
+  const last = c.session ? latest(c.session)?.[0] : undefined;
+  return (
+    <div className="feats">
+      <div className="feats-h"><b>What Rail Saathi does</b><span>{c.session ? `${n} of ${FEATURES.length} used in this call` : "Each one lights up when it happens in a call"}</span></div>
+      <div className="feats-grid">
+        {FEATURES.map((f) => {
+          const d = used[f.id];
+          return (
+            <div key={f.id} className={`feat ${d ? "on" : ""} ${last === f.id ? "last" : ""}`}>
+              <b><i>{d ? "✓" : ""}</i>{f.title}</b>
+              <span>{d ?? f.what}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function Desk({ c }: { c: Conversation }) {
   const s = c.session;
   const now = s ? stageOf(s.step) : -1;
@@ -49,6 +78,13 @@ export default function Desk({ c }: { c: Conversation }) {
         <span className="desk-title">Rail Saathi · Booking</span>
         <span className="desk-status">{!s ? "Waiting for a call" : c.listening ? "● Listening" : c.busy ? "Understanding…" : c.speaking ? "Speaking" : ended ? "Call ended" : "On call"}</span>
       </div>
+      {s && latest(s) && (
+        <AnimatePresence mode="popLayout">
+          <motion.div key={latest(s)![0] + latest(s)![1]} className="feat-banner" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
+            <span className="feat-dot">✦</span><b>{FEATURES.find((f) => f.id === latest(s)![0])?.title}</b><span>{latest(s)![1]}</span>
+          </motion.div>
+        </AnimatePresence>
+      )}
       <div className="desk-body">
         {!s && (
           <div className="desk-empty">

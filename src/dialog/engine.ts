@@ -10,6 +10,7 @@ import { toDevanagari } from "@/lang/translit";
 import type { Parsed } from "@/nlu/rules";
 import { digilockerPeople, ensureProfile, saveProfile, type Booking, type BookedPassenger, type Passenger, type Profile } from "@/store/profiles";
 import { report } from "@/services/mode";
+import { useFeature as feat, type FeatureId } from "./features";
 
 export type Channel = "call" | "app" | "wa";
 export type Step =
@@ -58,6 +59,7 @@ export interface Session {
   relations: NonNullable<Parsed["relations"]>;
   sms?: { text: string; at: number };
   kyc?: Passenger & { last4: string };
+  features: Partial<Record<FeatureId, string>>;
 }
 
 export interface Turn { say: string[]; end?: boolean }
@@ -73,7 +75,7 @@ export function newSession(phoneRaw: string, device: "feature" | "smart"): Sessi
   return {
     phone: profile.phone, device, lang: profile.lang ?? reg.lang, region: reg.region, profile, step: "greet",
     slots: {}, options: [], allOptions: [], alts: [], altIndex: 0, passengers: [], lowConf: 0, silences: 0, pinTries: 0, wa: [],
-    lastSay: [], log: [], slow: false, otpTries: 0, relations: [],
+    lastSay: [], log: [], features: {}, slow: false, otpTries: 0, relations: [],
   };
 }
 
@@ -152,7 +154,9 @@ export function start(s: Session): Turn {
 function startInner(s: Session): Turn {
   const p = s.profile;
   report("Caller recognised", "mock", p.name ? `Returning caller, ${LANGS[s.lang].name}` : `New caller, ${s.region}, ${LANGS[s.lang].name}`);
+  feat(s, "language", `Started in ${LANGS[s.lang].name}: the number is from ${s.region}.`);
   if (p.pending && p.name) {
+    feat(s, "resume", `Last call ended halfway. Offered to continue the trip to ${placeLabel((p.pending as { slots: Slots }).slots.to, "en")}.`);
     const pend = p.pending as { step: Step; slots: Slots };
     s.slots = { ...pend.slots };
     s.step = "resume_q";
@@ -160,11 +164,14 @@ function startInner(s: Session): Turn {
   }
   if (p.name && p.lastRoute) {
     s.step = "returning_q";
+    feat(s, "remember", `Recognised ${p.name} by number. Asked about the usual ${placeLabel(p.lastRoute.from, "en")} to ${placeLabel(p.lastRoute.to, "en")} trip.`);
+    feat(s, "identity", "Verified on an earlier call, so no OTP this time.");
     const names = p.passengers.slice(0, 2).map((x) => x.name.split(" ")[0]).join(", ");
     return say(s, "greet_back", { name: p.name, from: placeLabel(p.lastRoute.from, s.lang), to: placeLabel(p.lastRoute.to, s.lang), pax: names || t(s.lang, "people", { n: 1 }) });
   }
   if (p.name && p.passengers.some((x) => x.verified)) {
     s.step = "collect";
+    feat(s, "identity", "Verified on an earlier call, so no OTP this time.");
     const hello = t(s.lang, "greet_new").split(/(?<=[।.!?])\s/)[0].replace(/,.*$/, "");
     return { say: [`${hello} ${p.name} जी।`.replace(" जी।", s.lang === "hi" || s.lang === "bho" ? " जी।" : "."), t(s.lang, "ask_to")] };
   }
@@ -174,6 +181,7 @@ function startInner(s: Session): Turn {
   const linked = s.phone.replace(/\D/g, "").padEnd(12, "7").slice(0, 12);
   s.kyc = { ...ekyc(s, linked), last4: linked.slice(-4) };
   report("Aadhaar linked to number", "mock", `${s.kyc.name}, XXXX ${s.kyc.last4}`);
+  feat(s, "identity", "First call: found the Aadhaar linked to this number. Caller only confirms it, no number to type.");
   return { say: [hello, t(s.lang, "id_found", { name: s.kyc.name, last4: s.kyc.last4.split("").join(" ") })] };
 }
 
@@ -250,7 +258,7 @@ export async function handle(s: Session, input: UserInput, channel: Channel): Pr
 async function handleInner(s: Session, input: UserInput, channel: Channel): Promise<Turn> {
   if (input.text) {
     const detected = detectLanguage(input.text, s.lang);
-    if (detected !== s.lang) { s.lang = detected; report("Language detected", "mock", LANGS[detected].name); }
+    if (detected !== s.lang) { s.lang = detected; report("Language detected", "mock", LANGS[detected].name); feat(s, "language", `Heard ${LANGS[detected].name} in the caller's voice and switched to it.`); }
     s.lastUser = input.text;
   }
   // Keypad input
@@ -262,11 +270,12 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   if (p.intent === "lang" && p.lang) {
     s.lang = p.lang;
     report("Language switched", "mock", LANGS[p.lang].name);
+    feat(s, "language", `Caller asked for ${LANGS[p.lang].name}; switched.`);
     return reprompt(s);
   }
   if (p.intent === "human") return handoff(s);
   // Things a caller can say at any moment.
-  if (p.intent === "repeat") { report("Repeated slowly", "mock"); s.slow = true; return { say: s.lastSay.length ? s.lastSay : reprompt(s).say }; }
+  if (p.intent === "repeat") { report("Repeated slowly", "mock"); feat(s, "understand", "Caller asked to hear it again; repeated slower."); s.slow = true; return { say: s.lastSay.length ? s.lastSay : reprompt(s).say }; }
   if (p.intent === "slow") { s.slow = true; return { say: s.lastSay.length ? s.lastSay : reprompt(s).say }; }
   if (p.intent === "wait") return say(s, "wait_ok");
   if (p.intent === "stop" && !["booked", "ended"].includes(s.step)) {
@@ -283,6 +292,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   if (p.reply && ["question", "chat", "noise", "dontknow", "unknown"].includes(p.intent)) {
     report(p.intent === "noise" ? "Didn't catch that" : "Answered in own words", "live", p.intent);
     if (p.intent === "noise") s.lowConf += 1;
+    feat(s, "understand", p.intent === "noise" ? `Didn't trust a garbled line ("${text.slice(0, 40)}"), asked again simply.` : `Answered a side question in the caller's words: "${text.slice(0, 50)}"`);
     return { say: [p.reply] };
   }
   if (p.intent === "dontknow") return help(s);
@@ -341,6 +351,7 @@ async function tripChange(s: Session, p: Parsed): Promise<Turn | null> {
     if (upd.date) parts.push(s.lang === "en" ? `on ${dateLabel(upd.date, s.lang)}` : `${dateLabel(upd.date, s.lang)} को`);
     if (upd.pax) parts.push(t(s.lang, "people", { n: upd.pax }));
     report("Trip changed", "mock", describeSlots(s.slots));
+    feat(s, "change", `Changed mid-call: now ${describeSlots(s.slots)}.`);
     s.step = "collect";
     return join(say(s, "changed_to", { what: parts.join(", ") }), nextQuestion(s));
   }
@@ -414,6 +425,7 @@ function mergeSlots(s: Session, p: Parsed) {
     if (p[k] !== undefined && p[k] !== null) (s.slots as Record<string, unknown>)[k] = p[k];
   }
   if (p.from || p.to || p.date || p.pax) report("Understood", p.source === "llm" ? "live" : "mock", describeSlots(s.slots));
+  if ([p.from, p.to, p.date, p.pax].filter(Boolean).length >= 3) feat(s, "understand", `Took the whole trip from one sentence: ${describeSlots(s.slots)}.`);
 }
 
 export function describeSlots(sl: Slots): string {
@@ -432,7 +444,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
   switch (s.step) {
     case "id_confirm": {
       if (p.intent === "yes") return sendOtp(s, false);
-      if (p.intent === "no") { s.step = "collect"; s.kyc = undefined; return say(s, "id_no"); }
+      if (p.intent === "no") { s.step = "collect"; s.kyc = undefined; feat(s, "identity", "Caller said the Aadhaar isn't theirs; carried on without it. Asked only once."); return say(s, "id_no"); }
       if (p.to || p.from) { mergeSlots(s, p); s.step = "collect"; s.kyc = undefined; return nextQuestion(s); }
       return null;
     }
@@ -489,6 +501,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         if (c[0] === c[1]) { s.slots.to = c[0]; s.step = "collect"; return nextQuestion(s); }
         s.regionChoices = c; s.step = "region_pick";
         report("Asked which station", "mock", p.region === "home" ? `Home region ${s.region}` : p.region);
+        feat(s, "home", `Caller said "${p.region === "home" ? "home" : p.region}"; offered ${c.map((x) => placeLabel(x, "en")).join(", ")}.`);
         return p.region === "home"
           ? say(s, "home_pick", { a: placeLabel(c[0], s.lang), b: placeLabel(c[1], s.lang), c: placeLabel(c[2], s.lang) })
           : say(s, "region_pick", { region: p.region === "up" ? "यूपी" : p.region === "bihar" ? "बिहार" : "बंगाल", a: placeLabel(c[0], s.lang), b: placeLabel(c[1], s.lang), c: placeLabel(c[2], s.lang) });
@@ -526,7 +539,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
     }
     case "resume_q": {
       const pend = s.profile.pending as { step: Step };
-      if (p.intent === "yes") { s.profile.pending = undefined; saveProfile(s.profile); s.step = pend.step === "pref" ? "pref" : "collect"; report("Resumed half-finished booking", "mock"); return s.step === "pref" ? say(s, "ask_pref") : nextQuestion(s); }
+      if (p.intent === "yes") { s.profile.pending = undefined; saveProfile(s.profile); s.step = pend.step === "pref" ? "pref" : "collect"; report("Resumed half-finished booking", "mock"); feat(s, "resume", "Caller said yes; continued the half-finished booking."); return s.step === "pref" ? say(s, "ask_pref") : nextQuestion(s); }
       if (p.intent === "no") { s.profile.pending = undefined; saveProfile(s.profile); s.slots = {}; s.step = "collect"; return say(s, "ask_to"); }
       s.profile.pending = undefined; s.slots = {}; s.step = "collect";
       return route(s, p, input);
@@ -577,6 +590,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         s.step = "ended";
         wa(s, "bot", `Tatkal: ${o.train.name}, ${dateLabel(o.date, s.lang)}. ${at}`, "tatkal");
         report("Tatkal callback scheduled", "mock", `${at}, one day before travel`);
+        feat(s, "tatkal", `Reminder call set for ${at}.`);
         return { say: [t(s.lang, "tatkal_set", { time: at })], end: true };
       }
       if (p.intent === "no") return startPassengers(s);
@@ -586,7 +600,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       const lu = (s.lastUser ?? "").toLowerCase();
       const saved = s.profile.passengers;
       const byName = saved.filter((x) => { const f = x.name.split(" ")[0].toLowerCase(); return lu.includes(f) || lu.includes(devFirst(x.name)); });
-      if (byName.length) { s.passengers = byName; s.slots.pax = byName.length; report("Passengers picked by name", "mock", byName.map((x) => x.name).join(", ")); return readback(s); }
+      if (byName.length) { s.passengers = byName; s.slots.pax = byName.length; report("Passengers picked by name", "mock", byName.map((x) => x.name).join(", ")); feat(s, "passengers", `Picked ${byName.map((x) => x.name).join(", ")} by name from saved passengers.`); return readback(s); }
       if (p.pax === 1 && p.self) { s.passengers = saved.slice(0, 1); s.slots.pax = 1; return readback(s); }
       if (p.relations?.length) {
         const extra = saved.filter((x) => p.relations!.some((r) => (r.senior && x.age >= 55) || (r.gender === x.gender && !s.passengers.includes(x))));
@@ -601,6 +615,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         s.step = "digilocker_wait";
         wa(s, "bot", "DigiLocker", "digilocker");
         report("DigiLocker consent link sent", "mock", "Waiting for approval on WhatsApp");
+        feat(s, "digilocker", "Sent a DigiLocker consent link on WhatsApp for family details.");
         return say(s, "ok");
       }
       if (p.intent === "no") return askNextPassenger(s);
@@ -687,7 +702,8 @@ function keypad(s: Session, d: string, channel: Channel): Turn | Promise<Turn> {
     s.step = "collect";
     s.sms = undefined;
     saveProfile(s.profile);
-    report("Aadhaar verified by OTP", "mock", `${me.name}, ${me.age} (mock accepts any 6 digits)`);
+    feat(s, "identity", "Confirmed once with the SMS OTP (spoken or typed). Next calls from this number skip this.");
+  report("Aadhaar verified by OTP", "mock", `${me.name}, ${me.age} (mock accepts any 6 digits)`);
     return join(say(s, "id_done", { name: me.name.split(" ")[0] }), say(s, "id_ready"));
   }
   if (s.step === "id_pin1") { if (d.length !== 4) return say(s, "pin_new"); s.pinDraft = d; s.step = "id_pin2"; return say(s, "pin_again"); }
@@ -746,7 +762,7 @@ function runSearch(s: Session): Turn {
   s.allOptions = res;
   const seenNames = new Set<string>();
   s.options = res.filter((o) => (seenNames.has(o.train.name) ? false : (seenNames.add(o.train.name), true))).slice(0, 3);
-  if (!res.length) { s.step = "retry_q"; return say(s, "no_trains"); }
+  if (!res.length) { s.step = "retry_q"; feat(s, "dates", `No train that day; offered the next day.`); return say(s, "no_trains"); }
   s.step = "options";
   return presentOptions(s, true);
 }
@@ -783,6 +799,15 @@ function choose(s: Session, o: Option): Turn {
 function altLine(s: Session): Turn {
   const a = s.alts[s.altIndex];
   const base = s.chosen!;
+  const note: Record<string, [FeatureId, string]> = {
+    nearby: ["nearby", `No seat to ${placeLabel(base.to, "en")}; ${a.train.name} has seats to nearby ${placeLabel(a.to, "en")}.`],
+    further: ["nearby", `Book till ${placeLabel(a.bookTo, "en")} (seats free) and get off at ${placeLabel(a.to, "en")}.`],
+    earlier: ["nearby", `Book from ${placeLabel(a.bookFrom, "en")}, an earlier station, where seats are free; board at ${placeLabel(a.from, "en")}.`],
+    otherdate: ["dates", `No seat on ${dateLabel(base.date, "en")}; seats on ${dateLabel(a.date, "en")}.`],
+    otherclass: ["otherclass", `Sleeper is full; seats in ${CLASS_LABEL[a.cls]}.`],
+  };
+  const n = note[a.reason];
+  if (n) feat(s, n[0], n[1]);
   const vars: Record<string, string | number> = { train: spokenTrain(a, s.lang), fare: a.fare, to: placeLabel(a.to, s.lang), from: placeLabel(a.from, s.lang) };
   let key: StringKey = "alt_otherclass";
   if (a.reason === "nearby") { key = a.train.number === base.train.number ? "alt_nearby" : "alt_othertrain"; vars.a = placeLabel(base.to, s.lang); vars.b = placeLabel(a.to, s.lang); }
@@ -796,9 +821,10 @@ function altLine(s: Session): Turn {
 function tatkalOffer(s: Session): Turn {
   const o = s.chosen!;
   const days = daysBetween(today(), new Date(o.date + "T00:00:00"));
-  if (days < 2) { s.step = "wl_q"; return say(s, "wl_warn"); }
+  if (days < 2) { s.step = "wl_q"; feat(s, "waitlist", "Warned in plain words that the seat may not confirm."); return say(s, "wl_warn"); }
   const tq = tatkalOption(o);
   s.step = "tatkal_q";
+  feat(s, "tatkal", "Waitlist too long; offered a reminder call before Tatkal opens.");
   return say(s, "tatkal_offer", { time: o.cls === "SL" ? "11" : "10", fare: tq.fare });
 }
 
@@ -818,6 +844,7 @@ function startPassengers(s: Session): Turn {
   if (s.profile.passengers.length >= n) {
     s.passengers = pickSaved(s);
     s.step = "pax_saved_q";
+    feat(s, "passengers", `Suggested saved passengers: ${s.passengers.map((x) => x.name).join(", ")}. No names to spell.`);
     return paxSavedQuestion(s);
   }
   s.passengers = [...s.profile.passengers];
@@ -842,6 +869,7 @@ export function digilockerApproved(s: Session): Turn {
   s.passengers = [...s.passengers, ...digilockerPeople(s.phone, Math.max(0, n - s.passengers.length))];
   if (s.slots.lower && !s.passengers.some((p) => p.lower)) s.passengers[s.passengers.length - 1].lower = true;
   report("Names from DigiLocker", "mock", s.passengers.map((p) => p.name).join(", "));
+  feat(s, "digilocker", `Got ${s.passengers.map((p) => p.name).join(", ")} from DigiLocker. Nothing spelled out.`);
   wa(s, "bot", t(s.lang, "digilocker_done", { names: s.passengers.map((p) => p.name).join(", ") }));
   return join(say(s, "digilocker_done", { names: s.passengers.map((p) => p.name.split(" ")[0]).join(", ") }), readback(s));
 }
@@ -882,6 +910,7 @@ function startPayment(s: Session): Turn {
   s.step = "paying";
   wa(s, "bot", `UPI ₹${total(s)}`, "pay");
   report(s.device === "feature" ? "UPI 123PAY request" : "UPI payment link sent", "mock", `₹${total(s)}`);
+  feat(s, "upi", s.device === "feature" ? `UPI 123PAY request for ₹${total(s)} on a keypad phone.` : `UPI link for ₹${total(s)} on WhatsApp.`);
   return say(s, s.device === "feature" ? "pay_123" : "pay_link", { total: total(s) });
 }
 
@@ -925,6 +954,7 @@ export function paymentDone(s: Session, ok: boolean): Turn {
   wa(s, "bot", t(s.lang, "wa_ticket"), "ticket");
   wa(s, "bot", t(s.lang, "wa_howto"), "voice", true);
   report("Ticket sent on WhatsApp", "mock");
+  feat(s, "whatsapp", "Ticket and a voice note sent on WhatsApp.");
   s.step = "booked";
   const st = b.passengers[0]?.status ?? "";
   const line = st === "CNF" ? t(s.lang, "booked_cnf", { coach: b.passengers[0].coach })
@@ -953,6 +983,7 @@ export function leaveForWhatsApp(s: Session): Turn {
     saveProfile(s.profile);
     wa(s, "bot", t(s.lang, "resume", { name: s.profile.name ?? "", to: placeLabel(s.slots.to, s.lang) }), "resume");
     report("Session saved", "mock", "Resume on WhatsApp or the next call");
+    feat(s, "resume", "Call ended halfway; saved the trip to finish on WhatsApp or the next call.");
   }
   s.step = "ended";
   return { say: [t(s.lang, "bye_wa")], end: true };

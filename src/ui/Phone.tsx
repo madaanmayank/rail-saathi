@@ -10,7 +10,7 @@ import { ui } from "@/lang/ui";
 import { SCENARIOS, useScenario } from "./Scenario";
 import { setNoise } from "@/voice/speech";
 import { ServiceLog, Transcript, WhatsApp } from "./Panels";
-import Desk from "./Desk";
+import Desk, { FeaturePanel } from "./Desk";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
 const STAGES = [
@@ -54,7 +54,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
         <section className="device-col">
           <IPhone><CallApp c={c} /></IPhone>
         </section>
-        <section className="desk-col"><Desk c={c} /></section>
+        <section className="desk-col"><Desk c={c} /><FeaturePanel c={c} /></section>
       </div>
       {drawer(c)}
     </main>
