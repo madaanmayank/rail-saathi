@@ -53,6 +53,7 @@ export class LiveLine {
   private ttsLang = "";
   private closed = false;
   speaking = false;
+  private tailUntil = 0; // keep the gate closed briefly after the bot stops, so its last syllables are not heard as the caller
 
   constructor(private h: LiveHandlers) {}
 
@@ -77,7 +78,17 @@ export class LiveLine {
     await this.connectStt(lang);
     this.ttsSocket("hi-IN", 1); // warm up the voice line so the first reply starts fast
     node.port.onmessage = (e) => {
-      if (this.stt?.readyState === WebSocket.OPEN) this.stt.send(JSON.stringify({ event: "audio_input", audio: b64(e.data) }));
+      if (this.stt?.readyState !== WebSocket.OPEN) return;
+      let buf: ArrayBuffer = e.data;
+      // Echo gate: while the bot talks (and just after), the mic mostly hears the bot. Send silence unless the sound is
+      // clearly louder than any echo, i.e. the caller really is talking over it.
+      if (this.speaking || performance.now() < this.tailUntil) {
+        const a = new Int16Array(buf);
+        let sum = 0;
+        for (let i = 0; i < a.length; i++) sum += a[i] * a[i];
+        if (Math.sqrt(sum / a.length) < 2600) buf = new ArrayBuffer(buf.byteLength);
+      }
+      this.stt.send(JSON.stringify({ event: "audio_input", audio: b64(buf) }));
     };
   }
 
@@ -112,7 +123,7 @@ export class LiveLine {
     this.speaking = true;
     return new Promise((resolve) => {
       let done = false, gotFinal = false;
-      const finish = () => { if (done) return; done = true; if (my === this.gen) this.speaking = false; resolve(); };
+      const finish = () => { if (done) return; done = true; if (my === this.gen) { this.speaking = false; this.tailUntil = performance.now() + 600; } resolve(); };
       const ws = this.ttsSocket(lang, pace, speaker);
       const onMsg = (m: MessageEvent) => {
         if (my !== this.gen) return;
@@ -170,6 +181,7 @@ export class LiveLine {
     this.playing = [];
     this.playEnd = 0;
     this.speaking = false;
+    this.tailUntil = performance.now() + 400;
     // There is no cancel on the TTS stream: drop the socket so leftover audio never plays.
     if (this.tts && this.tts.readyState <= WebSocket.OPEN) { this.tts.close(); this.tts = undefined; }
   }

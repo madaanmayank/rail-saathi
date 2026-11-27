@@ -13,7 +13,7 @@ type Key =
   | "wa_hello" | "wa_which" | "st_maybe" | "st_hard" | "wait_ok" | "price_info" | "price_later" | "help_to" | "help_from" | "help_date" | "help_pax"
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
-  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "confirm_change" | "keep_same" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
+  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
 
 type Table = Partial<Record<Key, string>>;
 
@@ -75,7 +75,16 @@ const hi: Table = {
   id_before_pay: "पैसे भरने से पहले, बस एक छोटी सी पहचान।",
   confirm_change: "सही सुना? {what}। बदल दूँ?",
   keep_same: "ठीक है, पहले जैसा ही रखते हैं।",
-  intro: "नमस्ते! मैं रेल साथी हूँ। मैं टिकट बुक कर सकती हूँ, टिकट की स्थिति बता सकती हूँ, कैंसल कर सकती हूँ, और ट्रेन कहाँ है ये भी। बस नॉर्मल बोलिए, जैसे: हम चार लोग हैं, दिल्ली से पटना जाना है, चौबीस दिसंबर को।",
+  st_rac_plain: "आरएसी है, यानी बैठने की जगह पक्की, सोने की सीट बाद में",
+  st_wl_good: "वेटिंग में है, पक्की होने की अच्छी उम्मीद है",
+  rec_found: "{n} ट्रेनें मिली हैं। मेरी सलाह, {train}: {time} निकलती है, सीट पक्की मिलेगी, किराया {fare} रुपये। {others} इसे ले लूँ?",
+  rec_none: "{n} ट्रेनें मिली हैं, पर इस दिन पक्की सीट किसी में नहीं है। सबसे ठीक {train}: {time} निकलती है, {status}, किराया {fare} रुपये। पास के स्टेशन या दूसरे दिन की पक्की सीट देख लूँ?",
+  rec_others_more: "बाकी में भी सीट पक्की है, चाहें तो सुना दूँ।",
+  rec_others_rac: "बाकी में आरएसी है, यानी बैठने की जगह पक्की, सोने की सीट बाद में।",
+  rec_others_wl: "बाकी में पक्की सीट नहीं है।",
+  rac_better: "इसमें आरएसी है। पर एक पक्की सीट वाला रास्ता मिल गया।",
+  keep_choice: "ठीक है, यही ट्रेन रखते हैं।",
+  intro: "नमस्ते, मैं रेल साथी हूँ। टिकट बुक करना, स्टेटस, कैंसल या ट्रेन कहाँ है, सब बोलकर पूछिए। जैसे: चार लोग, दिल्ली से पटना, चौबीस दिसंबर।",
   no_ticket: "अभी आपके नंबर पर कोई टिकट नहीं दिख रहा। नया टिकट बुक करना हो तो बताइए।",
   anything_else: "और कुछ मदद चाहिए? नया टिकट बुक कर सकती हूँ।",
   still_there: "हेलो, क्या आप लाइन पर हैं? आराम से बोलिए।",
@@ -220,7 +229,16 @@ const en: Table = {
   id_before_pay: "Before you pay, one quick identity check.",
   confirm_change: "Did I hear that right? {what}. Shall I change it?",
   keep_same: "Okay, keeping it as before.",
-  intro: "Namaste! I'm Rail Saathi. I can book a ticket, tell you its status, cancel it, or tell you where your train is. Just speak normally, for example: we are four people, going from Delhi to Patna on 24 December.",
+  st_rac_plain: "RAC, a sitting place is certain and a berth comes later",
+  st_wl_good: "waitlisted, with a good chance of confirming",
+  rec_found: "I found {n} trains. I suggest {train}: it leaves at {time}, with a confirmed seat, {fare} rupees. {others} Shall I take it?",
+  rec_none: "I found {n} trains, but none has a confirmed seat that day. The best is {train}: it leaves at {time}, {status}, {fare} rupees. Shall I check nearby stations or another day for a confirmed seat?",
+  rec_others_more: "The others are confirmed too, I can read them out.",
+  rec_others_rac: "The others are RAC, a sitting place is certain and a berth comes later.",
+  rec_others_wl: "The others have no confirmed seat.",
+  rac_better: "This one is RAC. But I found a way to a confirmed seat.",
+  keep_choice: "Okay, we keep this train.",
+  intro: "Hi, I'm Rail Saathi. Book a ticket, check status, cancel, or track your train, just by talking. For example: four people, Delhi to Patna, 24 December.",
   no_ticket: "I can't see any ticket on your number right now. Tell me if you want to book a new one.",
   anything_else: "Anything else I can help with? I can book a new ticket.",
   still_there: "Hello, are you there? Take your time.",
@@ -272,7 +290,7 @@ const en: Table = {
   otp_ask: "You have an SMS with a six-digit code. Say it aloud, or press it on the keypad.",
   otp_wrong: "Those digits didn't match. Check the SMS and press again.",
   otp_resent: "I've sent a new SMS. Press its 6 digits.",
-  id_done: "Confirmed: {name}, {age} years.",
+  id_done: "Thank you {name}, identity confirmed.",
   pin_new: "Now make a 4-digit PIN that only you know. Press it on the keypad.",
   pin_again: "Press the same PIN once more.",
   pin_mismatch: "The two PINs were different. Press a new PIN again.",
@@ -284,7 +302,7 @@ const en: Table = {
   pax_who: "For whom? Say the names, like {names}.",
 
   wa_status: "PNR {pnr}: {status}. Train at {time} from {from}.",
-  wa_cancel_q: "Cancelling {who} refunds {refund} rupees. Cancel? 1 yes, 2 no.",
+  wa_cancel_q: "Cancelling {who} refunds {refund} rupees. Shall I cancel?",
   wa_cancelled: "Cancelled. {refund} rupees will be refunded in 5-7 days.",
   wa_ticket: "Your ticket",
   wa_howto: "Show this ticket or the PNR to the TT, and carry an ID.",

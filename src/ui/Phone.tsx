@@ -38,16 +38,18 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const c = useConversation("call", "feature");
   const sc = useScenario(c);
   const [selId, setSelId] = useState(SCENARIOS[0].id);
+  const [lang, setLang] = useState<"hi" | "en">("hi");
   const sel = SCENARIOS.find((x) => x.id === selId) ?? SCENARIOS[0];
   useEffect(() => { setNoise(c.noisy); return () => setNoise(false); }, [c.noisy]);
 
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
-  const watch = () => { resetNumber(sel.phone); void sc.play(sel); };
-  const callMe = () => { resetNumber(sel.phone); void c.begin(sel.phone); };
+  const lang2 = sel.actsEn ? lang : undefined; // only cases with an English script follow the toggle
+  const watch = () => { resetNumber(sel.phone); void sc.play(sel, lang); };
+  const callMe = () => { resetNumber(sel.phone); void c.begin(sel.phone, { lang: lang2 }); };
   const busy = !!sc.running || (!!c.session && c.active);
   // In a live call, show what the caller in this case would say next, so anyone can play along.
   const turns = c.lines.filter((l) => l.who === "user").length;
-  const cues = sel.acts.flatMap((a) => ("say" in a ? [a.say] : "keys" in a && a.keys === "OTP" ? ["Say any 6 digits (the SMS code)"] : []));
+  const cues = (lang === "en" && sel.actsEn ? sel.actsEn : sel.acts).flatMap((a) => ("say" in a ? [a.say] : "keys" in a && a.keys === "OTP" ? ["Say any 6 digits (the SMS code)"] : []));
   const cue = c.session && c.active && !sc.running ? cues[turns] : undefined;
 
   return (
@@ -57,7 +59,12 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
           <h1>Everything about your train journey, by talking.</h1>
           <p>Book, check status, cancel, track. On any phone, in any language.</p>
         </div>
-        <div className="exp-actions"><span className="live-pill">{liveLabel}</span></div>
+        <div className="exp-actions">
+          <div className="seg" role="group" aria-label="Language">
+            {(["hi", "en"] as const).map((l) => <button key={l} className={lang === l ? "on" : ""} disabled={busy} onClick={() => setLang(l)}>{l === "hi" ? "हिन्दी" : "English"}</button>)}
+          </div>
+          <span className="live-pill">{liveLabel}</span>
+        </div>
       </div>
 
       <div className="exp-layout">
@@ -74,7 +81,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
                     <button className="case-main" onClick={() => choose(x.id)} disabled={!!sc.running && !on}>
                       <span className="case-n">{n}</span>
                       <span className="case-t"><b>{x.title}</b></span>
-                      <span className="case-l">{x.lang}</span>
+                      <span className="case-l">{x.actsEn ? (lang === "en" ? "English" : "Hindi") : x.lang}</span>
                     </button>
                     {on && (
                       <div className="case-open">

@@ -70,8 +70,8 @@ function ageIn(text: string): number | undefined {
 
 // Family words -> gender and life stage. Lets us count people and skip questions we can infer.
 const RELATIONS: [RegExp, string, "M" | "F", boolean, boolean][] = [
-  [/(mummy|mumm?y|maa\b|mataji|amma|मम्मी|माँ|मां|माता|अम्मा|माई|মা|आई)/, "maa", "F", true, false],
-  [/(papa|pitaji|babuji|पापा|पिताजी|बाबूजी|बाबा|বাবা)/, "papa", "M", true, false],
+  [/(mummy|mumm?y|mother|\bmom\b|maa\b|mataji|amma|मम्मी|माँ|मां|माता|अम्मा|माई|মা|आई)/, "maa", "F", true, false],
+  [/(papa|father|\bdad\b|pitaji|babuji|पापा|पिताजी|बाबूजी|बाबा|বাবা)/, "papa", "M", true, false],
   [/(dadi|nani|दादी|नानी)/, "dadi", "F", true, false],
   [/(dada|nana|दादा|नाना)/, "dada", "M", true, false],
   [/(wife|patni|biwi|gharwali|पत्नी|बीवी|घरवाली|मिसेज|বউ)/, "wife", "F", false, false],
@@ -246,7 +246,7 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
 
   if (has(text, ["insaan", "insan", "aadmi se baat", "agent", "human", "person", "operator", "इंसान", "मनुष्य", "किसी से बात", "মানুষ", "माणसाशी"])) return { intent: "human", source: "rules" };
   if (has(text, ["cancel", "radd", "रद्द", "कैंसल", "কেনসেল", "বাতিল", "रद्द", "ரத்து", "రద్దు", "ರದ್ದು", "રદ", "ਰੱਦ"])) out.intent = "cancel";
-  else if (has(text, ["confirm hua", "confirm hai", "confirm", "status", "pnr", "कन्फर्म", "स्टेटस", "কনফার্ম", "স্ট্যাটাস", "कन्फर्म", "உறுதி", "ஸ்டேட்டஸ்", "ఖరారు", "ಖಚಿತ", "કન્ફર્મ", "ਪੱਕੀ"])) out.intent = "status";
+  else if (has(text, ["confirm hua", "confirm hai", "confirm", "confirmed", "is my ticket", "my ticket", "status", "pnr", "कन्फर्म", "स्टेटस", "কনফার্ম", "স্ট্যাটাস", "कन्फर्म", "உறுதி", "ஸ்டேட்டஸ்", "ఖరారు", "ಖಚಿತ", "કન્ફર્મ", "ਪੱਕੀ"])) out.intent = "status";
   else if (has(text, ["kahan hai", "kaha hai", "where is", "platform", "running", "late", "कहाँ है", "कहां है", "प्लेटफार्म", "কোথায়", "कुठे आहे", "எங்கே", "ఎక్కడ", "ಎಲ್ಲಿದೆ", "ક્યાં છે", "ਕਿੱਥੇ"])) out.intent = "where";
   else if (has(text, ["badal", "badlo", "change", "बदल", "বদল", "बदला", "மாற்ற", "మార్చ", "ಬದಲ", "બદલ", "ਬਦਲ"])) out.intent = "change";
   else if (has(text, ["aur", "dusra raasta", "doosra raasta", "another", "other option", "और", "দুসরা", "अजून", "வேறு", "వేరే", "ಬೇರೆ", "બીજો", "ਹੋਰ"]) && expecting === "alt") out.intent = "more";

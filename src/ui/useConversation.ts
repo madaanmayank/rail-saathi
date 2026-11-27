@@ -138,7 +138,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
         setInterim("");
         setListening(false);
         setTalking(false);
-        if (looksLikeEcho(t)) { report("Ignored own voice", "live", t.slice(0, 40)); return; }
+        if (looksLikeEcho(t) || l.speaking) { report("Ignored own voice", "live", t.slice(0, 40)); return; } // anything heard while the bot is still talking and not an interruption is its own echo
         nudged.current = false;
         if (busyRef.current) { pendingText.current = (pendingText.current + " " + t).trim(); return; }
         void sendText(t, noisyRef.current ? 0.45 : 0.9);
@@ -231,9 +231,9 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     await sayTurn(turn);
   }, [channel]);
 
-  const begin = useCallback(async (phone: string, opts?: { demo?: boolean }) => {
+  const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en" }) => {
     stopSpeaking();
-    const s = newSession(phone, device);
+    const s = newSession(phone, device, opts?.lang);
     sRef.current = s;
     alive.current = true;
     setSession(s);

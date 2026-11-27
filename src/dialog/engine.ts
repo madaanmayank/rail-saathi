@@ -58,6 +58,8 @@ export interface Session {
   regionChoices?: string[];
   regionSlot?: "to" | "from";
   paxBase?: number;
+  recMode?: "best" | "none"; // the options were presented as a recommendation, not a plain list
+  showAll?: boolean;
   pendingChange?: { upd: Slots; back: Step }; // a change of trip heard mid-call, waiting for a yes
   idVerified?: boolean; // the caller's Aadhaar was confirmed on this call
   afterId?: "pay"; // what to do once identity is confirmed
@@ -75,11 +77,11 @@ function wa(s: Session, from: "bot" | "user", text: string, kind?: WaMessage["ki
   s.wa.push({ id: String(++msgId), from, text, kind, at: Date.now(), voice });
 }
 
-export function newSession(phoneRaw: string, device: "feature" | "smart"): Session {
+export function newSession(phoneRaw: string, device: "feature" | "smart", lang?: Lang): Session {
   const profile = ensureProfile(phoneRaw);
   const reg = regionFor(phoneRaw);
   return {
-    phone: profile.phone, device, lang: profile.lang ?? reg.lang, region: reg.region, profile, step: "greet",
+    phone: profile.phone, device, lang: lang ?? profile.lang ?? reg.lang, region: reg.region, profile, step: "greet",
     slots: {}, options: [], allOptions: [], alts: [], altIndex: 0, passengers: [], lowConf: 0, silences: 0, pinTries: 0, wa: [],
     lastSay: [], log: [], features: {}, slow: false, otpTries: 0, relations: [],
   };
@@ -107,9 +109,10 @@ export function seatColour(o: Option): "green" | "yellow" | "red" {
   return "red";
 }
 function statusText(o: Option, lang: Lang): string {
-  const c = seatColour(o);
-  if (c === "green") return t(lang, "st_avl");
-  if (c === "yellow") return t(lang, "st_maybe");
+  const a = o.avail;
+  if (a.status === "AVL") return t(lang, "st_avl");
+  if (a.status === "RAC") return t(lang, "st_rac_plain"); // RAC is a sitting place, not "good chance"
+  if (a.status === "WL" && a.chance >= 0.6) return t(lang, "st_wl_good");
   return t(lang, "st_hard");
 }
 export function statusDetail(o: Option, lang: Lang): string {
@@ -125,6 +128,11 @@ export function classLabel(c: ClassCode): string { return CLASS_LABEL[c]; }
 export function spokenTime(min: number, lang: Lang): string {
   const m = ((min % 1440) + 1440) % 1440;
   const h24 = Math.floor(m / 60), mm = m % 60;
+  if (lang === "en") {
+    const part = h24 < 4 ? "at night" : h24 < 12 ? "in the morning" : h24 < 16 ? "in the afternoon" : h24 < 19 ? "in the evening" : "at night";
+    const h12 = h24 % 12 || 12;
+    return `${h12}${mm ? ":" + String(mm).padStart(2, "0") : ""} ${part}`;
+  }
   if (lang !== "hi" && lang !== "bho" && lang !== "mr") return hhmm(min);
   const part = h24 < 4 ? "रात" : h24 < 12 ? "सुबह" : h24 < 16 ? "दोपहर" : h24 < 19 ? "शाम" : "रात";
   const h12 = h24 % 12 || 12;
@@ -146,8 +154,10 @@ export function spokenTrain(o: Option, lang: Lang): string {
 }
 
 function trainLabel(o: Option): string {
-  const name = o.train.name.replace(/\s+/g, " ").trim();
-  return name.length > 34 ? `${o.train.number} ${name.split(" ").slice(0, 3).join(" ")}` : name;
+  // "DELHI ANAND VIHAR GUWAHATI NORTH EAST EXPRESS" -> "North East Express": the part people actually call it by.
+  const words = o.train.name.replace(/\s+/g, " ").trim().toLowerCase().split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1));
+  const full = words.join(" ").replace(/\bExp\b/g, "Express").replace(/\bSf\b/g, "Superfast").replace(/\bJn\b/g, "Junction").replace(/\bT\.?\b/g, "Terminus");
+  return full.length > 30 ? full.split(" ").slice(-3).join(" ") : full;
 }
 
 // ---------- greeting ----------
@@ -357,7 +367,7 @@ async function naturalise(s: Session, turn: Turn, userText: string): Promise<str
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         lang: s.lang, target: `${LANGS[s.lang].name} (${LANGS[s.lang].native})`, mode, step: s.step, expecting: expecting(s), facts, lastUser: userText, context: contextLine(s), history: s.log.slice(0, -1),
-        caller: s.profile.name ? `${s.profile.name}, returning caller from ${s.region}` : `new caller from ${s.region}`,
+        caller: s.profile.name ? `${s.profile.name}, returning caller` : "new caller",
       }),
     });
     if (!r.ok) throw new Error("speak " + r.status);
@@ -700,6 +710,10 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       return runSearch(s);
     }
     case "options": {
+      if (s.recMode && !p.choice && p.intent !== "cheapest" && p.intent !== "fastest") {
+        if (p.intent === "yes" || p.intent === "anyone") return choose(s, s.options[0], s.recMode === "none");
+        if (p.intent === "no" || p.intent === "more" || /सुना|बताइ|दिखा|और|दूसरी|बाकी|sunao|batao|aur|baaki/i.test(s.lastUser ?? "")) { s.showAll = true; s.recMode = undefined; return presentOptions(s, false); }
+      }
       if (p.intent === "cheapest") { const o = [...s.options].sort((a, b) => a.fare - b.fare)[0]; return choose(s, o); }
       if (p.intent === "fastest") { const o = [...s.options].sort((a, b) => a.durationMin - b.durationMin)[0]; return choose(s, o); }
       if (p.intent === "anyone" || (p.intent === "yes" && !p.choice)) return choose(s, s.options[0]);
@@ -720,7 +734,13 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
     }
     case "alt": {
       if (p.intent === "yes" || p.choice === 1) { const o = s.alts[s.altIndex]; report("Alternate accepted", "mock", o.reason); s.chosen = o; return join(say(s, "train_ok", { train: spokenTrain(o, s.lang) }), startPassengers(s)); }
-      if (p.intent === "no" || p.intent === "more") { s.altIndex += 1; return s.altIndex < s.alts.length ? altLine(s) : tatkalOffer(s); }
+      if (p.intent === "no" || p.intent === "more") {
+        s.altIndex += 1;
+        if (s.altIndex < s.alts.length) return altLine(s);
+        const c = s.chosen!;
+        const reallyWeak = c.avail.status === "REGRET" || (c.avail.status === "WL" && c.avail.chance < 0.6);
+        return reallyWeak ? tatkalOffer(s) : join(say(s, "keep_choice"), startPassengers(s));
+      }
       return null;
     }
     case "tatkal_q": {
@@ -941,6 +961,7 @@ function runSearch(s: Session): Turn {
   report("Trains searched", "snapshot", `${res.length} trains, ${placeLabel(sl.from, "en")} to ${placeLabel(sl.to, "en")}, ${dateLabel(sl.date!, "en")}`);
   report("Seats checked", "mock", "Simulated availability");
   s.allOptions = res;
+  s.showAll = false; s.recMode = undefined;
   const seenNames = new Set<string>();
   s.options = res.filter((o) => (seenNames.has(o.train.name) ? false : (seenNames.add(o.train.name), true))).slice(0, 3);
   if (!res.length) { s.step = "retry_q"; feat(s, "dates", `No train that day; offered the next day.`); return say(s, "no_trains"); }
@@ -956,25 +977,44 @@ function presentOptions(s: Session, withIntro: boolean): Turn {
   );
   const pick = s.options.length === 1 ? t(s.lang, "help_yesno") : s.options.length === 2 ? t(s.lang, "pick2") : t(s.lang, "pick");
   const sl = s.slots;
+  // Help the caller decide: lead with the best option and a reason, steer toward a confirmed seat, say plainly what the rest are.
+  if (withIntro && s.options.length >= 2 && !s.showAll) {
+    const best = s.options[0], rest = s.options.slice(1);
+    const head = t(s.lang, "trip_summary", { date: dateLabel(sl.date!, s.lang), from: placeLabel(sl.from, s.lang), to: placeLabel(sl.to, s.lang), pax: t(s.lang, "people", { n: sl.pax ?? 1 }) });
+    const vars = { n: s.options.length, train: spokenTrain(best, s.lang), time: spokenTime(best.depMin, s.lang), fare: best.fare, status: statusText(best, s.lang) };
+    if (best.avail.status === "AVL") {
+      s.recMode = "best";
+      const others = rest.some((o) => o.avail.status === "AVL") ? "rec_others_more" : rest.every((o) => o.avail.status === "RAC") ? "rec_others_rac" : "rec_others_wl";
+      feat(s, "decision", `Recommended the confirmed seat first (${best.train.name}) and said plainly what the others are.`);
+      return { say: [head, t(s.lang, "rec_found", { ...vars, others: t(s.lang, others) })] };
+    }
+    s.recMode = "none";
+    feat(s, "decision", "No confirmed seat on this day: said so, and offered nearby stations or dates instead of just listing.");
+    return { say: [head, t(s.lang, "rec_none", vars)] };
+  }
+  s.recMode = undefined;
   const intro = withIntro
     ? [t(s.lang, "trip_summary", { date: dateLabel(sl.date!, s.lang), from: placeLabel(sl.from, s.lang), to: placeLabel(sl.to, s.lang), pax: t(s.lang, "people", { n: sl.pax ?? 1 }) }), s.options.length === 1 ? (s.lang === "en" ? "I found one train." : "एक ट्रेन मिली है।") : t(s.lang, "found", { n: s.options.length })]
     : [];
   return { say: [...intro, ...lines, pick] };
 }
 
-function choose(s: Session, o: Option): Turn {
+function choose(s: Session, o: Option, force = false): Turn {
   s.chosen = o;
+  s.recMode = undefined;
   report("Train chosen", "mock", `${o.train.number} ${o.train.name}`);
   const weak = o.avail.status === "REGRET" || (o.avail.status === "WL" && o.avail.chance < 0.6);
-  if (!weak) return join(say(s, "train_ok", { train: spokenTrain(o, s.lang) }), startPassengers(s));
+  // A confirmed seat beats RAC or a waitlist: look for one (nearby station, other date, other class) before settling.
+  const lookFirst = weak || force || o.avail.status === "RAC";
+  if (!lookFirst) return join(say(s, "train_ok", { train: spokenTrain(o, s.lang) }), startPassengers(s));
   const sl = s.slots;
   s.alts = alternates({ from: sl.from!, to: sl.to!, date: sl.date!, cls: sl.cls ?? "SL" }, [o, ...s.allOptions.filter((x) => x !== o)]);
   s.alts = s.alts.filter((a, i, arr) => arr.findIndex((b) => b.train.number === a.train.number && b.reason === a.reason) === i);
   report("Alternates checked", "mock", s.alts.length ? s.alts.map((a) => a.reason).join(", ") : "none better");
   s.altIndex = 0;
-  if (!s.alts.length) return tatkalOffer(s);
+  if (!s.alts.length) return weak ? tatkalOffer(s) : join(say(s, "train_ok", { train: spokenTrain(o, s.lang) }), startPassengers(s));
   s.step = "alt";
-  return join(say(s, "no_confirmed"), altLine(s));
+  return join(say(s, o.avail.status === "RAC" ? "rac_better" : "no_confirmed"), altLine(s));
 }
 
 function altLine(s: Session): Turn {
