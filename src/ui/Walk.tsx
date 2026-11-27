@@ -1,5 +1,5 @@
-// The first-visit walkthrough for an evaluator: what this is, why voice and language matter, then the product itself.
-// Text stays short on every screen; the motion carries the idea.
+// The first-visit walkthrough for an evaluator: the idea, the languages, the railway journey it covers. Then try it.
+// Pictures and motion carry the meaning; text is a few words each.
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
 
@@ -25,82 +25,121 @@ export function Stepper({ stage, onGo }: { stage: Stage; onGo: (s: Stage) => voi
 
 const rise = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 } };
 
-// A journey in one loop: a dot leaves Delhi, crosses the line, the destination lights up, a confirmed ticket settles below.
-// Labels sit above the line and nothing ever passes over them.
-function Journey() {
+// ---- greetings down both sides: one script each, with the state it comes from ----
+type L = "hi" | "en" | "ta" | "gu" | "pa" | "mr" | "bn" | "te" | "kn" | "ml";
+const LEFT: [string, L, string, string][] = [
+  ["नमस्ते", "hi", "Delhi · Uttar Pradesh", "6%"],
+  ["வணக்கம்", "ta", "Tamil Nadu", "20%"],
+  ["ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "pa", "Punjab", "35%"],
+  ["નમસ્તે", "gu", "Gujarat", "50%"],
+  ["ನಮಸ್ಕಾರ", "kn", "Karnataka", "65%"],
+  ["Hello", "en", "Everywhere", "80%"],
+];
+const RIGHT: [string, L, string, string][] = [
+  ["নমস্কার", "bn", "West Bengal", "10%"],
+  ["నమస్కారం", "te", "Telangana · Andhra", "26%"],
+  ["नमस्कार", "mr", "Maharashtra", "42%"],
+  ["നമസ്കാരം", "ml", "Kerala", "58%"],
+  ["राम राम", "hi", "Rajasthan · Haryana", "73%"],
+  ["জয় জগন্নাথ", "bn", "Odisha · Assam", "88%"],
+];
+function Rail({ items, side }: { items: typeof LEFT; side: "left" | "right" }) {
   return (
-    <div className="journey" aria-hidden>
-      <div className="j-places"><span>Delhi</span><span>Patna</span></div>
-      <div className="j-line">
-        <i className="j-dot from" />
-        <b className="j-trail" />
-        <b className="j-pulse" />
-        <i className="j-dot to"><u /></i>
-      </div>
-      <div className="j-ticket"><span>Confirmed</span><b>Delhi → Patna</b><em>2 passengers</em></div>
+    <div className={`lang-rail ${side}`} aria-hidden>
+      {items.map(([t, l, state, top], k) => (
+        <div key={t} className={`lr f-${l}`} style={{ top, animationDelay: `${k * -1.3}s` }}>
+          <b>{t}</b><small>{state}</small>
+        </div>
+      ))}
     </div>
   );
 }
 
-// What it handles, as short labels: the whole railway job, not just booking.
-const CASES = [
-  "Book a ticket", "Check status", "Cancel a passenger", "Track your train", "Book the return",
-  "Call you after you arrive", "Finish an unfinished booking", "Suggest the surest seat", "Offer nearby stations", "Hand over to a person",
+// ---- the highlighted language card: whole sentences in one language, and mixes, each in its own typeface ----
+type Ex = { name: string; words: [string, L][]; heard: string[] };
+const EXAMPLES: Ex[] = [
+  { name: "English", words: [["Two", "en"], ["tickets", "en"], ["to", "en"], ["Patna", "en"], ["for", "en"], ["tomorrow", "en"], ["night", "en"]], heard: ["To Patna", "2 tickets", "Tomorrow", "Night"] },
+  { name: "Tamil + English", words: [["எனக்கு", "ta"], ["Chennai", "en"], ["போகணும்,", "ta"], ["night", "en"], ["train", "en"]], heard: ["To Chennai", "Night train"] },
+  { name: "Gujarati", words: [["મારે", "gu"], ["આવતીકાલે", "gu"], ["અમદાવાદ", "gu"], ["જવું", "gu"], ["છે", "gu"]], heard: ["To Ahmedabad", "Tomorrow"] },
+  { name: "Hindi + English", words: [["मुझे", "hi"], ["Delhi", "en"], ["से", "hi"], ["Patna", "en"], ["जाना", "hi"], ["है,", "hi"], ["kal", "hi"]], heard: ["From Delhi", "To Patna", "Tomorrow"] },
+  { name: "Punjabi", words: [["ਮੈਨੂੰ", "pa"], ["ਕੱਲ੍ਹ", "pa"], ["ਅੰਮ੍ਰਿਤਸਰ", "pa"], ["ਜਾਣਾ", "pa"], ["ਹੈ", "pa"]], heard: ["To Amritsar", "Tomorrow"] },
+  { name: "Bengali + English", words: [["আমি", "bn"], ["Kolkata", "en"], ["থেকে", "bn"], ["Patna", "en"], ["যাব,", "bn"], ["two", "en"], ["people", "en"]], heard: ["Kolkata → Patna", "2 people"] },
+  { name: "Marathi", words: [["मला", "mr"], ["उद्या", "mr"], ["पुण्याला", "mr"], ["जायचं", "mr"], ["आहे", "mr"]], heard: ["To Pune", "Tomorrow"] },
+  { name: "Telugu + English", words: [["నాకు", "te"], ["Hyderabad", "en"], ["వెళ్ళాలి,", "te"], ["morning", "en"], ["train", "en"]], heard: ["To Hyderabad", "Morning train"] },
 ];
 
-// One sentence, many languages: it changes every few seconds so the range is obvious at a glance.
-const SAYS: [string, string][] = [
-  ["English", "I want to go to Patna"],
-  ["Hindi", "मुझे पटना जाना है"],
-  ["Bengali", "আমি পাটনা যেতে চাই"],
-  ["Tamil", "நான் பாட்னா போக வேண்டும்"],
-  ["Telugu", "నేను పాట్నా వెళ్ళాలి"],
-  ["Marathi", "मला पाटण्याला जायचं आहे"],
-  ["Gujarati", "મારે પટના જવું છે"],
-  ["Punjabi", "ਮੈਂ ਪਟਨਾ ਜਾਣਾ ਹੈ"],
-  ["Hinglish", "Mujhe Patna jaana hai, kal"],
-];
-
-function Say() {
+function Showcase() {
   const [i, setI] = useState(0);
-  useEffect(() => { const id = setInterval(() => setI((n) => (n + 1) % SAYS.length), 3500); return () => clearInterval(id); }, []);
+  useEffect(() => { const id = setInterval(() => setI((n) => (n + 1) % EXAMPLES.length), 4200); return () => clearInterval(id); }, []);
+  const ex = EXAMPLES[i];
   return (
-    <div className="say" aria-label="Speak in any language">
-      <span className="say-label">Speak in any language, even mix them</span>
-      <div className="say-box">
-        <AnimatePresence mode="wait">
-          <motion.div key={i} className="say-row" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28 }}>
-            <small>{SAYS[i][0]}</small>
-            <b>{SAYS[i][1]}</b>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-      <div className="dots">{SAYS.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
+    <div className="showcase" aria-label="Speak in any language, or mix them">
+      <div className="sc-top"><span>Say it in your language, or mix two</span><em>{ex.name}</em></div>
+      <AnimatePresence mode="wait">
+        <motion.div key={i} className="sc-body" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28 }}>
+          <div className="sc-said">
+            {ex.words.map(([w, l], k) => (
+              <motion.span key={w + k} className={`w f-${l} u-${l}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 + k * 0.1 }}>{w}</motion.span>
+            ))}
+          </div>
+          <div className="sc-heard">
+            <span>understood as</span>
+            {ex.heard.map((h, k) => (
+              <motion.b key={h} initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3 + ex.words.length * 0.1 + k * 0.14 }}>{h}</motion.b>
+            ))}
+          </div>
+        </motion.div>
+      </AnimatePresence>
+      <div className="dots on-dark">{EXAMPLES.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
     </div>
   );
 }
 
-// Screen 1: what it is, how it speaks, what it handles. Then try it.
+// ---- the journey it covers, as a path: each stop is a small moving picture, not a bullet ----
+function Path() {
+  return (
+    <div className="path">
+      <p className="path-label">Your whole journey, by voice</p>
+      <ol className="path-steps">
+        <li>
+          <i className="pn">1</i><b>Book</b>
+          <div className="pv pv-book"><span className="ok">Confirmed</span><strong>Delhi → Patna</strong><em>2 passengers</em></div>
+        </li>
+        <li>
+          <i className="pn">2</i><b>Check status</b>
+          <div className="pv pv-status"><strong>PNR 4046 8310</strong><p><u>S3 · 25</u><s>✓</s></p><p><u>S3 · 26</u><s className="d2">✓</s></p></div>
+        </li>
+        <li>
+          <i className="pn">3</i><b>Track your train</b>
+          <div className="pv pv-track"><div className="tl"><span /><i /></div><em>On time · Platform 8</em></div>
+        </li>
+        <li>
+          <i className="pn">4</i><b>Cancel or change</b>
+          <div className="pv pv-cancel"><p><u>Rohit</u><s /></p><span className="refund">Refund ₹830</span></div>
+        </li>
+        <li>
+          <i className="pn">5</i><b>Plan the return</b>
+          <div className="pv pv-return"><div><span>Delhi</span><i>⇄</i><span>Patna</span></div><em>Return · 20 Nov</em></div>
+        </li>
+      </ol>
+    </div>
+  );
+}
+
+// Screen 1: railways on a call, in every language, the whole journey. Then try it.
 export function Intro({ onNext }: { onNext: () => void }) {
   return (
-    <motion.section className="slide wide" {...rise} transition={{ duration: 0.45 }}>
-      <p className="eyebrow">Rail Saathi · built for India Runs on Voice</p>
-      <h1>Just say where<br />you want to go.</h1>
-      <p className="lede">Indian Railways on a phone call, in your own language.</p>
-
-      <Journey />
-      <Say />
-
-      <div className="cases-strip">
-        <span className="cs-label">What it handles</span>
-        <div className="cs-chips">
-          {CASES.map((c, k) => (
-            <motion.em key={c} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + k * 0.05 }}>{c}</motion.em>
-          ))}
-        </div>
+    <motion.section className="welcome" {...rise} transition={{ duration: 0.45 }}>
+      <Rail items={LEFT} side="left" />
+      <Rail items={RIGHT} side="right" />
+      <div className="welcome-core">
+        <p className="eyebrow">Rail Saathi · built for India Runs on Voice</p>
+        <h1>Indian Railways,<br />on a phone call.</h1>
+        <p className="lede">Just say where you want to go. In any language, even mixed.</p>
+        <Showcase />
+        <Path />
+        <button className="btn-primary big" onClick={onNext}>Try it</button>
       </div>
-
-      <button className="btn-primary big" onClick={onNext}>Try it</button>
     </motion.section>
   );
 }
