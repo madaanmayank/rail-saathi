@@ -56,6 +56,14 @@ export class LiveLine {
 
   constructor(private h: LiveHandlers) {}
 
+  // Voice output only, no microphone: for the scripted demo, where the caller's lines are spoken by a second voice.
+  async openOutput(): Promise<void> {
+    for (const old of LiveLine.all) old.close();
+    LiveLine.all.add(this);
+    this.out = new AudioContext();
+    this.ttsSocket("hi-IN", 1);
+  }
+
   // Opens the mic and the speech-to-text stream. Resolves once audio is flowing; rejects if the relay is not there.
   async open(lang: string): Promise<void> {
     for (const old of LiveLine.all) old.close(); // only one live line can exist
@@ -96,7 +104,7 @@ export class LiveLine {
   }
 
   // Streams one reply and resolves when it has finished playing (or was cut off).
-  speak(text: string, lang: string, pace = 1): Promise<void> {
+  speak(text: string, lang: string, pace = 1, speaker = "priya"): Promise<void> {
     if (this.speaking) this.stopSpeaking();
     const my = ++this.gen;
     const out = this.out!;
@@ -105,7 +113,7 @@ export class LiveLine {
     return new Promise((resolve) => {
       let done = false, gotFinal = false;
       const finish = () => { if (done) return; done = true; if (my === this.gen) this.speaking = false; resolve(); };
-      const ws = this.ttsSocket(lang, pace);
+      const ws = this.ttsSocket(lang, pace, speaker);
       const onMsg = (m: MessageEvent) => {
         if (my !== this.gen) return;
         const j = JSON.parse(m.data);
@@ -127,12 +135,12 @@ export class LiveLine {
     });
   }
 
-  private ttsSocket(lang: string, pace: number): WebSocket {
-    const key = `${lang}|${pace}`;
+  private ttsSocket(lang: string, pace: number, speaker = "priya"): WebSocket {
+    const key = `${lang}|${pace}|${speaker}`;
     if (this.tts && this.tts.readyState <= WebSocket.OPEN && this.ttsLang === key) return this.tts;
     this.tts?.close();
     const ws = new WebSocket(wsUrl("/ws/tts"));
-    ws.addEventListener("open", () => ws.send(JSON.stringify({ type: "config", data: { language_code: lang, speaker: "priya", pace, output_audio_codec: "linear16", speech_sample_rate: 24000, min_buffer_size: 30, max_chunk_length: 120 } })), { once: true });
+    ws.addEventListener("open", () => ws.send(JSON.stringify({ type: "config", data: { language_code: lang, speaker, pace, output_audio_codec: "linear16", speech_sample_rate: 24000, min_buffer_size: 30, max_chunk_length: 120 } })), { once: true });
     this.tts = ws;
     this.ttsLang = key;
     return ws;

@@ -2,7 +2,7 @@
 export default async function handler(req, res) {
   const key = process.env.SARVAM_API_KEY;
   if (!key) return res.status(503).json({ error: "no key" });
-  const { text, lang = "hi-IN", pace = 1 } = req.body || {};
+  const { text, lang = "hi-IN", pace = 1, speaker } = req.body || {};
   if (!text) return res.status(400).json({ error: "text required" });
   try {
     const r = await fetch("https://api.sarvam.ai/text-to-speech", {
@@ -12,7 +12,7 @@ export default async function handler(req, res) {
         text: String(text).slice(0, 1500),
         target_language_code: lang,
         model: process.env.SARVAM_TTS_MODEL || "bulbul:v3",
-        speaker: process.env.SARVAM_TTS_SPEAKER || "priya",
+        speaker: speaker || process.env.SARVAM_TTS_SPEAKER || "priya",
         pace,
       }),
     });

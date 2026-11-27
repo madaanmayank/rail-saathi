@@ -45,6 +45,10 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const watch = () => { resetNumber(sel.phone); void sc.play(sel); };
   const callMe = () => { resetNumber(sel.phone); void c.begin(sel.phone); };
   const busy = !!sc.running || (!!c.session && c.active);
+  // In a live call, show what the caller in this case would say next, so anyone can play along.
+  const turns = c.lines.filter((l) => l.who === "user").length;
+  const cues = sel.acts.flatMap((a) => ("say" in a ? [a.say] : "keys" in a && a.keys === "OTP" ? ["Say any 6 digits (the SMS code)"] : []));
+  const cue = c.session && c.active && !sc.running ? cues[turns] : undefined;
 
   return (
     <main className="exp2">
@@ -78,8 +82,8 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
                         <div className="case-actions">
                           {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button> : (
                             <>
-                              <button className="btn-primary" onClick={watch} disabled={busy}><Play size={13} /> Watch demo</button>
-                              <button className="btn-ghost" onClick={callMe} disabled={busy}><PhoneIcon size={14} /> Call it yourself</button>
+                              <button className="btn-primary" onClick={callMe} disabled={busy}><PhoneIcon size={14} /> Start call</button>
+                              <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch demo</button>
                             </>
                           )}
                         </div>
@@ -93,6 +97,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
         </aside>
         <section className="device-col">
           <IPhone><CallApp c={c} scenario={sel} onStart={callMe} /></IPhone>
+          {cue && <div className="cue"><span>Your turn</span><b>{cue}</b></div>}
         </section>
         <section className="desk-col"><Desk c={c} /><FeaturePanel c={c} /></section>
       </div>
@@ -154,7 +159,7 @@ function CallApp({ c, scenario, onStart }: { c: Conversation; scenario: Scenario
   };
   const lastBot = c.lines.filter((l) => l.who === "bot").slice(-1)[0];
   const lastUser = c.lines.filter((l) => l.who === "user").slice(-1)[0];
-  const state = c.listening ? T.listening : c.busy ? T.thinking : c.speaking ? T.speaking : "";
+  const state = c.callerTalking ? "Caller speaking (demo voice)" : c.listening ? T.listening : c.busy ? T.thinking : c.speaking ? T.speaking : "";
 
   if (!s) return <Idle scenario={scenario} onCall={onStart} />;
   if (wa) return (
@@ -183,7 +188,7 @@ function CallApp({ c, scenario, onStart }: { c: Conversation; scenario: Scenario
 
       <div className="call-hero">
         <div className={`orb ${c.speaking ? "speaking" : c.listening ? "listening" : ""}`}><span>🚆</span></div>
-        <div className="wave2" aria-hidden>{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.05}s` }} className={c.talking ? "on" : ""} />)}</div>
+        <div className="wave2" aria-hidden>{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.05}s` }} className={c.talking || c.callerTalking ? "on" : ""} />)}</div>
       </div>
       <div className="call-caption">
         {lastUser && <p className="you">{T.youSaid}: “{lastUser.text}”</p>}

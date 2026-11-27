@@ -14,10 +14,10 @@ import { t } from "@/lang/strings";
 // The live phone line for the current call (streaming mic + streaming voice), if the relay is reachable.
 let line: LiveLine | null = null;
 const bcp = (lang: string) => LANGS[lang as keyof typeof LANGS]?.bcp ?? "hi-IN";
-function speak(text: string, lang: string, opts: { muted?: boolean; rate?: number } = {}): Promise<void> {
+function speak(text: string, lang: string, opts: { muted?: boolean; rate?: number; speaker?: string; pitch?: number } = {}): Promise<void> {
   if (opts.muted || !text) return Promise.resolve();
   stopRestSpeaking(); // the browser and REST voices must be silent before the live voice starts
-  if (line) return line.speak(text, bcp(lang), opts.rate && opts.rate < 0.9 ? 0.85 : 1);
+  if (line) return line.speak(text, bcp(lang), opts.rate && opts.rate < 0.9 ? 0.85 : 1, opts.speaker);
   return browserOrRestSpeak(text, lang as never, opts);
 }
 function stopSpeaking() { line?.stopSpeaking(); stopRestSpeaking(); }
@@ -45,6 +45,8 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   const [interim, setInterim] = useState("");
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
+  const [callerTalking, setCallerTalking] = useState(false); // the demo caller's voice is playing
+  const demoRef = useRef(false);
   const [talking, setTalking] = useState(false); // the caller is speaking right now (not just the mic being open)
   const [busy, setBusy] = useState(false);
   const [events, setEvents] = useState<ServiceEvent[]>([]);
@@ -92,7 +94,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     refresh();
     if (turn.end || s.step === "ended" || s.step === "handoff") { alive.current = false; refresh(); return; }
     retries.current = 0;
-    if (line) { armSilence(); return; }
+    if (line) { if (!demoRef.current) armSilence(); return; }
     if (alive.current && handsFreeRef.current && !["paying", "digilocker_wait", "pin"].includes(s.step)) {
       await new Promise((r) => setTimeout(r, 600)); // let the speaker go quiet so the mic doesn't hear the app
       startListening();
@@ -229,7 +231,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     await sayTurn(turn);
   }, [channel]);
 
-  const begin = useCallback(async (phone: string) => {
+  const begin = useCallback(async (phone: string, opts?: { demo?: boolean }) => {
     stopSpeaking();
     const s = newSession(phone, device);
     sRef.current = s;
@@ -240,7 +242,14 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     report("Call connected", "mock", `${channel === "call" ? "Phone call" : "App"} from ${phone}`);
     nudged.current = false;
     line?.close(); line = null;
-    if (channel === "call") await openLine(s.lang);
+    demoRef.current = !!opts?.demo;
+    if (opts?.demo) {
+      // Demo: no microphone. The caller's lines are spoken by a second voice so both sides are heard.
+      if (getHealth().tts && getMode() !== "mock" && typeof AudioContext !== "undefined") {
+        const l = new LiveLine({ onSpeechStart: () => {}, onPartial: () => {}, onFinal: () => {}, onError: () => {} });
+        try { await l.openOutput(); line = l; } catch { l.close(); }
+      }
+    } else if (channel === "call") await openLine(s.lang);
     await sayTurn(await startAsync(s));
   }, [device, channel]);
 
@@ -265,8 +274,19 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     alive.current = false;
     sRef.current = null;
     busyRef.current = false;
-    setSession(null); setLines([]); setEvents([]); setListening(false); setTalking(false); setSpeaking(false); setBusy(false); setInterim("");
+    demoRef.current = false;
+    setSession(null); setLines([]); setEvents([]); setListening(false); setTalking(false); setCallerTalking(false); setSpeaking(false); setBusy(false); setInterim("");
   }, []);
+
+  // Demo only: the scripted caller says a line out loud in a different voice, then the system answers it.
+  const callerSays = useCallback(async (text: string, confidence = 0.92) => {
+    const s = sRef.current;
+    if (!s) return;
+    setCallerTalking(true);
+    await speak(text, s.lang, { speaker: "shubh", pitch: 0.55 });
+    setCallerTalking(false);
+    await sendText(text, confidence);
+  }, [sendText]);
 
   const approveDigilocker = useCallback(async () => {
     const s = sRef.current;
@@ -296,7 +316,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
 
   return {
     micError, session, lines, interim, speaking, listening, talking, busy, events, muted, setMuted, handsFree, setHandsFree, noisy, setNoisy,
-    begin, end, reset, sendText, sendDigits, startListening, stopListening: () => { stopListening(); setListening(false); }, approveDigilocker, pay, waSend,
+    begin, end, reset, sendText, callerSays, callerTalking, sendDigits, startListening, stopListening: () => { stopListening(); setListening(false); }, approveDigilocker, pay, waSend,
     active: alive.current, langName: session ? LANGS[session.lang].native : "",
   };
 }

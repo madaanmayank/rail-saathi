@@ -34,7 +34,7 @@ function voicesReady(): Promise<void> {
   });
 }
 
-async function browserSpeak(text: string, lang: Lang, rate: number, gen: number): Promise<void> {
+async function browserSpeak(text: string, lang: Lang, rate: number, gen: number, pitch = 1): Promise<void> {
   if (!("speechSynthesis" in window)) return;
   await voicesReady();
   if (gen !== speakGen) return;
@@ -51,6 +51,7 @@ async function browserSpeak(text: string, lang: Lang, rate: number, gen: number)
     u.lang = voice?.lang ?? LANGS[lang].bcp;
     if (voice) u.voice = voice;
     u.rate = rate;
+    u.pitch = pitch;
     let settled = false;
     const finish = () => { if (settled) return; settled = true; clearInterval(poll); clearTimeout(safety); speakingResolve = null; keepAlive = null; resolve(); };
     speakingResolve = finish;
@@ -67,8 +68,8 @@ async function browserSpeak(text: string, lang: Lang, rate: number, gen: number)
   });
 }
 
-async function sarvamSpeak(text: string, lang: Lang, rate: number, gen: number): Promise<void> {
-  const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang: LANGS[lang].bcp, pace: rate }) });
+async function sarvamSpeak(text: string, lang: Lang, rate: number, gen: number, speaker?: string): Promise<void> {
+  const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang: LANGS[lang].bcp, pace: rate, speaker }) });
   if (!r.ok) throw new Error("tts " + r.status);
   const { audio } = await r.json();
   if (!audio) throw new Error("tts empty");
@@ -83,7 +84,7 @@ async function sarvamSpeak(text: string, lang: Lang, rate: number, gen: number):
   });
 }
 
-export async function speak(text: string, lang: Lang, opts: { muted?: boolean; rate?: number } = {}): Promise<void> {
+export async function speak(text: string, lang: Lang, opts: { muted?: boolean; rate?: number; speaker?: string; pitch?: number } = {}): Promise<void> {
   if (opts.muted || !text) return;
   const rate = opts.rate ?? 1;
   stopSpeaking(); // never two voices at once
@@ -91,12 +92,12 @@ export async function speak(text: string, lang: Lang, opts: { muted?: boolean; r
   let liveFailed = false;
   await attempt(
     "Voice output",
-    getHealth().tts ? () => sarvamSpeak(text, lang, rate, gen) : null,
+    getHealth().tts ? () => sarvamSpeak(text, lang, rate, gen, opts.speaker) : null,
     () => { liveFailed = true; },
     9000,
     true,
   );
-  if (liveFailed && gen === speakGen) await browserSpeak(text, lang, rate, gen);
+  if (liveFailed && gen === speakGen) await browserSpeak(text, lang, rate, gen, opts.pitch ?? 1);
 }
 
 // ---------- speech to text ----------

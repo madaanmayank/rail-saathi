@@ -69,11 +69,11 @@ export function useScenario(c: Conversation) {
 
   useEffect(() => {
     if (!running || !c.session) return;
-    if (c.speaking || c.busy) return;
+    if (c.speaking || c.busy || c.callerTalking) return;
     if (idx.current >= running.acts.length) { setRunning(null); c.setNoisy(false); return; }
     timer.current = window.setTimeout(async () => {
       const a = running.acts[idx.current++];
-      if ("say" in a) await c.sendText(a.say, a.conf ?? 0.92);
+      if ("say" in a) await c.callerSays(a.say, a.conf ?? 0.92);
       else if ("keys" in a) await c.sendDigits(a.keys === "OTP" ? c.session?.otp ?? "" : a.keys);
       else if ("pay" in a) await c.pay(a.pay);
       else if ("dl" in a) await c.approveDigilocker();
@@ -90,7 +90,7 @@ export function useScenario(c: Conversation) {
     c.setHandsFree(false);
     c.stopListening();
     idx.current = 0;
-    await c.begin(sc.phone);
+    await c.begin(sc.phone, { demo: true });
     setRunning(sc);
   };
   const stop = () => { setRunning(null); c.setNoisy(false); };
