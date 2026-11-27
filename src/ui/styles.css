@@ -859,3 +859,26 @@ body { background: radial-gradient(1200px 500px at 50% -200px, #ffffff 0%, var(-
 .sound { position: fixed; right: 26px; bottom: 30px; z-index: 30; display: inline-flex; align-items: center; gap: 8px; border: 0; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; padding: 11px 18px; border-radius: 999px; cursor: pointer; box-shadow: 0 0 0 1px var(--hair-2), 0 14px 30px -16px rgba(0, 0, 0, 0.4); }
 .sound.on { background: var(--accent); color: #fff; box-shadow: 0 14px 30px -14px rgba(58, 79, 209, 0.7); }
 @media (max-width: 640px) { .sound span { display: none; } .sound { padding: 12px; right: 16px; } }
+
+/* try page: a short tutorial, and where the call comes from */
+.tut { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+.tut-step { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 14px; padding: 10px 16px; box-shadow: 0 0 0 1px var(--hair); font-size: 14px; color: var(--ink-3); transition: all .3s; }
+.tut-step i { font-style: normal; flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; box-shadow: inset 0 0 0 1px var(--hair-2); }
+.tut-step.on { color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+.tut-step.on i { background: var(--ink); color: #fff; box-shadow: none; }
+.tut-step.done i { background: #e7f5ec; color: var(--ok); box-shadow: none; }
+.tut-step b { font-weight: 650; }
+.reg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; }
+.reg-row > span { font-size: 12.5px; color: var(--ink-3); margin-right: 4px; }
+.reg-row button { border: 0; background: var(--surface); box-shadow: 0 0 0 1px var(--hair); border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 7px; align-items: baseline; color: var(--ink); }
+.reg-row button em { font-style: normal; font-size: 11.5px; font-weight: 500; color: var(--ink-3); }
+.reg-row button.on { box-shadow: 0 0 0 1.5px var(--ink); }
+.reg-row button:disabled { opacity: 0.55; cursor: default; }
+.reg-note { margin: 0 0 20px; font-size: 12.5px; color: var(--ink-3); }
+.big-call.pulse { animation: callpulse 1.8s ease-out infinite; }
+@keyframes callpulse { 0% { box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.55); } 70%, 100% { box-shadow: 0 0 0 16px rgba(52, 199, 89, 0); } }
+
+.check-note { margin: 0 0 10px; font-size: 12.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 10px; padding: 7px 11px; }
+
+.bk-check { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--accent); opacity: 0; }
+.bk-check i { font-style: normal; width: 16px; height: 16px; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; font-size: 10px; }

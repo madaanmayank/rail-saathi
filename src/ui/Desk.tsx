@@ -133,6 +133,7 @@ function renderSection(i: number, s: Session, c: Conversation) {
         {(s.step === "region_pick" || s.step === "confirm_place") && (
           <div className="pick-row">{(s.regionChoices ?? s.placeCandidates ?? []).map((id, k) => <button key={id + k} onClick={() => c.sendDigits(String(k + 1))}>{k + 1}. {placeLabel(id, "en")}</button>)}</div>
         )}
+        {s.step === "route_confirm" && <p className="check-note">Checking the route with the caller before anything is booked.</p>}
         <div className="grid3">
           <Field label="From" value={placeLabel(sl.from, "en")} live={live && ask === "from"} />
           <Field label="To" value={placeLabel(sl.to, "en")} live={live && ask === "to"} />
@@ -222,8 +223,8 @@ function renderSection(i: number, s: Session, c: Conversation) {
 // For status, train location and cancel: the ticket as the record holds it, updated as the caller asks.
 function ServiceView({ s }: { s: Session }) {
   const b = s.booking ?? s.profile.bookings.find((x) => x.passengers.some((p) => !p.cancelled)) ?? s.profile.bookings[0];
-  const last = [...s.crm].reverse().find((n) => ["status", "location", "cancel"].includes(n.kind));
-  const label = last?.kind === "cancel" ? "Cancellation" : last?.kind === "location" ? "Train location" : "Ticket status";
+  const last = [...s.crm].reverse().find((n) => ["status", "location", "cancel", "refund", "waitlist", "delay"].includes(n.kind));
+  const label = ({ cancel: "Cancellation", location: "Train location", refund: "Refund status", waitlist: "Waitlist confirmed", delay: "Train delay alert" } as Record<string, string>)[last?.kind ?? ""] ?? "Ticket status";
   if (!b) return <div className="desk-empty"><b>No ticket on this number.</b><span>Nothing to look up.</span></div>;
   return (
     <motion.section className="sec now" {...fade}>

@@ -33,6 +33,15 @@ export function stageOf(step: Step): number {
   return 1;
 }
 
+// Sample numbers from different regions: the first digits of a number pick the local language (a stand-in for the area code).
+const REGIONS = [
+  { id: "any", label: "Anywhere in India", note: "Hindi", phone: YOUR_PHONE },
+  { id: "kol", label: "Kolkata", note: "Bengali", phone: "98300 55501" },
+  { id: "che", label: "Chennai", note: "Tamil", phone: "98400 55502" },
+  { id: "guj", label: "Gujarat", note: "Gujarati", phone: "98250 55503" },
+  { id: "pun", label: "Punjab", note: "Punjabi", phone: "98140 55504" },
+];
+
 const NEED_LEN: Partial<Record<Step, number>> = { id_aadhaar: 12, id_otp: 6, id_pin1: 4, id_pin2: 4, pin: 4 };
 
 export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversation) => React.ReactNode; liveLabel: string }) {
@@ -40,19 +49,22 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const sc = useScenario(c);
   const [stage, setStage] = useState<Stage>("intro");
   const [selId, setSelId] = useState("first");
-  const [lang, setLang] = useState<"hi" | "en">("en");
+  const [lang, setLang] = useState<"hi" | "en">("hi");
+  const [region, setRegion] = useState("any"); // which kind of number the visitor "calls from": its prefix picks the local language
   const sel = SCENARIOS.find((x) => x.id === selId) ?? SCENARIOS[0];
   useEffect(() => { setNoise(c.noisy); return () => setNoise(false); }, [c.noisy]);
 
   // The visitor's own record lives in this browser: what they book here is what the next cases look up, cancel or rebook.
-  const mine = getProfile(YOUR_PHONE);
+  const yourPhone = REGIONS.find((r) => r.id === region)?.phone ?? YOUR_PHONE;
+  const mine = getProfile(yourPhone);
   const hasTicket = !!mine?.bookings.length;
   const first = mine?.bookings[0]?.passengers.find((p) => !p.cancelled)?.name.split(" ")[0] ?? "Rohit";
-  const phoneOf = (x: Scenario) => (x.id === "first" || (x.personal && hasTicket) ? YOUR_PHONE : x.phone);
+  const phoneOf = (x: Scenario) => (x.id === "first" || (x.personal && hasTicket) ? yourPhone : x.phone);
   const named = (acts?: Act[]) => acts?.map((a) => ("say" in a ? { ...a, say: a.say.replace("{name}", first) } : a));
   const playable = (x: Scenario): Scenario => ({ ...x, phone: phoneOf(x), acts: named(x.acts)!, actsEn: named(x.actsEn) });
-  const prepare = (x: Scenario) => { if (x.id === "first" && stage !== "try") resetNumber(YOUR_PHONE); else if (phoneOf(x) !== YOUR_PHONE) resetNumber(x.phone); };
-  const lang2 = sel.actsEn || sel.id === "first" ? lang : undefined;
+  const prepare = (x: Scenario) => { if (x.id === "first" && stage !== "try") resetNumber(yourPhone); else if (phoneOf(x) !== yourPhone) resetNumber(x.phone); };
+  // "Anywhere" starts in the chosen language (Hindi by default); a regional number starts in that region's own language.
+  const lang2 = sel.id === "first" ? (region === "any" ? lang : undefined) : sel.actsEn ? lang : undefined;
 
   const go = (to: Stage) => {
     if (to === stage) return;
@@ -63,12 +75,13 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
   const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback }); };
   const watch = () => { prepare(sel); void sc.play(playable(sel), lang); };
-  const startFresh = () => { sc.stop(); c.reset(); resetNumber(YOUR_PHONE); setSelId("first"); setStage("try"); };
+  const startFresh = () => { sc.stop(); c.reset(); resetNumber(yourPhone); setSelId("first"); setStage("try"); };
+  const pickRegion = (id: string) => { if (busy) return; c.reset(); setRegion(id); };
   const busy = !!sc.running || (!!c.session && c.active);
 
   // What to say next, so anyone can play along.
   const turns = c.lines.filter((l) => l.who === "user").length;
-  const cues = (named(lang === "en" && sel.actsEn ? sel.actsEn : sel.acts) ?? []).flatMap((a) => ("say" in a ? [a.say] : "keys" in a && a.keys === "OTP" ? ["Say any 6 digits (the SMS code)"] : []));
+  const cues = (named(lang === "en" && sel.actsEn ? sel.actsEn : sel.acts) ?? []).flatMap((a) => ("say" in a ? [a.say] : "keys" in a && a.keys === "OTP" ? ["Say any 6 digits (the SMS code)"] : "confirm" in a ? ["Say yes, if the route is right"] : []));
   const cue = c.session && c.active && !sc.running ? cues[turns] : undefined;
   const booked = !!c.session?.crm.some((n) => n.kind === "booking");
 
@@ -79,7 +92,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       </div>
     </div>
   );
-  const phone = <IPhone><CallApp c={c} scenario={sel} onStart={callMe} /></IPhone>;
+  const phone = <IPhone><CallApp c={c} scenario={sel} onStart={callMe} hint={stage === "try"} /></IPhone>;
 
   return (
     <main className="exp2">
@@ -90,9 +103,20 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><h2>Book a ticket</h2><p>Say where you are going. Halfway, try another language.</p></div>
-            {langToggle("Start in")}
+            <div><h2>Book a ticket</h2><p>Follow along. It takes a minute.</p></div>
+            {region === "any" ? langToggle("Start in") : null}
           </header>
+          <div className="tut" role="list">
+            <div role="listitem" className={`tut-step ${!c.session ? "on" : "done"}`}><i>{c.session ? "✓" : 1}</i><span>Tap <b>Start call</b> on the phone</span></div>
+            <div role="listitem" className={`tut-step ${c.session && !booked ? "on" : booked ? "done" : ""}`}><i>{booked ? "✓" : 2}</i><span>Book a ticket: say where you are going. It repeats the route back to be sure. Halfway, try another language.</span></div>
+          </div>
+          <div className="reg-row">
+            <span>Calling from</span>
+            {REGIONS.map((r) => (
+              <button key={r.id} className={region === r.id ? "on" : ""} disabled={busy} onClick={() => pickRegion(r.id)}>{r.label}<em>{r.note}</em></button>
+            ))}
+          </div>
+          <p className="reg-note">Calls start in Hindi. The area code of a number picks its local language, and it follows you if you switch.</p>
           <div className="try-grid">
             <section className="device-col">
               {phone}
@@ -185,7 +209,7 @@ function IPhone({ children }: { children: React.ReactNode }) {
 }
 
 // ---------------- the call app ----------------
-function CallApp({ c, scenario, onStart }: { c: Conversation; scenario: Scenario; onStart: () => void }) {
+function CallApp({ c, scenario, onStart, hint }: { c: Conversation; scenario: Scenario; onStart: () => void; hint?: boolean }) {
   const s = c.session;
   const lang: Lang = s?.lang ?? "hi";
   const T = ui(lang);
@@ -215,7 +239,7 @@ function CallApp({ c, scenario, onStart }: { c: Conversation; scenario: Scenario
   const lastUser = c.lines.filter((l) => l.who === "user").slice(-1)[0];
   const state = c.callerTalking ? "Caller speaking (demo voice)" : c.listening ? T.listening : c.busy ? T.thinking : c.speaking ? T.speaking : "";
 
-  if (!s) return <Idle scenario={scenario} onCall={onStart} />;
+  if (!s) return <Idle scenario={scenario} onCall={onStart} hint={hint} />;
   if (wa) return (
     <div className="wa-wrap">
       <WhatsApp c={c} compact />
@@ -299,7 +323,7 @@ function CtrlBtn({ label, onClick, children, active, green }: { label: string; o
 }
 
 // The phone shows only the call. Which case it is lives on the page, not in here.
-function Idle({ scenario, onCall }: { scenario: Scenario; onCall: () => void }) {
+function Idle({ scenario, onCall, hint }: { scenario: Scenario; onCall: () => void; hint?: boolean }) {
   return (
     <div className="idle2">
       <div className="idle-hero">
@@ -311,7 +335,7 @@ function Idle({ scenario, onCall }: { scenario: Scenario; onCall: () => void }) 
         <b>{scenario.title}</b>
         <small>{scenario.callback ? "Rail Saathi calls them" : scenario.id === "first" ? "Your record is saved in this browser" : scenario.lang}</small>
       </div>
-      <button className="big-call" onClick={onCall}><PhoneIcon size={22} /> {scenario.callback ? "Receive call" : "Start call"}</button>
+      <button className={`big-call ${hint ? "pulse" : ""}`} onClick={onCall}><PhoneIcon size={22} /> {scenario.callback ? "Receive call" : "Start call"}</button>
     </div>
   );
 }

@@ -13,7 +13,7 @@ type Key =
   | "wa_hello" | "wa_which" | "st_maybe" | "st_hard" | "wait_ok" | "price_info" | "price_later" | "help_to" | "help_from" | "help_date" | "help_pax"
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
-  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "tk_head" | "tk_ok" | "tk_sent" | "return_ask" | "ask_return_date" | "return_ok" | "return_date_after" | "return_no" | "cb_set" | "cb_hello" | "ask_route" | "help_route" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
+  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "route_confirm" | "route_redo" | "cb_wl" | "cb_delay" | "refund_status" | "refund_none" | "tk_head" | "tk_ok" | "tk_sent" | "return_ask" | "ask_return_date" | "return_ok" | "return_date_after" | "return_no" | "cb_set" | "cb_hello" | "ask_route" | "help_route" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
 
 type Table = Partial<Record<Key, string>>;
 
@@ -96,6 +96,12 @@ const hi: Table = {
   tk_head: "{train}, {date} को {time} निकलेगी। पीएनआर {pnr}।",
   tk_ok: "आपका टिकट बन गया!",
   tk_sent: "टिकट व्हाट्सऐप पर भेज दिया है।",
+  cb_wl: "नमस्ते {name} जी, मैं रेल साथी बोल रही हूँ। अच्छी खबर: आपका वेटिंग टिकट पक्का हो गया। {train}, {date}। {seats}। टिकट व्हाट्सऐप पर भेज दिया है।",
+  cb_delay: "नमस्ते {name} जी, मैं रेल साथी बोल रही हूँ। आज आपकी ट्रेन {train} करीब {mins} मिनट देर है। अब {time} निकलेगी, प्लेटफ़ॉर्म नंबर {pf} पर। आराम से निकलिए।",
+  refund_status: "{who} के टिकट का {refund} रुपये का रिफंड शुरू हो गया है। पाँच से सात दिन में आपके खाते में आ जाएगा।",
+  refund_none: "अभी आपके नंबर पर कोई रिफंड नहीं दिख रहा।",
+  route_confirm: "तो आप {from} से {to} जा रहे हैं, सही है?",
+  route_redo: "ठीक है, फिर से बताइए। आप कहाँ से कहाँ जाना चाहते हैं?",
   intro: "नमस्ते, मैं रेल साथी हूँ। टिकट बुक करना, स्टेटस, कैंसल या ट्रेन कहाँ है, सब बोलकर पूछिए। जैसे: चार लोग, दिल्ली से पटना, चौबीस दिसंबर।",
   no_ticket: "अभी आपके नंबर पर कोई टिकट नहीं दिख रहा। नया टिकट बुक करना हो तो बताइए।",
   anything_else: "और कुछ मदद चाहिए? नया टिकट बुक कर सकती हूँ।",
@@ -262,6 +268,12 @@ const en: Table = {
   tk_head: "{train}, {date}, leaves {time}. PNR {pnr}.",
   tk_ok: "Your ticket is booked!",
   tk_sent: "I have sent the ticket on WhatsApp.",
+  cb_wl: "Hello {name}, this is Rail Saathi. Good news: your waitlisted ticket is now confirmed. {train}, {date}. {seats}. I have sent the ticket on WhatsApp.",
+  cb_delay: "Hello {name}, this is Rail Saathi. Your train, {train}, is running about {mins} minutes late today. It now leaves {time} from platform {pf}. No need to rush.",
+  refund_status: "The refund of {refund} rupees for {who} has started. It reaches your account in five to seven days.",
+  refund_none: "I can't see any refund on your number right now.",
+  route_confirm: "So you are going from {from} to {to}. Is that right?",
+  route_redo: "Okay, tell me again. Where are you going from, and to?",
   intro: "Hi, I'm Rail Saathi. Book a ticket, check status, cancel, or track your train, just by talking. For example: four people, Delhi to Patna, 24 December.",
   no_ticket: "I can't see any ticket on your number right now. Tell me if you want to book a new one.",
   anything_else: "Anything else I can help with? I can book a new ticket.",

@@ -17,7 +17,7 @@ export type Step =
   | "greet" | "resume_q" | "returning_q" | "collect" | "confirm_place" | "pref" | "options" | "alt" | "tatkal_q"
   | "pax_saved_q" | "digilocker_q" | "digilocker_wait" | "pax_name" | "pax_age" | "pax_gender" | "readback" | "change"
   | "pin" | "paying" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard"
-  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm" | "return_q";
+  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm" | "return_q" | "route_confirm";
 
 export interface Slots { from?: string; to?: string; date?: string; pax?: number; lower?: boolean; cls?: ClassCode; berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; time?: TimeOfDay | "any"; kind?: TrainKind }
 
@@ -65,6 +65,7 @@ export interface Session {
   outbound?: Booking; // the trip just booked (or the one a callback is about), for the return journey
   outSlots?: Slots;
   returnDone?: boolean;
+  routeOk?: string; // "from>to" the caller has confirmed, so the same route is not asked twice
   returnAsked?: boolean;
   callbackAt?: string; // when we will call after they arrive
   pendingChange?: { upd: Slots; back: Step }; // a change of trip heard mid-call, waiting for a yes
@@ -268,6 +269,7 @@ function expecting(s: Session): string {
     case "pin": case "id_pin1": case "id_pin2": return "pin";
     case "id_aadhaar": return "aadhaar";
     case "return_q": return "date";
+    case "route_confirm": return "yesno";
     case "cls": return "class";
     case "berth": return "berth";
     case "id_confirm": case "wl_q": case "retry_q": return "yesno";
@@ -325,6 +327,19 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
     const o = s.chosen ?? s.options[0];
     if (!o) return join(say(s, "price_later"), reprompt(s));
     return join(say(s, "price_info", { train: spokenTrain(o, s.lang), fare: o.fare }), reprompt(s));
+  }
+  // "Where is my refund?": answered from the record, not guessed.
+  if (channel !== "wa" && /refund|रिफंड|पैसे वापस|पैसा वापस|paise wapas|ধরচ ফেরত/i.test(text) && ["collect", "returning_q", "booked", "return_q", "ended", "greet"].includes(s.step)) {
+    const b = s.profile.bookings.find((x) => x.refund) ?? s.booking;
+    s.task = "service";
+    if (b?.refund) {
+      s.booking = b;
+      const who = b.passengers.filter((x) => x.cancelled).map((x) => x.name.split(" ")[0]).join(", ");
+      crm(s, "refund", `Refund status read out: ₹${b.refund} for ${who || "cancelled passengers"}, 5 to 7 days`);
+      return join(say(s, "refund_status", { who: who || (s.lang === "en" ? "your cancelled passengers" : "आपके कैंसल किए यात्रियों"), refund: b.refund }), say(s, "anything_else"));
+    }
+    crm(s, "refund", "Refund asked, nothing on record");
+    return join(say(s, "refund_none"), say(s, "anything_else"));
   }
   // The return question is optional: "I don't know", noise or anything else that is not a date, a call request or a question
   // simply skips it. It is never asked twice.
@@ -462,7 +477,7 @@ async function applyChange(s: Session, upd: Slots): Promise<Turn> {
   s.chosen = undefined; s.options = []; s.alts = [];
   if (upd.pax) s.passengers = [];
   if (upd.from && upd.to && upd.from === s.slots.to) s.slots.to = undefined;
-  if (s.slots.from && s.slots.to) await ensureRoute(s.slots.from, s.slots.to);
+  if (s.slots.from && s.slots.to) { await ensureRoute(s.slots.from, s.slots.to); s.routeOk = `${s.slots.from}>${s.slots.to}`; } // the change itself was confirmed
   report("Trip changed", "mock", describeSlots(s.slots));
   feat(s, "change", `Changed mid-call after a quick confirmation: now ${describeSlots(s.slots)}.`);
   s.step = "collect";
@@ -476,7 +491,7 @@ async function startReturn(s: Session, date: string): Promise<Turn> {
   s.chosen = undefined; s.options = []; s.alts = []; s.booking = undefined; s.recMode = undefined; s.showAll = false;
   s.returnDone = true;
   s.step = "collect";
-  if (s.slots.from && s.slots.to) await ensureRoute(s.slots.from, s.slots.to);
+  if (s.slots.from && s.slots.to) { await ensureRoute(s.slots.from, s.slots.to); s.routeOk = `${s.slots.from}>${s.slots.to}`; }
   feat(s, "return", `Return booked from the same call: ${placeLabel(s.slots.from, "en")} to ${placeLabel(s.slots.to, "en")} on ${dateLabel(date, "en")}, same people and class.`);
   report("Return journey", "mock", describeSlots(s.slots));
   return join(say(s, "return_ok", { date: dateLabel(date, s.lang), from: placeLabel(s.slots.from, s.lang), to: placeLabel(s.slots.to, s.lang) }), nextQuestion(s));
@@ -500,10 +515,35 @@ function scheduleReturnCall(s: Session): Turn {
   return say(s, "cb_set", { place: placeLabel(o.to, s.lang), when });
 }
 
+// Outbound calls about a ticket they already hold: a waitlist that confirmed, or a train running late.
+function serviceCallback(s: Session, cb: NonNullable<Session["profile"]["callbacks"]>[number]): Turn {
+  const b = s.profile.bookings.find((x) => x.pnr === cb.pnr) ?? s.profile.bookings[0];
+  s.task = "service"; s.booking = b; s.step = "booked";
+  s.profile.callbacks = (s.profile.callbacks ?? []).filter((x) => x.id !== cb.id);
+  const name = s.profile.name ?? "";
+  let turn: Turn;
+  if (cb.kind === "wl") {
+    b.passengers = b.passengers.map((p, i) => ({ ...p, status: "CNF", coach: "S5", berth: 12 + i, berthType: i ? "MB" : "LB" })) as typeof b.passengers;
+    const seats = b.passengers.map((p) => `${p.name.split(" ")[0]}: ${s.lang === "en" ? `coach ${p.coach}, seat ${p.berth}` : `कोच ${p.coach}, सीट ${p.berth}`}`).join("; ");
+    crm(s, "waitlist", `Waitlist confirmed on PNR ${b.pnr}, we called to tell them`);
+    feat(s, "return", "Outbound call: the waitlisted ticket confirmed, and we told them before they had to ask.");
+    turn = say(s, "cb_wl", { name, train: b.trainName, date: dateLabel(b.date, s.lang), seats });
+  } else {
+    crm(s, "delay", `Train delay alert, ${b.trainName}: about 40 minutes late`);
+    feat(s, "return", "Outbound call: the train is running late, with the new time and platform.");
+    turn = say(s, "cb_delay", { name, train: b.trainName, mins: 40, time: spokenTime(b.depMin + 40, s.lang), pf: 1 + (Number(b.trainNumber) % 9) });
+  }
+  saveProfile(s.profile);
+  report("Outbound call", "mock", cb.kind === "wl" ? "Waitlist confirmed" : "Train delay");
+  turn.say = turn.say.map((x) => localNames(x, s.lang));
+  return turn;
+}
+
 // The outbound call: we phone the caller after they reached, and ask about the way back.
 export function startCallback(s: Session): Turn {
   const cb = s.profile.callbacks?.[0];
   if (!cb) return start(s);
+  if (cb.kind === "wl" || cb.kind === "delay") return serviceCallback(s, cb);
   s.outSlots = cb.outSlots as Slots;
   s.outbound = { date: cb.outDate, pnr: cb.pnr } as Booking;
   s.passengers = cb.passengers;
@@ -564,7 +604,7 @@ function help(s: Session): Turn {
     : s.step === "pax_age" ? "help_age"
     : s.step === "id_aadhaar" ? "aadhaar_help"
     : s.step === "id_otp" ? "otp_ask"
-    : ["readback", "pax_saved_q", "digilocker_q", "alt", "tatkal_q", "returning_q", "resume_q", "id_confirm", "wl_q"].includes(s.step) ? "help_yesno"
+    : ["readback", "pax_saved_q", "digilocker_q", "alt", "tatkal_q", "returning_q", "resume_q", "id_confirm", "wl_q", "route_confirm"].includes(s.step) ? "help_yesno"
     : null;
   if (s.step === "collect" && !s.slots.to && s.lowConf >= 2) {
     const c = homeCities(s);
@@ -591,6 +631,7 @@ export function reprompt(s: Session): Turn {
     case "returning_q": case "resume_q": return start({ ...s, step: "greet" } as Session);
     case "pref": return say(s, "ask_pref");
     case "return_q": return say(s, "return_ask");
+    case "route_confirm": return say(s, "route_confirm", { from: placeLabel(s.slots.from, s.lang), to: placeLabel(s.slots.to, s.lang) });
     case "change_confirm": return say(s, "confirm_change", { what: s.pendingChange ? changeWords(s, s.pendingChange.upd) : "" });
     case "cls": return say(s, "ask_class");
     case "berth": return say(s, "ask_berth");
@@ -647,6 +688,28 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         return say(s, "id_no");
       }
       if (p.to || p.from) { mergeSlots(s, p); s.step = "collect"; s.kyc = undefined; return nextQuestion(s); }
+      return null;
+    }
+    case "route_confirm": {
+      const sl = s.slots;
+      if ((p.to || p.from || p.nearby) && p.intent !== "yes") {
+        // A correction instead of a yes: "no, Lucknow". Apply it and confirm the new route.
+        if (p.nearby) return offerNearby(s, p.nearby);
+        if (p.to) sl.to = p.to;
+        if (p.from) sl.from = p.from;
+        if (sl.from && sl.from === sl.to) sl.to = undefined;
+        s.chosen = undefined; s.options = []; s.alts = [];
+        if (sl.from && sl.to) await ensureRoute(sl.from, sl.to);
+        s.step = "collect";
+        return nextQuestion(s);
+      }
+      if (p.intent === "yes" || p.intent === "anyone") {
+        s.routeOk = `${sl.from}>${sl.to}`;
+        mergeSlots(s, { ...p, to: undefined, from: undefined });
+        s.step = "collect";
+        return nextQuestion(s);
+      }
+      if (p.intent === "no") { sl.from = undefined; sl.to = undefined; s.routeOk = undefined; s.step = "collect"; return say(s, "route_redo"); }
       return null;
     }
     case "return_q": {
@@ -755,6 +818,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       const lr = s.profile.lastRoute!;
       if (p.intent === "yes" || (p.date && !p.to)) {
         s.slots.from = lr.from; s.slots.to = lr.to;
+        s.routeOk = `${lr.from}>${lr.to}`; // they just heard the whole route and said yes
         if (p.pax) s.slots.pax = p.pax;
         if (p.date) s.slots.date = p.date;
         if (p.lower) s.slots.lower = true;
@@ -767,7 +831,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
     }
     case "resume_q": {
       const pend = s.profile.pending as { step: Step };
-      if (p.intent === "yes") { s.profile.pending = undefined; saveProfile(s.profile); s.step = pend.step === "pref" ? "pref" : "collect"; report("Resumed half-finished booking", "mock"); feat(s, "resume", "Caller said yes; continued the half-finished booking."); return s.step === "pref" ? say(s, "ask_pref") : nextQuestion(s); }
+      if (p.intent === "yes") { s.profile.pending = undefined; saveProfile(s.profile); s.step = pend.step === "pref" ? "pref" : "collect"; report("Resumed half-finished booking", "mock"); feat(s, "resume", "Caller said yes; continued the half-finished booking."); s.routeOk = `${s.slots.from}>${s.slots.to}`; return s.step === "pref" ? say(s, "ask_pref") : nextQuestion(s); }
       if (p.intent === "no") { s.profile.pending = undefined; saveProfile(s.profile); s.slots = {}; s.step = "collect"; return nextQuestion(s); }
       s.profile.pending = undefined; s.slots = {}; s.step = "collect";
       return route(s, p, input);
@@ -1038,6 +1102,12 @@ function nextQuestion(s: Session): Turn {
   if (!sl.to && !sl.from) return say(s, "ask_route");
   if (!sl.to) return say(s, "ask_to");
   if (!sl.from) return say(s, "ask_from");
+  // Both stations are known: say them back and wait for a yes, so a wrong station never becomes a ticket.
+  if (s.routeOk !== `${sl.from}>${sl.to}`) {
+    s.step = "route_confirm";
+    feat(s, "verify", "Repeated the route and asked for a yes, so a wrong station never becomes a ticket.");
+    return say(s, "route_confirm", { from: placeLabel(sl.from, s.lang), to: placeLabel(sl.to, s.lang) });
+  }
   if (!sl.date) return say(s, "ask_date");
   if (!sl.pax) return say(s, "ask_pax");
   if (!sl.cls) { s.step = "cls"; return say(s, "ask_class"); }
@@ -1409,6 +1479,7 @@ function doCancel(s: Session): Turn {
   saveProfile(s.profile);
   s.booking = b;
   s.step = "booked";
+  b.refund = (b.refund ?? 0) + c.refund; b.refundAt = Date.now(); // so a later "where is my refund?" has an answer
   report("Cancelled", "mock", `${c.names.join(", ")}, refund ₹${c.refund}`);
   crm(s, "cancel", `Cancelled ${c.names.map((n) => n.split(" ")[0]).join(", ")} on PNR ${c.pnr}, refund ₹${c.refund}`);
   return say(s, "wa_cancelled", { refund: c.refund });

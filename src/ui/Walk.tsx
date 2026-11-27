@@ -28,10 +28,11 @@ const rise = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, ex
 // ---- saved audio: spoken once with the Sarvam voice and stored as files, so the page never calls a model ----
 let clip: HTMLAudioElement | null = null;
 function stopClip() { if (clip) { clip.pause(); clip = null; } }
-function playClip(id: string) {
+function playClip(id: string, onEnd?: () => void) {
   stopClip();
   const a = new Audio(`/audio/welcome/${id}.mp3`);
   clip = a;
+  if (onEnd) a.onended = onEnd;
   void a.play().catch(() => { /* blocked or missing: stay silent */ });
 }
 
@@ -62,22 +63,22 @@ function Rail({ items, side }: { items: typeof LEFT; side: "left" | "right" }) {
 // ---- the highlighted language card: whole sentences in one language, and mixes, each in its own typeface ----
 type Ex = { name: string; words: [string, L][]; heard: string[] };
 const EXAMPLES: Ex[] = [
-  { name: "English", words: [["Two", "en"], ["tickets", "en"], ["to", "en"], ["Patna", "en"], ["for", "en"], ["tomorrow", "en"], ["night", "en"]], heard: ["To Patna", "2 tickets", "Tomorrow", "Night"] },
-  { name: "Tamil + English", words: [["எனக்கு", "ta"], ["Chennai", "en"], ["போகணும்,", "ta"], ["night", "en"], ["train", "en"]], heard: ["To Chennai", "Night train"] },
-  { name: "Gujarati", words: [["મારે", "gu"], ["આવતીકાલે", "gu"], ["અમદાવાદ", "gu"], ["જવું", "gu"], ["છે", "gu"]], heard: ["To Ahmedabad", "Tomorrow"] },
-  { name: "Hindi + English", words: [["मुझे", "hi"], ["Delhi", "en"], ["से", "hi"], ["Patna", "en"], ["जाना", "hi"], ["है,", "hi"], ["kal", "hi"]], heard: ["From Delhi", "To Patna", "Tomorrow"] },
-  { name: "Punjabi", words: [["ਮੈਨੂੰ", "pa"], ["ਕੱਲ੍ਹ", "pa"], ["ਅੰਮ੍ਰਿਤਸਰ", "pa"], ["ਜਾਣਾ", "pa"], ["ਹੈ", "pa"]], heard: ["To Amritsar", "Tomorrow"] },
-  { name: "Bengali + English", words: [["আমি", "bn"], ["Kolkata", "en"], ["থেকে", "bn"], ["Patna", "en"], ["যাব,", "bn"], ["two", "en"], ["people", "en"]], heard: ["Kolkata → Patna", "2 people"] },
-  { name: "Marathi", words: [["मला", "mr"], ["उद्या", "mr"], ["पुण्याला", "mr"], ["जायचं", "mr"], ["आहे", "mr"]], heard: ["To Pune", "Tomorrow"] },
-  { name: "Telugu + English", words: [["నాకు", "te"], ["Hyderabad", "en"], ["వెళ్ళాలి,", "te"], ["morning", "en"], ["train", "en"]], heard: ["To Hyderabad", "Morning train"] },
+  { name: "English", words: ["I", "need", "two", "tickets", "to", "Patna", "for", "tomorrow", "night."].map((w) => [w, "en"] as [string, L]), heard: ["To Patna", "2 tickets", "Tomorrow", "Night"] },
+  { name: "Tamil + English", words: [["எனக்கு", "ta"], ["நாளைக்கு", "ta"], ["Chennai", "en"], ["போகணும்,", "ta"], ["night", "en"], ["train", "en"], ["இருக்கா?", "ta"]], heard: ["To Chennai", "Tomorrow", "Night train"] },
+  { name: "Gujarati", words: ["મારે", "આવતીકાલે", "અમદાવાદ", "જવું", "છે,", "બે", "ટિકિટ", "જોઈએ", "છે."].map((w) => [w, "gu"] as [string, L]), heard: ["To Ahmedabad", "Tomorrow", "2 tickets"] },
+  { name: "Hindi + English", words: [["मुझे", "hi"], ["Delhi", "en"], ["से", "hi"], ["Patna", "en"], ["जाना", "hi"], ["है,", "hi"], ["कल", "hi"], ["की", "hi"], ["ticket", "en"], ["चाहिए।", "hi"]], heard: ["From Delhi", "To Patna", "Tomorrow"] },
+  { name: "Punjabi", words: ["ਮੈਨੂੰ", "ਕੱਲ੍ਹ", "ਅੰਮ੍ਰਿਤਸਰ", "ਜਾਣਾ", "ਹੈ,", "ਇੱਕ", "ਟਿਕਟ", "ਚਾਹੀਦੀ", "ਹੈ।"].map((w) => [w, "pa"] as [string, L]), heard: ["To Amritsar", "Tomorrow", "1 ticket"] },
+  { name: "Bengali + English", words: [["আমি", "bn"], ["Kolkata", "en"], ["থেকে", "bn"], ["Patna", "en"], ["যেতে", "bn"], ["চাই,", "bn"], ["আমরা", "bn"], ["two", "en"], ["people।", "en"]], heard: ["Kolkata → Patna", "2 people"] },
+  { name: "Marathi", words: ["मला", "उद्या", "पुण्याला", "जायचं", "आहे,", "एक", "तिकीट", "हवं", "आहे."].map((w) => [w, "mr"] as [string, L]), heard: ["To Pune", "Tomorrow", "1 ticket"] },
+  { name: "Telugu + English", words: [["నాకు", "te"], ["రేపు", "te"], ["Hyderabad", "en"], ["వెళ్ళాలి,", "te"], ["morning", "en"], ["train", "en"], ["కావాలి.", "te"]], heard: ["To Hyderabad", "Tomorrow", "Morning train"] },
 ];
 
 function Showcase({ sound }: { sound: boolean }) {
   const [i, setI] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.6 });
-  useEffect(() => { if (sound && inView) playClip(`sc-${i}`); }, [sound, inView, i]);
-  useEffect(() => { const id = setInterval(() => setI((n) => (n + 1) % EXAMPLES.length), 4200); return () => clearInterval(id); }, []);
+  useEffect(() => { if (sound && inView) playClip(`sc-${i}`, () => setTimeout(() => setI((n) => (n + 1) % EXAMPLES.length), 900)); }, [sound, inView, i]);
+  useEffect(() => { if (sound) return; const id = setInterval(() => setI((n) => (n + 1) % EXAMPLES.length), 5600); return () => clearInterval(id); }, [sound]);
   const ex = EXAMPLES[i];
   return (
     <div className="showcase" ref={ref} aria-label="Speak in any language, or mix them">
@@ -103,20 +104,26 @@ function Showcase({ sound }: { sound: boolean }) {
 }
 
 // ---- first screen: someone speaks, and the route, the people and the day are picked out of it ----
-const HERO_SAYS = ["Two of us, Delhi to Patna, tomorrow", "हम दो लोग, दिल्ली से पटना, कल", "நாங்கள் இருவர், டெல்லி to பாட்னா, நாளை"];
+const HERO_SAYS: { t: string; l: L }[] = [
+  { t: "We are two people, and we want to go from Delhi to Patna tomorrow.", l: "en" },
+  { t: "हम दो लोग हैं और हमें कल दिल्ली से पटना जाना है।", l: "hi" },
+  { t: "நாங்கள் இரண்டு பேர், நாளை டெல்லியிலிருந்து பாட்னா போக வேண்டும்.", l: "ta" },
+  { t: "ਅਸੀਂ ਦੋ ਜਣੇ ਹਾਂ, ਸਾਨੂੰ ਕੱਲ੍ਹ ਦਿੱਲੀ ਤੋਂ ਪਟਨਾ ਜਾਣਾ ਹੈ।", l: "pa" },
+];
 function HeroCall({ sound }: { sound: boolean }) {
   const [i, setI] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.6 });
-  useEffect(() => { if (sound && inView) playClip(`hero-${i}`); }, [sound, inView, i]);
-  useEffect(() => { const id = setInterval(() => setI((n) => (n + 1) % HERO_SAYS.length), 4200); return () => clearInterval(id); }, []);
+  // Muted: the sentence changes every few seconds. With sound on, it waits for the spoken sentence to finish, then moves on.
+  useEffect(() => { if (sound && inView) playClip(`hero-${i}`, () => setTimeout(() => setI((n) => (n + 1) % HERO_SAYS.length), 800)); }, [sound, inView, i]);
+  useEffect(() => { if (sound) return; const id = setInterval(() => setI((n) => (n + 1) % HERO_SAYS.length), 5200); return () => clearInterval(id); }, [sound]);
   return (
     <div className="hero-call" ref={ref} aria-hidden>
       <div className="hc-row">
         <span className="hc-mic"><i /><i /></span>
         <div className="hc-bars">{Array.from({ length: 22 }, (_, k) => <b key={k} style={{ animationDelay: `${(k % 7) * 0.11}s` }} />)}</div>
       </div>
-      <div key={i} className="hc-say">{HERO_SAYS[i]}</div>
+      <div key={i} className={`hc-say f-${HERO_SAYS[i].l}`}>{HERO_SAYS[i].t}</div>
       <div key={"c" + i} className="hc-chips">
         {["From Delhi", "To Patna", "2 people", "Tomorrow"].map((t, k) => (
           <span key={t} style={{ animationDelay: `${0.9 + k * 0.28}s` }}>{t}</span>
@@ -134,12 +141,13 @@ function BookVisual() {
       <div className="bk-row r2"><span>To</span><b>Patna</b></div>
       <div className="bk-row r3"><span>Travelling</span><b><em>Anita Rao</em><em>Dev Rao</em></b></div>
       <div className="bk-row r4"><span>On</span><b>12 Nov, night</b></div>
+      <div className="bk-check r4"><i>✓</i> Route repeated back, you said yes</div>
       <div className="bk-ok r5"><i>✓</i> Confirmed · Coach S3, seats 25, 26</div>
     </div>
   );
 }
 const STOPS: { n: number; title: string; line: string; visual: React.ReactNode }[] = [
-  { n: 1, title: "Book", line: "It asks who, where and when. You just answer.", visual: <BookVisual /> },
+  { n: 1, title: "Book", line: "It asks who, where and when, and checks it back with you.", visual: <BookVisual /> },
   { n: 2, title: "Check status", line: "Is it confirmed? Which seat?", visual: <div className="pv pv-status"><strong>PNR 4046 8310</strong><p><u>Anita · S3 · 25</u><s>✓</s></p><p><u>Dev · S3 · 26</u><s className="d2">✓</s></p></div> },
   { n: 3, title: "Track your train", line: "Where is it now, which platform.", visual: <div className="pv pv-track"><div className="tl"><span /><i /></div><em>On time · Platform 8</em></div> },
   { n: 4, title: "Cancel or change", line: "One passenger, or all. Refund said first.", visual: <div className="pv pv-cancel"><p><u>Dev Rao</u><s /></p><span className="refund">Refund ₹830</span></div> },

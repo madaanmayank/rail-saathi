@@ -21,6 +21,8 @@ export interface Booking {
   total: number;
   passengers: BookedPassenger[];
   createdAt: number;
+  refund?: number; // total refunded so far, and when it started
+  refundAt?: number;
 }
 export interface Profile {
   phone: string;
@@ -36,7 +38,7 @@ export interface Profile {
   callbacks?: Callback[]; // calls Rail Saathi will make, e.g. "after you arrive, help with the return"
 }
 export interface Callback {
-  id: string; kind: "return"; due: string; pnr: string; outDate: string;
+  id: string; kind: "return" | "wl" | "delay"; due: string; pnr: string; outDate: string;
   outSlots: { from?: string; to?: string; pax?: number; cls?: string; berth?: string; lower?: boolean };
   passengers: Passenger[];
 }
@@ -51,6 +53,9 @@ export const DEMO_NUMBERS = [
   { phone: "98350 00002", label: "Booking left halfway" },
   { phone: "98350 00003", label: "Ticket help" },
   { phone: "98350 00004", label: "Return call" },
+  { phone: "98350 00005", label: "Waitlist call" },
+  { phone: "98350 00006", label: "Delay call" },
+  { phone: "98350 00008", label: "Refund" },
   { phone: "98100 00003", label: "New caller, Delhi" },
   { phone: "98300 00004", label: "New caller, Kolkata" },
   { phone: "98400 00005", label: "New caller, Chennai" },
@@ -123,6 +128,53 @@ function seed(): Record<string, Profile> {
           { name: "Rina Devi", age: 33, gender: "F", verified: true },
         ],
       }],
+    },
+    "9835000005": {
+      phone: "9835000005", name: "Kavita", lang: "hi", pin: "1234",
+      lastRoute: { from: "delhi", to: "patna" },
+      crm: [{ at: Date.UTC(2026, 9, 22, 8, 10), kind: "booking", text: "Ticket booked on the waitlist, PNR 5120938476" }],
+      passengers: [{ name: "Kavita Singh", age: 41, gender: "F", verified: true }, { name: "Arjun Singh", age: 12, gender: "M", verified: true }],
+      bookings: [{
+        pnr: "5120938476", trainNumber: "12394", trainName: "Sampoorna Kranti Express", date: "2026-11-04", from: "NDLS", to: "PNBE", bookFrom: "NDLS", bookTo: "PNBE",
+        depMin: 17 * 60 + 15, arrMin: 8 * 60 + 5, cls: "SL", quota: "GN", farePer: 595, total: 1190, createdAt: Date.UTC(2026, 9, 22),
+        passengers: [
+          { name: "Kavita Singh", age: 41, gender: "F", status: "WL 12", coach: "", berth: 0, berthType: "" },
+          { name: "Arjun Singh", age: 12, gender: "M", status: "WL 13", coach: "", berth: 0, berthType: "" },
+        ],
+      } as unknown as Booking],
+      tatkalJobs: [],
+      callbacks: [{ id: "cb-wl", kind: "wl", due: "2026-10-25T09:00:00", pnr: "5120938476", outDate: "2026-11-04", outSlots: {}, passengers: [] }],
+    },
+    "9835000006": {
+      phone: "9835000006", name: "Imran", lang: "hi", pin: "1234",
+      lastRoute: { from: "delhi", to: "lucknow" },
+      crm: [{ at: Date.UTC(2026, 9, 21, 10, 0), kind: "booking", text: "Ticket booked, PNR 6671203948, ₹1010, 1 passenger" }],
+      passengers: [{ name: "Imran Khan", age: 34, gender: "M", verified: true }],
+      bookings: [{
+        pnr: "6671203948", trainNumber: "12004", trainName: "Lucknow Shatabdi Express", date: "2026-10-25", from: "NDLS", to: "LKO", bookFrom: "NDLS", bookTo: "LKO",
+        depMin: 17 * 60 + 30, arrMin: 23 * 60 + 55, cls: "CC", quota: "GN", farePer: 1010, total: 1010, createdAt: Date.UTC(2026, 9, 21),
+        passengers: [{ name: "Imran Khan", age: 34, gender: "M", status: "CNF", coach: "C1", berth: 14, berthType: "" }],
+      } as unknown as Booking],
+      tatkalJobs: [],
+      callbacks: [{ id: "cb-delay", kind: "delay", due: "2026-10-25T15:00:00", pnr: "6671203948", outDate: "2026-10-25", outSlots: {}, passengers: [] }],
+    },
+    "9835000008": {
+      phone: "9835000008", name: "Ravi", lang: "hi", pin: "1234",
+      lastRoute: { from: "delhi", to: "patna" },
+      crm: [
+        { at: Date.UTC(2026, 9, 23, 12, 5), kind: "cancel", text: "Cancelled Dev on PNR 8830194627, refund ₹830" },
+        { at: Date.UTC(2026, 9, 19, 9, 0), kind: "booking", text: "Ticket booked, PNR 8830194627, ₹1660, 2 passengers" },
+      ],
+      passengers: [{ name: "Ravi Rao", age: 39, gender: "M", verified: true }, { name: "Dev Rao", age: 9, gender: "M", verified: true }],
+      bookings: [{
+        pnr: "8830194627", trainNumber: "12394", trainName: "Sampoorna Kranti Express", date: "2026-11-02", from: "NDLS", to: "PNBE", bookFrom: "NDLS", bookTo: "PNBE",
+        depMin: 17 * 60 + 15, arrMin: 8 * 60 + 5, cls: "SL", quota: "GN", farePer: 830, total: 1660, createdAt: Date.UTC(2026, 9, 19), refund: 830, refundAt: Date.UTC(2026, 9, 23),
+        passengers: [
+          { name: "Ravi Rao", age: 39, gender: "M", status: "CNF", coach: "S4", berth: 31, berthType: "LB" },
+          { name: "Dev Rao", age: 9, gender: "M", status: "CAN", coach: "", berth: 0, berthType: "", cancelled: true },
+        ],
+      } as unknown as Booking],
+      tatkalJobs: [],
     },
     "9835000002": {
       phone: "9835000002", name: "Sunil", lang: "bho", pin: "1234",

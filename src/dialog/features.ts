@@ -1,7 +1,7 @@
 // What Rail Saathi does for the caller, named so a viewer can see each one fire during a call.
 export type FeatureId =
   | "language" | "identity" | "remember" | "resume" | "understand" | "change" | "home"
-  | "nearby" | "dates" | "otherclass" | "tatkal" | "waitlist" | "passengers" | "digilocker" | "upi" | "whatsapp" | "service" | "proximity" | "names" | "seat" | "decision" | "return";
+  | "nearby" | "dates" | "otherclass" | "tatkal" | "waitlist" | "passengers" | "digilocker" | "upi" | "whatsapp" | "service" | "proximity" | "names" | "seat" | "decision" | "return" | "verify";
 
 export const FEATURES: { id: FeatureId; title: string; what: string }[] = [
   { id: "language", title: "Speaks your language", what: "Starts in the language of the number's region, then switches to the language the caller speaks." },
@@ -18,6 +18,7 @@ export const FEATURES: { id: FeatureId; title: string; what: string }[] = [
   { id: "tatkal", title: "Tatkal reminder", what: "Calls back just before Tatkal opens, with the refund rule said upfront." },
   { id: "waitlist", title: "Waitlist in plain words", what: "Says the chance of confirmation in words, no codes like WL 81." },
   { id: "passengers", title: "Saved passengers", what: "Pick family by name (\"Maa aur main\"), no spelling out names and ages again." },
+  { id: "verify", title: "Checks before booking", what: "Repeats the route to confirm, reads everything back before payment, confirms the IRCTC account." },
   { id: "return", title: "Return journey", what: "Asks about the way back after booking, or calls them after they arrive." },
   { id: "decision", title: "Helps you decide", what: "Recommends the best option with a reason, steers to a confirmed seat." },
   { id: "seat", title: "Class and berth, asked", what: "Sleeper or AC, lower or upper berth: asked and honoured, not assumed." },
