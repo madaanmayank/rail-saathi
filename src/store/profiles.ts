@@ -32,6 +32,7 @@ export interface Profile {
   bookings: Booking[];
   pending?: unknown; // a saved, half-finished session
   tatkalJobs: { train: string; date: string; at: string }[];
+  crm?: { at: number; kind: string; text: string }[]; // the customer record: what happened on each call
   callbacks?: Callback[]; // calls Rail Saathi will make, e.g. "after you arrive, help with the return"
 }
 export interface Callback {
@@ -57,6 +58,11 @@ function seed(): Record<string, Profile> {
     "9835000001": {
       phone: "9835000001", name: "Ramesh", lang: "hi", pin: "1234",
       lastRoute: { from: "delhi", to: "patna" },
+      crm: [
+        { at: Date.UTC(2026, 9, 20, 9, 40), kind: "booking", text: "Ticket booked, PNR 4521876309, ₹1190, 2 passengers" },
+        { at: Date.UTC(2026, 9, 20, 9, 38), kind: "irctc", text: "IRCTC account confirmed by OTP" },
+        { at: Date.UTC(2026, 9, 20, 9, 31), kind: "call", text: "First call, from this number" },
+      ],
       passengers: [
         { name: "Ramesh Kumar", age: 38, gender: "M", verified: true },
         { name: "Sunita Devi", age: 34, gender: "F", verified: true },
@@ -75,6 +81,10 @@ function seed(): Record<string, Profile> {
     "9835000003": {
       phone: "9835000003", name: "Meena", lang: "hi", pin: "1234",
       lastRoute: { from: "delhi", to: "lucknow" },
+      crm: [
+        { at: Date.UTC(2026, 9, 18, 14, 5), kind: "booking", text: "Ticket booked, PNR 6128403957, ₹2020, 2 passengers" },
+        { at: Date.UTC(2026, 9, 18, 14, 3), kind: "irctc", text: "IRCTC account confirmed by OTP" },
+      ],
       passengers: [
         { name: "Meena Devi", age: 41, gender: "F", verified: true },
         { name: "Rohit Kumar", age: 17, gender: "M", verified: true },
@@ -92,6 +102,10 @@ function seed(): Record<string, Profile> {
     "9835000004": {
       phone: "9835000004", name: "Anil", lang: "hi", pin: "1234",
       lastRoute: { from: "delhi", to: "patna" },
+      crm: [
+        { at: Date.UTC(2026, 9, 17, 11, 20), kind: "callback", text: "Return-journey call scheduled: after arrival in Patna" },
+        { at: Date.UTC(2026, 9, 17, 11, 18), kind: "booking", text: "Ticket booked, PNR 7340182956, ₹1200, 2 passengers" },
+      ],
       passengers: [
         { name: "Anil Kumar", age: 36, gender: "M", verified: true },
         { name: "Rina Devi", age: 33, gender: "F", verified: true },

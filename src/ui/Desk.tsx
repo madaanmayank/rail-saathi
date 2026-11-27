@@ -6,7 +6,7 @@ import { classLabel, dateLabel, placeLabel, seatColour, type Session, type Step 
 import { hhmm, type Option } from "@/engine/rail";
 import { FEATURES, type FeatureId } from "@/dialog/features";
 
-const SECTIONS = ["Identity", "Trip", "Train", "Passengers", "Payment", "Ticket"] as const;
+const SECTIONS = ["IRCTC account", "Trip", "Train", "Passengers", "Payment", "Ticket"] as const;
 
 export function stageOf(step: Step): number {
   if (step.startsWith("id_")) return 0;
@@ -93,7 +93,7 @@ export default function Desk({ c }: { c: Conversation }) {
             <span>Pick a case, then watch or call.</span>
           </div>
         )}
-        {SECTIONS.map((name, i) => (
+        {s && s.task === "service" ? <ServiceView s={s} /> : SECTIONS.map((name, i) => (
           <section key={name} className={`sec ${state(i)}`}>
             <header>
               <span className="num">{state(i) === "done" ? "✓" : i + 1}</span>
@@ -103,6 +103,7 @@ export default function Desk({ c }: { c: Conversation }) {
             {s && state(i) !== "todo" && <div className="sec-body">{renderSection(i, s, c)}</div>}
           </section>
         ))}
+        {s && <CrmCard s={s} />}
       </div>
     </div>
   );
@@ -112,12 +113,12 @@ function renderSection(i: number, s: Session, c: Conversation) {
   const live = !c.speaking;
   if (i === 0) {
     const me = s.profile.passengers.find((p) => p.verified);
-    if (!s.kyc && !me) return <motion.p className="muted" {...fade}>Skipped. A general ticket doesn't need Aadhaar.</motion.p>;
+    if (!s.kyc && !me) return <motion.p className="muted" {...fade}>Confirmed once, just before payment.</motion.p>;
     const who = s.kyc ?? me!;
     const otpDone = !["id_confirm", "id_otp"].includes(s.step);
     return (
       <div className="grid3">
-        <Field label="Aadhaar linked to this number" value={`${who.name}${s.kyc ? ` · XXXX ${s.kyc.last4}` : ""}`} />
+        <Field label="IRCTC account for this number" value={who.name} />
         <Field label="Caller confirmed" value={s.step === "id_confirm" ? "" : "Yes"} live={s.step === "id_confirm"} />
         <Field label="OTP" value={s.step === "id_confirm" ? "" : otpDone ? "Verified" : "SMS sent"} live={s.step === "id_otp"} />
       </div>
@@ -215,5 +216,79 @@ function renderSection(i: number, s: Session, c: Conversation) {
       <div><span>Sent</span><b>Ticket and voice note on WhatsApp</b></div>
       {s.callbackAt && <div><span>Return call</span><b>{s.callbackAt}</b></div>}
     </motion.div>
+  );
+}
+
+// For status, train location and cancel: the ticket as the record holds it, updated as the caller asks.
+function ServiceView({ s }: { s: Session }) {
+  const b = s.booking ?? s.profile.bookings.find((x) => x.passengers.some((p) => !p.cancelled)) ?? s.profile.bookings[0];
+  const last = [...s.crm].reverse().find((n) => ["status", "location", "cancel"].includes(n.kind));
+  const label = last?.kind === "cancel" ? "Cancellation" : last?.kind === "location" ? "Train location" : "Ticket status";
+  if (!b) return <div className="desk-empty"><b>No ticket on this number.</b><span>Nothing to look up.</span></div>;
+  return (
+    <motion.section className="sec now" {...fade}>
+      <header>
+        <span className="num">✓</span><b>{label}</b><span className="sec-state">{last ? "Record updated" : "Looking up"}</span>
+      </header>
+      <div className="sec-body">
+        <div className="ticketrow">
+          <div><span>PNR</span><b>{b.pnr}</b></div>
+          <div><span>Train</span><b>{b.trainNumber} {b.trainName}</b></div>
+          <div><span>Journey</span><b>{placeLabel(b.from, "en")} → {placeLabel(b.to, "en")}</b></div>
+          <div><span>Departs</span><b>{dateLabel(b.date, "en")}, {hhmm(b.depMin)}</b></div>
+        </div>
+        <div className="paxlist" style={{ marginTop: 10 }}>
+          {b.passengers.map((p, k) => (
+            <motion.div key={p.name + k} className="prow" {...fade}>
+              <b>{p.name}</b>
+              <span>{p.status === "CNF" ? `Coach ${p.coach}, seat ${p.berth}` : p.status === "CAN" ? "Cancelled" : p.status}</span>
+              <span className={`chip ${p.cancelled ? "red" : p.status === "CNF" ? "green" : "yellow"}`}><i />{p.cancelled ? "Cancelled" : p.status === "CNF" ? "Confirmed" : p.status}</span>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </motion.section>
+  );
+}
+
+// The customer record: who this is, and what happened, newest first. Notes from this call are marked.
+function CrmCard({ s }: { s: Session }) {
+  const notes = s.profile.crm ?? [];
+  const mine = new Set(s.crm.map((n) => n.at));
+  const verified = s.idVerified || s.profile.passengers.some((p) => p.verified && !s.passengers.includes(p));
+  return (
+    <section className="crm">
+      <header><b>Customer record</b><span>{s.crm.length ? "Updated this call" : notes.length ? "History" : "New customer"}</span></header>
+      <div className="crm-who">
+        <div><span>Customer</span><b>{s.profile.name ?? "New caller"}</b></div>
+        <div><span>Number</span><b>{s.phone.replace(/(\d{5})(\d{5})/, "$1 $2")}</b></div>
+        <div><span>IRCTC account</span><b>{verified ? "Confirmed" : "Not yet"}</b></div>
+        <div><span>Tickets</span><b>{s.profile.bookings.length}</b></div>
+      </div>
+      {s.profile.bookings.length > 0 && (
+        <div className="crm-hist">
+          <span>Tickets on record</span>
+          {s.profile.bookings.slice(0, 3).map((b) => {
+            const live = b.passengers.filter((p) => !p.cancelled);
+            return (
+              <div key={b.pnr} className={`crm-t ${s.booking?.pnr === b.pnr && s.task === "service" ? "cur" : ""}`}>
+                <b>{placeLabel(b.from, "en")} → {placeLabel(b.to, "en")}</b>
+                <small>{dateLabel(b.date, "en")} · PNR {b.pnr}</small>
+                <i className={live.length ? "ok" : "no"}>{live.length ? (live.length < b.passengers.length ? "Part cancelled" : "Active") : "Cancelled"}</i>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <ol className="crm-log">
+        {notes.slice(0, 6).map((n) => (
+          <motion.li key={n.at + n.kind} {...fade}>
+            <time>{Date.now() - n.at < 43200000 ? new Date(n.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : new Date(n.at).toLocaleDateString([], { day: "numeric", month: "short" })}</time>
+            <span>{n.text}</span>
+            {mine.has(n.at) && <em>This call</em>}
+          </motion.li>
+        ))}
+      </ol>
+    </section>
   );
 }

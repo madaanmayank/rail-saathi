@@ -15,7 +15,7 @@ import { resetNumber } from "@/store/profiles";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
 const STAGES = [
-  { title: "Identity", text: "One Aadhaar OTP, only on the first call. Spoken or typed." },
+  { title: "IRCTC account", text: "Confirmed with one OTP, before payment, only on the first call." },
   { title: "Trip", text: "Where to, from where, when, how many, class and berth. One question at a time." },
   { title: "Train", text: "Up to three trains, marked sure, maybe or unlikely. Finds another station if full." },
   { title: "Passengers", text: "Saved family, or names said aloud and read back." },

@@ -60,12 +60,15 @@ export interface Session {
   paxBase?: number;
   recMode?: "best" | "none"; // the options were presented as a recommendation, not a plain list
   showAll?: boolean;
+  task?: "service"; // the call is about an existing ticket (status, location, cancel), not a new booking
+  crm: { at: number; kind: string; text: string }[]; // notes written to the customer record during this call
   outbound?: Booking; // the trip just booked (or the one a callback is about), for the return journey
   outSlots?: Slots;
   returnDone?: boolean;
+  returnAsked?: boolean;
   callbackAt?: string; // when we will call after they arrive
   pendingChange?: { upd: Slots; back: Step }; // a change of trip heard mid-call, waiting for a yes
-  idVerified?: boolean; // the caller's Aadhaar was confirmed on this call
+  idVerified?: boolean; // the caller's IRCTC account was confirmed on this call
   afterId?: "pay"; // what to do once identity is confirmed
   regionPlace?: string;
   relations: NonNullable<Parsed["relations"]>;
@@ -87,7 +90,7 @@ export function newSession(phoneRaw: string, device: "feature" | "smart", lang?:
   return {
     phone: profile.phone, device, lang: lang ?? profile.lang ?? reg.lang, region: reg.region, profile, step: "greet",
     slots: {}, options: [], allOptions: [], alts: [], altIndex: 0, passengers: [], lowConf: 0, silences: 0, pinTries: 0, wa: [],
-    lastSay: [], log: [], features: {}, slow: false, otpTries: 0, relations: [],
+    lastSay: [], log: [], features: {}, crm: [], slow: false, otpTries: 0, relations: [],
   };
 }
 
@@ -175,6 +178,7 @@ function startInner(s: Session): Turn {
   const p = s.profile;
   report("Caller recognised", "mock", p.name ? `Returning caller, ${LANGS[s.lang].name}` : `New caller, ${s.region}, ${LANGS[s.lang].name}`);
   feat(s, "language", `Started in ${LANGS[s.lang].name}: the number is from ${s.region}.`);
+  crm(s, "call", p.name ? `Call from ${p.name}, recognised by number` : "Call from a new number");
   if (p.pending && p.name) {
     feat(s, "resume", `Last call ended halfway. Offered to continue the trip to ${placeLabel((p.pending as { slots: Slots }).slots.to, "en")}.`);
     const pend = p.pending as { step: Step; slots: Slots };
@@ -202,7 +206,7 @@ function startInner(s: Session): Turn {
   const hello = t(s.lang, "intro");
   const linked = s.phone.replace(/\D/g, "").padEnd(12, "7").slice(0, 12);
   s.kyc = { ...ekyc(s, linked), last4: linked.slice(-4) };
-  report("Aadhaar linked to number", "mock", `${s.kyc.name}, XXXX ${s.kyc.last4} (confirmed before payment)`);
+  report("IRCTC account found for this number", "mock", `${s.kyc.name} (confirmed before payment)`);
   return { say: [hello] };
 }
 
@@ -224,6 +228,14 @@ function ekyc(s: Session, aadhaar: string): Passenger {
   const first = ["Ramesh Kumar", "Suresh Yadav", "Vinod Paswan", "Mohammad Irfan", "Raju Mandal", "Arun Das"][Number(aadhaar.slice(-1)) % 6];
   const female = /Devi|Bai/.test(first);
   return { name: first, age: 25 + (Number(aadhaar.slice(-3)) % 40), gender: female ? "F" : "M", verified: true, lower: false, ...(pool ? {} : {}) };
+}
+
+// Writes a note to the customer record: kept on the profile, so the next call (and the booking window) shows it.
+function crm(s: Session, kind: string, text: string) {
+  const note = { at: Date.now(), kind, text };
+  s.crm.push(note);
+  s.profile.crm = [note, ...(s.profile.crm ?? [])].slice(0, 40);
+  saveProfile(s.profile);
 }
 
 function say(s: Session, key: StringKey, vars: Record<string, string | number> = {}): Turn {
@@ -314,6 +326,12 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
     if (!o) return join(say(s, "price_later"), reprompt(s));
     return join(say(s, "price_info", { train: spokenTrain(o, s.lang), fare: o.fare }), reprompt(s));
   }
+  // The return question is optional: "I don't know", noise or anything else that is not a date, a call request or a question
+  // simply skips it. It is never asked twice.
+  if (s.step === "return_q" && !p.reply && !["status", "cancel", "where", "price", "repeat", "slow", "wait", "stop", "human", "lang"].includes(p.intent)) {
+    const r = await route(s, p, input);
+    if (r) return r;
+  }
   // Questions, small talk and mishearings: Claude answers in the caller's words and asks the current question again.
   if (p.reply && ["question", "chat", "noise", "dontknow", "unknown"].includes(p.intent)) {
     report(p.intent === "noise" ? "Didn't catch that" : "Answered in own words", "live", p.intent);
@@ -323,6 +341,11 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   }
   if (p.intent === "dontknow") return help(s);
   if (p.intent === "noise" || p.intent === "question" || p.intent === "chat") return join(say(s, "repeat"), reprompt(s));
+  // A caller who was asking about a ticket now wants a new one: clear the ticket view; the old one stays in the record's history.
+  if (s.task === "service" && (p.intent === "book" || p.to || p.from || p.nearby) && ["collect", "booked", "returning_q", "ended"].includes(s.step)) {
+    s.task = undefined; s.booking = undefined; s.chosen = undefined; s.options = []; s.passengers = []; s.cancelTarget = undefined;
+    crm(s, "booking_start", "New booking started; the earlier ticket stays in history");
+  }
   const changed = await tripChange(s, p);
   if (changed) return changed;
   const serviceAsked = p.intent === "status" || p.intent === "cancel" || p.intent === "where";
@@ -473,6 +496,7 @@ function scheduleReturnCall(s: Session): Turn {
   s.step = "booked";
   feat(s, "return", `Call scheduled for ${s.callbackAt}: we ring them at the destination and offer the return.`);
   report("Callback scheduled", "mock", `Return help, ${s.callbackAt}`);
+  crm(s, "callback", `Return-journey call scheduled: ${s.callbackAt}`);
   return say(s, "cb_set", { place: placeLabel(o.to, s.lang), when });
 }
 
@@ -488,6 +512,7 @@ export function startCallback(s: Session): Turn {
   saveProfile(s.profile);
   feat(s, "return", "We called them after they reached, and offered help with the return journey.");
   report("Outbound call", "mock", "Return journey callback");
+  crm(s, "outbound", "Rail Saathi called after arrival to help with the return journey");
   const turn = say(s, "cb_hello", { name: s.profile.name ?? "", place: placeLabel(s.outSlots.to, s.lang) });
   turn.say = turn.say.map((x) => localNames(x, s.lang));
   return turn;
@@ -554,6 +579,7 @@ function help(s: Session): Turn {
 }
 
 function handoff(s: Session): Turn {
+  crm(s, "handoff", "Passed to a person with the conversation so far");
   s.step = "handoff";
   report("Handed to a person", "mock", "Transcript sent to support console");
   return { say: [t(s.lang, "handoff")], end: true };
@@ -615,7 +641,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       if (p.intent === "yes") return sendOtp(s, false);
       if (p.intent === "no") {
         s.kyc = undefined;
-        feat(s, "identity", "Caller said the Aadhaar isn't theirs; carried on without it. Asked only once.");
+        feat(s, "identity", "Caller said the IRCTC account isn't theirs; carried on without it. Asked only once.");
         if (s.afterId === "pay") { s.afterId = undefined; s.idVerified = true; return join(say(s, "id_no"), startPayment(s)); }
         s.step = "collect";
         return say(s, "id_no");
@@ -632,9 +658,11 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         return startReturn(s, p.date);
       }
       if (wantsCall) return scheduleReturnCall(s);
-      if (p.intent === "no") { s.step = "booked"; return say(s, "return_no"); }
-      if (p.intent === "yes") return say(s, "ask_return_date");
-      return null;
+      if (p.intent === "yes" && !s.returnAsked) { s.returnAsked = true; return say(s, "ask_return_date"); }
+      // The return is optional: one "no", or anything that is not a date or a call request, and we leave it. Never asked twice.
+      s.step = "booked";
+      crm(s, "return", "Return journey: caller skipped");
+      return say(s, "return_no");
     }
     case "change_confirm": {
       const pc = s.pendingChange;
@@ -890,7 +918,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         if (s.kyc && !knownCaller) {
           s.afterId = "pay";
           s.step = "id_confirm";
-          feat(s, "identity", "Asked once, just before payment: the Aadhaar linked to this number, confirmed with one OTP.");
+          feat(s, "identity", "Asked once, just before payment: the IRCTC account linked to this number, confirmed with one OTP.");
           return join(say(s, "id_before_pay"), say(s, "id_found", { name: s.kyc.name, last4: s.kyc.last4.split("").join(" ") }));
         }
         return startPayment(s);
@@ -935,9 +963,9 @@ const REL_HI: Record<string, string> = { maa: "माँ", papa: "पापा",
 
 function sendOtp(s: Session, resend: boolean): Turn {
   s.otp = String(100000 + Math.floor(Math.random() * 900000));
-  s.sms = { text: `UIDAI: ${s.otp} is your Aadhaar OTP for Rail Saathi. Do not share it. (demo)`, at: Date.now() };
+  s.sms = { text: `IRCTC: ${s.otp} is your OTP to log in and book tickets. Do not share it. (demo)`, at: Date.now() };
   s.step = "id_otp";
-  report(resend ? "OTP sent again" : "Aadhaar OTP sent", "mock", "UIDAI e-KYC is simulated");
+  report(resend ? "OTP sent again" : "IRCTC account OTP sent", "mock", "IRCTC login is simulated");
   return say(s, resend ? "otp_resent" : "otp_ask");
 }
 
@@ -958,8 +986,9 @@ function keypad(s: Session, d: string, channel: Channel): Turn | Promise<Turn> {
       s.afterId = undefined;
       s.profile.passengers = s.passengers.length ? s.passengers.map((x) => ({ ...x, verified: x.verified ?? false })) : [me];
       saveProfile(s.profile);
-      feat(s, "identity", "Confirmed once with the SMS OTP (spoken or typed). Next calls from this number skip this.");
-      report("Aadhaar verified by OTP", "mock", `${me.name}, ${me.age} (mock accepts any 6 digits)`);
+      feat(s, "identity", "IRCTC account confirmed once with the SMS OTP (spoken or typed). Next calls from this number skip this.");
+      crm(s, "irctc", "IRCTC account confirmed by OTP");
+      report("IRCTC account confirmed by OTP", "mock", `${me.name}, ${me.age} (mock accepts any 6 digits)`);
       return join(say(s, "id_done", { name: me.name.split(" ")[0] }), startPayment(s));
     }
     s.passengers = [];
@@ -967,7 +996,7 @@ function keypad(s: Session, d: string, channel: Channel): Turn | Promise<Turn> {
     s.step = "collect";
     saveProfile(s.profile);
     feat(s, "identity", "Confirmed once with the SMS OTP (spoken or typed). Next calls from this number skip this.");
-  report("Aadhaar verified by OTP", "mock", `${me.name}, ${me.age} (mock accepts any 6 digits)`);
+  report("IRCTC account confirmed by OTP", "mock", `${me.name}, ${me.age} (mock accepts any 6 digits)`);
     return join(say(s, "id_done", { name: me.name.split(" ")[0] }), say(s, "id_ready"));
   }
   if (s.step === "id_pin1") { if (d.length !== 4) return say(s, "pin_new"); s.pinDraft = d; s.step = "id_pin2"; return say(s, "pin_again"); }
@@ -1139,7 +1168,7 @@ function startPassengers(s: Session): Turn {
   const everyoneElseNamed = s.relations.length === n - 1;
   if (s.kyc && !s.passengers.length && (everyoneElseNamed || (n === 1 && !s.relations.length))) {
     s.passengers = [{ name: s.kyc.name, age: s.kyc.age, gender: s.kyc.gender, verified: true, lower: !!s.slots.lower && n === 1 }];
-    feat(s, "identity", "Used the confirmed Aadhaar details for the caller's own seat, nothing to say again.");
+    feat(s, "identity", "Used the confirmed account details for the caller's own seat, nothing to say again.");
     if (s.passengers.length >= n) return readback(s);
   }
   s.paxBase = s.passengers.length;
@@ -1245,7 +1274,7 @@ function allocate(o: Option, pax: Passenger[], want?: string): BookedPassenger[]
 
 export function paymentDone(s: Session, ok: boolean): Turn {
   if (s.step !== "paying") return { say: [] };
-  if (!ok) { report("Payment failed", "mock", "New link sent"); return say(s, "pay_failed"); }
+  if (!ok) { report("Payment failed", "mock", "New link sent"); crm(s, "payment", "UPI payment failed, new request sent, seat held"); return say(s, "pay_failed"); }
   const o = s.chosen!;
   const passengers = allocate(o, s.passengers, s.slots.berth);
   const b: Booking = {
@@ -1263,24 +1292,31 @@ export function paymentDone(s: Session, ok: boolean): Turn {
   saveProfile(prof);
   report("Payment received", "mock", `₹${b.total}`);
   report("Ticket booked", "mock", `PNR ${b.pnr}`);
+  crm(s, "booking", `Ticket booked, PNR ${b.pnr}, ₹${b.total}, ${b.passengers.length} passenger${b.passengers.length > 1 ? "s" : ""}`);
   wa(s, "bot", t(s.lang, "wa_ticket"), "ticket");
   wa(s, "bot", t(s.lang, "wa_howto"), "voice", true);
   report("Ticket sent on WhatsApp", "mock");
   feat(s, "whatsapp", "Ticket and a voice note sent on WhatsApp.");
   s.step = "booked";
   const st = b.passengers[0]?.status ?? "";
-  const line = st === "CNF" ? t(s.lang, "booked_cnf", { coach: b.passengers[0].coach })
-    : st.startsWith("RAC") ? t(s.lang, "booked_rac")
-    : t(s.lang, "booked_wl", { chance: o.avail.chance >= 0.6 ? (s.lang === "en" ? "good" : "अच्छी") : (s.lang === "en" ? "low" : "कम") });
-  // The journey is booked: ask about the way back, once. Either a date now, or we call after they arrive.
+  // Say which ticket they got first: train, date, time, PNR and each person's seat. Only then, the optional return question.
+  const k = s.lang === "en" ? "en" : "hi";
+  const seatWord = (p: BookedPassenger) => (p.status === "CNF"
+    ? `${p.name.split(" ")[0]}: ${k === "en" ? `coach ${p.coach}, seat ${p.berth}` : `कोच ${p.coach}, सीट ${p.berth}`}${BERTH_WORDS[k][p.berthType] ? ", " + BERTH_WORDS[k][p.berthType] : ""}`
+    : `${p.name.split(" ")[0]}: ${p.status}`);
+  const head = t(s.lang, "tk_head", { train: spokenTrain(o, s.lang), date: dateLabel(o.date, s.lang), time: spokenTime(b.depMin, s.lang), pnr: b.pnr.split("").join(" ") });
+  const lines = st === "CNF"
+    ? [t(s.lang, "tk_ok"), head, b.passengers.map(seatWord).join("; ") + ".", t(s.lang, "tk_sent")]
+    : [st.startsWith("RAC") ? t(s.lang, "booked_rac") : t(s.lang, "booked_wl", { chance: o.avail.chance >= 0.6 ? (s.lang === "en" ? "good" : "अच्छी") : (s.lang === "en" ? "low" : "कम") }), head];
   if (!s.returnDone && s.slots.from && s.slots.to) {
     s.outbound = b;
     s.outSlots = { ...s.slots };
+    s.returnAsked = false;
     s.step = "return_q";
-    feat(s, "return", "Asked about the return right after booking: a date now, or a call from us after they arrive.");
-    return { say: [line, t(s.lang, "return_ask")], end: false };
+    feat(s, "return", "Optional: asked about the way back after reading out the ticket. A date, a call from us after arrival, or no.");
+    return { say: [...lines, t(s.lang, "return_ask")].map((x) => localNames(x, s.lang)), end: false };
   }
-  return { say: [line], end: false };
+  return { say: lines.map((x) => localNames(x, s.lang)), end: false };
 }
 
 function spaced(p: string): string { return p.replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3"); }
@@ -1289,7 +1325,7 @@ export function berthSummary(b: Booking): string {
 }
 
 export function silence(s: Session): Turn {
-  if (["ended", "handoff", "booked", "digilocker_wait"].includes(s.step)) return { say: [] };
+  if (["ended", "handoff", "booked", "return_q", "digilocker_wait"].includes(s.step)) return { say: [] };
   if (s.step === "paying") return say(s, "pay_reminder");
   s.silences += 1;
   if (s.silences === 1) return say(s, "silence");
@@ -1336,10 +1372,14 @@ function waService(s: Session, p: Parsed, text: string): Turn {
   if (p.intent === "status") {
     const st = b.passengers.filter((x) => !x.cancelled).map((x) => `${x.name.split(" ")[0]} ${x.status === "CNF" ? (s.lang === "en" ? `coach ${x.coach}, seat ${x.berth}` : `कोच ${x.coach}, सीट ${x.berth}`) : x.status}`).join(", ");
     report("PNR status", "mock", b.pnr);
+    s.task = "service";
+    crm(s, "status", `Status checked, PNR ${b.pnr}: ${b.passengers.filter((x) => !x.cancelled).map((x) => `${x.name.split(" ")[0]} ${x.status === "CNF" ? "confirmed" : x.status}`).join(", ")}`);
     return say(s, "wa_status", { pnr: b.pnr.split("").join(" "), status: st, time: spokenTime(b.depMin, s.lang), from: placeLabel(b.from, s.lang) });
   }
   if (p.intent === "where") {
     report("Running status", "mock", b.trainNumber);
+    s.task = "service";
+    crm(s, "location", `Train location asked, ${b.trainName}: on time`);
     const pf = 1 + (Number(b.trainNumber) % 9);
     if (s.lang === "en") return { say: [`${b.trainName} is on time. It leaves ${placeLabel(b.from, "en")} at ${hhmm(b.depMin)} from platform ${pf}.`] };
     const name = s.lang === "hi" || s.lang === "bho" || s.lang === "mr" ? toDevanagari(b.trainName) : b.trainName;
@@ -1357,6 +1397,7 @@ function waService(s: Session, p: Parsed, text: string): Turn {
   const targets = named.length ? named : live;
   const refund = refundFor(b, targets.length);
   s.cancelTarget = { pnr: b.pnr, names: targets.map((x) => x.name), refund };
+  s.task = "service"; s.booking = b;
   s.step = "wa_cancel_q";
   return say(s, "wa_cancel_q", { who: targets.map((x) => x.name.split(" ")[0]).join(", "), refund });
 }
@@ -1369,6 +1410,7 @@ function doCancel(s: Session): Turn {
   s.booking = b;
   s.step = "booked";
   report("Cancelled", "mock", `${c.names.join(", ")}, refund ₹${c.refund}`);
+  crm(s, "cancel", `Cancelled ${c.names.map((n) => n.split(" ")[0]).join(", ")} on PNR ${c.pnr}, refund ₹${c.refund}`);
   return say(s, "wa_cancelled", { refund: c.refund });
 }
 

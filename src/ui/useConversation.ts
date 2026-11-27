@@ -119,7 +119,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   const armSilence = () => {
     if (silenceTimer.current) clearTimeout(silenceTimer.current);
     const s = sRef.current;
-    if (!s || !alive.current || ["paying", "digilocker_wait", "ended", "handoff", "booked"].includes(s.step)) return;
+    if (!s || !alive.current || ["paying", "digilocker_wait", "ended", "handoff", "booked", "return_q"].includes(s.step)) return;
     silenceTimer.current = setTimeout(() => {
       if (!alive.current || busyRef.current || line?.speaking || nudged.current) return;
       nudged.current = true;

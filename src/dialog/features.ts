@@ -5,7 +5,7 @@ export type FeatureId =
 
 export const FEATURES: { id: FeatureId; title: string; what: string }[] = [
   { id: "language", title: "Speaks your language", what: "Starts in the language of the number's region, then switches to the language the caller speaks." },
-  { id: "identity", title: "Identity, only once", what: "Aadhaar linked to the number is confirmed with one OTP on the first call. Later calls skip it." },
+  { id: "identity", title: "IRCTC account, once", what: "The IRCTC account linked to the number is confirmed with one OTP, before payment. Later calls skip it." },
   { id: "remember", title: "Remembers the caller", what: "Known by phone number: last route and saved passengers, so a repeat trip is one question." },
   { id: "resume", title: "Picks up where you left", what: "If the call drops or the caller hangs up, the next call or WhatsApp resumes the same booking." },
   { id: "understand", title: "Understands messy speech", what: "Mixed languages, everything in one sentence, mishearings and side questions, answered in plain words." },
