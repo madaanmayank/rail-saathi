@@ -141,6 +141,12 @@ function trainLabel(o: Option): string {
 
 // ---------- greeting ----------
 export function start(s: Session): Turn {
+  const turn = startInner(s);
+  turn.say = turn.say.map((x) => localNames(x, s.lang));
+  return turn;
+}
+
+function startInner(s: Session): Turn {
   const p = s.profile;
   report("Caller recognised", "mock", p.name ? `Returning caller, ${LANGS[s.lang].name}` : `New caller, ${s.region}, ${LANGS[s.lang].name}`);
   if (p.pending && p.name) {
@@ -186,7 +192,18 @@ function ekyc(s: Session, aadhaar: string): Passenger {
 }
 
 function say(s: Session, key: StringKey, vars: Record<string, string | number> = {}): Turn {
-  return { say: [t(s.lang, key, vars)] };
+  return { say: [localNames(t(s.lang, key, vars), s.lang)] };
+}
+
+// Names are stored in English letters; Hindi callers should see and hear them in Devanagari.
+const NAME_HI: Record<string, string> = {
+  ramesh: "रमेश", sunita: "सुनीता", kamla: "कमला", sunil: "सुनील", mohan: "मोहन", geeta: "गीता", shanti: "शांति", arjun: "अर्जुन", pooja: "पूजा",
+  suresh: "सुरेश", rekha: "रेखा", mohammad: "मोहम्मद", irfan: "इरफ़ान", lakshmi: "लक्ष्मी", arun: "अरुण", vinod: "विनोद", raju: "राजू",
+  kumar: "कुमार", devi: "देवी", yadav: "यादव", lal: "लाल", das: "दास", paswan: "पासवान", mandal: "मंडल", kumari: "कुमारी", bai: "बाई",
+};
+export function localNames(text: string, lang: Lang): string {
+  if (lang !== "hi" && lang !== "bho" && lang !== "mr") return text;
+  return text.replace(/\b[A-Z][a-z]+\b/g, (w) => NAME_HI[w.toLowerCase()] ?? w);
 }
 function join(...turns: Turn[]): Turn {
   return { say: turns.flatMap((x) => x.say), end: turns.some((x) => x.end) };
@@ -214,6 +231,7 @@ export interface UserInput { text?: string; digits?: string; confidence?: number
 
 export async function handle(s: Session, input: UserInput, channel: Channel): Promise<Turn> {
   const turn = await handleInner(s, input, channel);
+  turn.say = turn.say.map((x) => localNames(x, s.lang));
   if (turn.say.length) s.lastSay = turn.say;
   return turn;
 }

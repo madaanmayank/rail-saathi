@@ -1,27 +1,28 @@
-// The whole product on one phone: a call with Rail Saathi, one question at a time,
-// with a picture of the current step so anyone can follow without reading.
-import { AnimatePresence, motion } from "framer-motion";
+// The demo: product story and steps on the left (English, for judges),
+// an iPhone 17 Pro on the right running the call (caller's language only).
+import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { useConversation, type Conversation } from "./useConversation";
-import { berthSummary, classLabel, dateLabel, journeyCard, placeLabel, seatColour, spokenTime, type Session, type Step } from "@/dialog/engine";
+import { berthSummary, classLabel, dateLabel, journeyCard, localNames, placeLabel, seatColour, spokenTime, spokenTrain, type Session, type Step } from "@/dialog/engine";
 import { hhmm, type Option } from "@/engine/rail";
 import { DEMO_NUMBERS } from "@/store/profiles";
-import { LANGS } from "@/lang/languages";
+import { LANGS, type Lang } from "@/lang/languages";
+import { ui } from "@/lang/ui";
 import { SCENARIOS, useScenario } from "./Scenario";
 import { setNoise } from "@/voice/speech";
 import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
 const STAGES = [
-  { icon: "🪪", hi: "पहचान", en: "Identity" },
-  { icon: "📍", hi: "यात्रा", en: "Trip" },
-  { icon: "🚆", hi: "ट्रेन", en: "Train" },
-  { icon: "👨‍👩‍👧", hi: "यात्री", en: "Passengers" },
-  { icon: "💰", hi: "पैसा", en: "Payment" },
-  { icon: "🎫", hi: "टिकट", en: "Ticket" },
+  { title: "Identity", text: "Aadhaar OTP and a PIN, once. The OTP is typed, never spoken." },
+  { title: "Trip", text: "Where to, from where, when, how many. One question at a time." },
+  { title: "Train", text: "Up to three trains, marked sure, maybe or unlikely. Finds another station if full." },
+  { title: "Passengers", text: "Saved family, DigiLocker, or names said aloud and read back." },
+  { title: "Payment", text: "Everything read back, a yes, the PIN, then UPI or UPI 123PAY." },
+  { title: "Ticket", text: "Ticket and a voice note on WhatsApp. Status and cancel by voice later." },
 ];
 
-function stageOf(step: Step): number {
+export function stageOf(step: Step): number {
   if (step.startsWith("id_")) return 0;
   if (["options", "alt", "tatkal_q"].includes(step)) return 2;
   if (["pax_saved_q", "digilocker_q", "digilocker_wait", "pax_name", "pax_age", "pax_gender"].includes(step)) return 3;
@@ -32,39 +33,90 @@ function stageOf(step: Step): number {
 
 const NEED_LEN: Partial<Record<Step, number>> = { id_aadhaar: 12, id_otp: 6, id_pin1: 4, id_pin2: 4, pin: 4 };
 
-export function StepBar({ stage, active }: { stage: number; active: boolean }) {
+export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversation) => React.ReactNode; liveLabel: string }) {
+  const c = useConversation("call", "feature");
+  const sc = useScenario(c);
+  const s = c.session;
+  const stage = s ? stageOf(s.step) : -1;
+  const last = useRef(-1);
+  if (s && !["ended", "handoff"].includes(s.step)) last.current = stage;
+  if (!s) last.current = -1;
+
+  useEffect(() => { setNoise(c.noisy); return () => setNoise(false); }, [c.noisy]);
+
   return (
-    <ol className="stepbar" aria-label="Booking steps">
-      {STAGES.map((st, i) => (
-        <li key={st.en} className={!active ? "" : i < stage ? "done" : i === stage ? "now" : ""}>
-          <span className="ic" aria-hidden>{i < stage && active ? "✓" : st.icon}</span>
-          <span className="w">{st.hi}</span>
-          <span className="e">{st.en}</span>
-        </li>
-      ))}
-    </ol>
+    <main className="exp">
+      <section className="story">
+        <p className="eyebrow">Voice-first train booking</p>
+        <h1>Book a train ticket by talking.</h1>
+        <p className="sub">Any phone, ten Indian languages, no forms and no agent. About 17.5 crore tickets a year go through middlemen today. Rail Saathi does that job on a phone call.</p>
+        <ol className="steps">
+          {STAGES.map((st, i) => (
+            <li key={st.title} className={last.current < 0 ? "" : i < last.current ? "done" : i === last.current ? "now" : ""}>
+              <span className="dot">{last.current >= 0 && i < last.current ? "✓" : i + 1}</span>
+              <div>
+                <b>{st.title}</b>
+                <span>{st.text}</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="story-actions">
+          <ScenarioMenu onPlay={(x) => sc.play(x)} running={!!sc.running} />
+          <span className="live-pill">{liveLabel}</span>
+        </div>
+      </section>
+      <section className="device-col">
+        <IPhone>
+          <CallApp c={c} />
+        </IPhone>
+        <p className="device-note">Tap Call, then speak Hindi, Hinglish or another Indian language. Chrome works best.</p>
+      </section>
+      {drawer(c)}
+    </main>
   );
 }
 
-export default function PhoneDemo({ drawer }: { drawer: (c: Conversation, sc: ReturnType<typeof useScenario>) => React.ReactNode }) {
-  const c = useConversation("call", "feature");
-  const sc = useScenario(c);
+// ---------------- iPhone 17 Pro ----------------
+function IPhone({ children }: { children: React.ReactNode }) {
+  const [time, setTime] = useState(() => new Date());
+  useEffect(() => { const id = setInterval(() => setTime(new Date()), 30000); return () => clearInterval(id); }, []);
+  return (
+    <div className="iphone" aria-label="iPhone 17 Pro">
+      <span className="hw action" /><span className="hw volup" /><span className="hw voldn" /><span className="hw power" /><span className="hw camctl" />
+      <div className="iphone-glass">
+        <div className="statusbar">
+          <span className="clock">{time.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" })}</span>
+          <span className="island" />
+          <span className="sys">
+            <svg width="17" height="11" viewBox="0 0 17 11" aria-hidden><rect x="0" y="7" width="3" height="4" rx="1" /><rect x="4.5" y="5" width="3" height="6" rx="1" /><rect x="9" y="2.5" width="3" height="8.5" rx="1" /><rect x="13.5" y="0" width="3" height="11" rx="1" /></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11" aria-hidden><path d="M7.5 2.2c2.2 0 4.2.8 5.7 2.2l1.1-1.2A9.8 9.8 0 0 0 7.5.5 9.8 9.8 0 0 0 .7 3.2l1.1 1.2a8.2 8.2 0 0 1 5.7-2.2zm0 3.3c1.3 0 2.5.5 3.4 1.3l1.1-1.2a6.5 6.5 0 0 0-9 0L4.1 6.8c.9-.8 2.1-1.3 3.4-1.3zm0 3.3c.5 0 1 .2 1.3.5L7.5 11 6.2 9.3c.3-.3.8-.5 1.3-.5z" /></svg>
+            <span className="battery"><i /></span>
+          </span>
+        </div>
+        <div className="iphone-screen">{children}</div>
+        <span className="home-ind" />
+      </div>
+    </div>
+  );
+}
+
+// ---------------- the call app ----------------
+function CallApp({ c }: { c: Conversation }) {
+  const s = c.session;
+  const lang: Lang = s?.lang ?? "hi";
+  const T = ui(lang);
   const [phone, setPhone] = useState(DEMO_NUMBERS[2].phone);
   const [keys, setKeys] = useState(false);
   const [typing, setTyping] = useState(false);
   const [wa, setWa] = useState(false);
   const [buf, setBuf] = useState("");
   const [seconds, setSeconds] = useState(0);
-  const maxStage = useRef(0);
-  const s = c.session;
   const inCall = !!s && c.active;
-  const stage = s ? stageOf(s.step) : 0;
-  if (s && ["ended", "handoff"].includes(s.step)) { /* keep last stage */ } else maxStage.current = stage;
 
-  useEffect(() => { setNoise(c.noisy); return () => setNoise(false); }, [c.noisy]);
   useEffect(() => { if (!inCall) return; const id = setInterval(() => setSeconds((x) => x + 1), 1000); return () => clearInterval(id); }, [inCall]);
   useEffect(() => { setBuf(""); setKeys(!!(s && NEED_LEN[s.step])); }, [s?.step]);
-  useEffect(() => { if (s?.step === "booked" && sc.running?.acts.some((a) => "wa" in a) && !c.speaking) setWa(true); }, [s?.step, c.speaking]);
+  useEffect(() => { if (s?.step === "booked" && !c.speaking && s.wa.some((m) => m.from === "user")) setWa(true); }, [s?.wa.length, c.speaking]);
 
   const call = async (num = phone) => { setSeconds(0); setWa(false); setKeys(false); await c.begin(num); };
   const press = (k: string) => {
@@ -77,242 +129,243 @@ export default function PhoneDemo({ drawer }: { drawer: (c: Conversation, sc: Re
   };
   const lastBot = c.lines.filter((l) => l.who === "bot").slice(-1)[0];
   const lastUser = c.lines.filter((l) => l.who === "user").slice(-1)[0];
+  const state = c.listening ? T.listening : c.busy ? T.thinking : c.speaking ? T.speaking : "";
+
+  if (!s) return <Idle phone={phone} setPhone={setPhone} onCall={() => call()} />;
+  if (wa) return (
+    <div className="wa-wrap">
+      <WhatsApp c={c} compact />
+      <button className="wa-back" onClick={() => setWa(false)}>‹ {T.backToCall}</button>
+    </div>
+  );
 
   return (
-    <div className="demo">
-      <StepBar stage={maxStage.current} active={!!s} />
-      <div className="phone-wrap">
-        <div className="phone">
-          <div className="notch" />
-          <div className="screen">
-            {s?.sms && s.step === "id_otp" && (
-              <motion.div className="sms" initial={{ y: -60 }} animate={{ y: 0 }}>
-                <b>SMS · UIDAI</b>
-                <span>{s.sms.text}</span>
-              </motion.div>
-            )}
-            {!s ? (
-              <Idle phone={phone} setPhone={setPhone} onCall={() => call()} />
-            ) : wa ? (
-              <div className="wa-wrap">
-                <WhatsApp c={c} compact />
-                <button className="back" onClick={() => setWa(false)}>← कॉल</button>
-              </div>
-            ) : (
-              <>
-                <div className="callbar">
-                  <div>
-                    <div className="who">Rail Saathi</div>
-                    <div className="sub">{inCall ? `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")} · ${LANGS[s.lang].native}` : "कॉल खत्म · Call ended"}</div>
-                  </div>
-                  {c.noisy && <span className="noise">🔊 शोर</span>}
-                </div>
-                <div className="visual"><StageVisual c={c} s={s} buf={buf} /></div>
-                <div className="captions">
-                  {lastUser && <div className="you">आपने कहा: “{lastUser.text}”</div>}
-                  <motion.div key={lastBot?.id ?? 0} className="bot" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-                    {c.interim ? <span className="interim">{c.interim}</span> : lastBot?.text}
-                  </motion.div>
-                </div>
-                {keys && inCall && (
-                  <div className="keysheet">
-                    {NEED_LEN[s.step] && <div className="dots">{Array.from({ length: NEED_LEN[s.step]! }, (_, i) => <i key={i} className={i < buf.length ? "on" : ""} />)}</div>}
-                    <div className="grid">
-                      {["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✕"].map((k) => (
-                        <button key={k} onClick={() => (k === "⌫" ? setBuf(buf.slice(0, -1)) : k === "✕" ? setKeys(false) : press(k))}>{k}</button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {typing && inCall && <TypeLine onSend={(t) => { c.sendText(t); }} onClose={() => setTyping(false)} />}
-                <div className="controls-row">
-                  {inCall ? (
-                    <>
-                      <button className="round" aria-label="Keypad" onClick={() => setKeys(!keys)}><Keypad /></button>
-                      <button className={`talk ${c.listening ? "on" : ""}`} onClick={() => (c.listening ? c.stopListening() : c.startListening())}>
-                        <Mic size={26} />
-                        <span>{c.listening ? "सुन रहा हूँ…" : c.speaking ? "बोल रहा हूँ" : "बोलने के लिए दबाइए"}</span>
-                      </button>
-                      <button className="round" aria-label="Type instead" onClick={() => setTyping(!typing)}>Aa</button>
-                    </>
-                  ) : (
-                    <>
-                      <button className="talk green" onClick={() => call(s.phone)}><PhoneIcon size={22} /><span>फिर से कॉल करें</span></button>
-                      {s.wa.length > 0 && <button className="round" aria-label="WhatsApp" onClick={() => setWa(true)}><Chat /></button>}
-                    </>
-                  )}
-                </div>
-                {inCall && <button className="hangup" onClick={() => c.end()}>कॉल काटें</button>}
-              </>
+    <div className="callapp">
+      {s.sms && s.step === "id_otp" && (
+        <motion.div className="sms" initial={{ y: -80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
+          <div className="sms-h"><span className="sms-icon">✉</span><b>{T.sms}</b><span>now</span></div>
+          <span>{s.sms.text}</span>
+        </motion.div>
+      )}
+      <header className="call-head">
+        <div className="avatar">🚆</div>
+        <div className="call-id">
+          <b>{T.appName}</b>
+          <span>{inCall ? `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}` : T.callEnded}{c.noisy ? ` · ${T.noise}` : ""}</span>
+        </div>
+        <span className="lang-chip">{LANGS[lang].native}</span>
+      </header>
+
+      <div className="call-body"><StageVisual c={c} s={s} buf={buf} /></div>
+
+      <div className="call-caption">
+        {lastUser && <p className="you">{T.youSaid}: “{lastUser.text}”</p>}
+        <motion.p key={lastBot?.id ?? 0} className="bot" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+          {c.interim ? <span className="interim">{c.interim}</span> : lastBot?.text}
+        </motion.p>
+      </div>
+
+      {keys && inCall && (
+        <div className="keysheet">
+          {NEED_LEN[s.step] && <div className="pin-dots">{Array.from({ length: NEED_LEN[s.step]! }, (_, i) => <i key={i} className={i < buf.length ? "on" : ""} />)}</div>}
+          <div className="ios-keys">
+            {[["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"], ["", ""], ["0", "+"], ["⌫", ""]].map(([k, l], i) =>
+              k ? <button key={i} onClick={() => (k === "⌫" ? setBuf(buf.slice(0, -1)) : press(k))}><b>{k}</b>{l && <small>{l}</small>}</button> : <span key={i} />,
             )}
           </div>
         </div>
-        <div className="under">
-          <ScenarioMenu onPlay={(x) => { setWa(false); sc.play(x); }} running={!!sc.running} />
-        </div>
-      </div>
-      {drawer(c, sc)}
+      )}
+      {typing && inCall && <TypeLine placeholder={T.typeHere} send={T.send} onSend={(t) => c.sendText(t)} onClose={() => setTyping(false)} />}
+
+      <footer className="call-controls">
+        {inCall ? (
+          <>
+            <div className="ctrl-row">
+              <CtrlBtn label={T.keypad} active={keys} onClick={() => setKeys(!keys)}><Keypad size={22} /></CtrlBtn>
+              <button className={`speak ${c.listening ? "on" : ""}`} onClick={() => (c.listening ? c.stopListening() : c.startListening())} aria-label={T.talk}>
+                <Mic size={30} />
+              </button>
+              <CtrlBtn label={T.keyboard} active={typing} onClick={() => setTyping(!typing)}><span className="aa">Aa</span></CtrlBtn>
+            </div>
+            <div className="state-line">{state || T.talk}</div>
+            <button className="end" onClick={() => c.end()} aria-label={T.hangup}><PhoneIcon size={24} /></button>
+          </>
+        ) : (
+          <div className="ctrl-row">
+            <CtrlBtn label={T.callAgain} onClick={() => call(s.phone)} green><PhoneIcon size={22} /></CtrlBtn>
+            {s.wa.length > 0 && <CtrlBtn label={T.whatsapp} onClick={() => setWa(true)}><Chat size={22} /></CtrlBtn>}
+          </div>
+        )}
+      </footer>
     </div>
+  );
+}
+
+function CtrlBtn({ label, onClick, children, active, green }: { label: string; onClick: () => void; children: React.ReactNode; active?: boolean; green?: boolean }) {
+  return (
+    <button className={`ctrl ${active ? "active" : ""} ${green ? "green" : ""}`} onClick={onClick}>
+      <span className="ctrl-circle">{children}</span>
+      <span className="ctrl-label">{label}</span>
+    </button>
   );
 }
 
 function Idle({ phone, setPhone, onCall }: { phone: string; setPhone: (p: string) => void; onCall: () => void }) {
+  const T = ui("hi");
   return (
-    <div className="idle">
-      <div className="idle-top">
-        <div className="logo">🚆</div>
-        <h2>रेल साथी</h2>
-        <p>बोलकर ट्रेन टिकट। किसी भी फ़ोन से।</p>
-        <p className="en">Book a train ticket by talking. Any phone, your language.</p>
+    <div className="idle2">
+      <div className="idle-hero">
+        <div className="app-icon">🚆</div>
+        <h2>{T.appName}</h2>
+        <p>{T.tagline}</p>
       </div>
-      <div className="callers">
-        <span className="lbl">किसके फ़ोन से कॉल करें? · Call as</span>
-        {DEMO_NUMBERS.map((d) => (
+      <div className="idle-list">
+        <span className="list-h">{T.callAs}</span>
+        {DEMO_NUMBERS.map((d, i) => (
           <button key={d.phone} className={phone === d.phone ? "on" : ""} onClick={() => setPhone(d.phone)}>
-            <b>{d.label}</b><span>{d.phone}</span>
+            <span>{T.callers[i]}</span><small>{d.phone}</small>
           </button>
         ))}
       </div>
-      <button className="talk green big" onClick={onCall}><PhoneIcon size={24} /><span>कॉल करें · Call</span></button>
+      <button className="big-call" onClick={onCall}><PhoneIcon size={22} /> {T.call}</button>
     </div>
   );
 }
 
-function TypeLine({ onSend, onClose }: { onSend: (t: string) => void; onClose: () => void }) {
+function TypeLine({ placeholder, send, onSend, onClose }: { placeholder: string; send: string; onSend: (t: string) => void; onClose: () => void }) {
   const [v, setV] = useState("");
   return (
-    <form className="typeline" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { onSend(v); setV(""); } }}>
-      <input autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder="माइक नहीं? यहाँ लिखिए · Type here" />
-      <button type="submit">भेजें</button>
-      <button type="button" onClick={onClose} aria-label="Close">✕</button>
+    <form className="typeline2" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { onSend(v); setV(""); } }}>
+      <input autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} />
+      <button type="submit">{send}</button>
+      <button type="button" className="x" onClick={onClose} aria-label="Close">✕</button>
     </form>
   );
 }
 
-const COLOR_WORD = { green: "सीट पक्की मिलेगी", yellow: "शायद मिलेगी", red: "मुश्किल है" };
-const COLOR_EN = { green: "Seat sure", yellow: "Maybe", red: "Unlikely" };
-
-function TrainCard({ o, n, onPick, lang, note }: { o: Option; n: number; onPick?: () => void; lang: any; note?: string }) {
+// ---------------- what the screen shows at each step ----------------
+function TrainCard({ o, n, onPick, lang, note }: { o: Option; n: number; onPick?: () => void; lang: Lang; note?: string }) {
+  const T = ui(lang);
   const col = seatColour(o);
+  const word = col === "green" ? T.seatSure : col === "yellow" ? T.seatMaybe : T.seatHard;
   return (
-    <motion.button className={`tcard ${col}`} onClick={onPick} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: n * 0.08 }}>
-      {n > 0 && <span className="num">{n}</span>}
-      <span className="t-main">
-        <span className="t-time">{hhmm(o.depMin)}</span>
-        <span className="t-name">{o.train.name}</span>
-        {note && <span className="t-note">{note}</span>}
+    <motion.button className={`train ${col}`} onClick={onPick} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: n * 0.06 }}>
+      {n > 0 && <span className="n">{n}</span>}
+      <span className="tm">
+        <b>{hhmm(o.depMin)}</b>
+        <span>{spokenTrain(o, lang)}</span>
+        {note && <em>{note}</em>}
       </span>
-      <span className="t-side">
-        <span className={`seat ${col}`}>{COLOR_WORD[col]}<small>{COLOR_EN[col]}</small></span>
-        <span className="t-fare">₹{o.fare}</span>
+      <span className="tr">
+        <span className={`seat ${col}`}><i />{word}</span>
+        <b>₹{o.fare}</b>
       </span>
     </motion.button>
   );
 }
 
 function StageVisual({ c, s, buf }: { c: Conversation; s: Session; buf: string }) {
+  const T = ui(s.lang);
   const st = stageOf(s.step);
   const j = journeyCard(s);
-  if (s.step === "handoff") return <div className="big-msg">🧑‍💼<b>साथी से जोड़ रहे हैं</b><span>Connecting to a person</span></div>;
+  if (s.step === "handoff") return <div className="center-msg"><span>🧑‍💼</span><b>{T.connecting}</b></div>;
   if (st === 0) {
     const need = NEED_LEN[s.step] ?? 12;
-    const label = s.step === "id_aadhaar" ? "आधार नंबर · Aadhaar" : s.step === "id_otp" ? "SMS वाले 6 अंक · OTP" : s.step === "id_pin1" ? "नया पिन · New PIN" : "पिन दोबारा · PIN again";
+    const label = s.step === "id_aadhaar" ? T.aadhaar : s.step === "id_otp" ? T.otp : s.step === "id_pin1" ? T.newPin : T.pinAgain;
     return (
-      <div className="idcard">
-        <div className="id-head">🪪 {label}</div>
-        <div className="id-digits">{Array.from({ length: need }, (_, i) => <span key={i} className={i < buf.length ? "on" : ""}>{i < buf.length ? (s.step.startsWith("id_pin") ? "•" : buf[i]) : ""}</span>)}</div>
-        <div className="id-hint">कीपैड पर दबाइए · Use the keypad</div>
+      <div className="card id2">
+        <div className="card-h">{label}</div>
+        <div className={`digits n${need}`}>{Array.from({ length: need }, (_, i) => <span key={i} className={i < buf.length ? "on" : ""}>{i < buf.length ? (s.step.startsWith("id_pin") ? "•" : buf[i]) : ""}</span>)}</div>
+        <div className="card-f">{T.useKeypad}</div>
       </div>
     );
   }
   if (st === 1) {
     const ask = s.step === "pref" ? "pref" : !s.slots.to ? "to" : !s.slots.from ? "from" : !s.slots.date ? "date" : "pax";
+    const timeWord = j.time === "any" ? T.any : j.time ? (T as Record<string, any>)[j.time] : "";
     const tiles = [
-      { k: "to", icon: "📍", hi: "कहाँ जाना है", v: j.to },
-      { k: "from", icon: "🏠", hi: "कहाँ से", v: j.from },
-      { k: "date", icon: "📅", hi: "कब", v: j.date },
-      { k: "pax", icon: "👥", hi: "कितने लोग", v: j.pax ? `${j.pax}` : "" },
-      { k: "pref", icon: "🕘", hi: "कौन सा समय", v: j.time === "any" ? "कोई भी" : j.time === "night" ? "रात" : j.time === "morning" ? "सुबह" : j.time === "afternoon" ? "दोपहर" : j.time === "evening" ? "शाम" : "" },
+      { k: "to", label: T.to, v: j.to }, { k: "from", label: T.from, v: j.from },
+      { k: "date", label: T.when, v: j.date }, { k: "pax", label: T.people, v: j.pax ? String(j.pax) : "" },
+      { k: "pref", label: T.time, v: timeWord },
     ];
+    const choices = s.step === "region_pick" ? s.regionChoices : s.step === "confirm_place" ? s.placeCandidates : undefined;
     return (
-      <div className="tiles">
-        {s.step === "region_pick" && s.regionChoices && (
-          <div className="choices">{s.regionChoices.map((cid, i) => <button key={cid + i} onClick={() => c.sendDigits(String(i + 1))}><span className="num">{i + 1}</span>{placeLabel(cid, s.lang)}</button>)}</div>
-        )}
-        {s.step === "confirm_place" && s.placeCandidates && (
-          <div className="choices">{s.placeCandidates.map((cid, i) => <button key={cid} onClick={() => c.sendDigits(String(i + 1))}><span className="num">{i + 1}</span>{placeLabel(cid, s.lang)}</button>)}</div>
-        )}
-        {tiles.map((t) => (
-          <div key={t.k} className={`tile ${t.v ? "filled" : ""} ${ask === t.k && !t.v ? "asking" : ""}`}>
-            <span className="ti">{t.icon}</span>
-            <span className="tl">{t.hi}</span>
-            <AnimatePresence mode="popLayout">
-              {t.v ? <motion.b key={t.v} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>{t.v}</motion.b> : <span className="tq">?</span>}
-            </AnimatePresence>
-          </div>
-        ))}
-        {j.lower && <div className="tag">🛏️ नीचे की सीट · Lower berth</div>}
+      <div className="trip">
+        {choices && <div className="choices2">{choices.map((cid, i) => <button key={cid + i} onClick={() => c.sendDigits(String(i + 1))}><span className="n">{i + 1}</span>{placeLabel(cid, s.lang)}</button>)}</div>}
+        <div className="trip-grid">
+          {tiles.map((t) => (
+            <div key={t.k} className={`slot ${t.v ? "filled" : ""} ${ask === t.k && !t.v ? "asking" : ""} ${t.k === "pref" ? "wide" : ""}`}>
+              <span>{t.label}</span>
+              {t.v ? <motion.b key={t.v} initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>{t.v}</motion.b> : <i>?</i>}
+            </div>
+          ))}
+        </div>
+        {j.lower && <div className="note-chip">{T.lower}</div>}
       </div>
     );
   }
   if (st === 2) {
     if (s.step === "alt" && s.alts[s.altIndex]) {
       const a = s.alts[s.altIndex];
-      const note = a.reason === "nearby" ? `${placeLabel(a.to, s.lang)} पर उतरें` : a.reason === "further" ? `टिकट ${placeLabel(a.bookTo, s.lang)} तक` : a.reason === "earlier" ? `टिकट ${placeLabel(a.bookFrom, s.lang)} से` : a.reason === "otherdate" ? dateLabel(a.date, s.lang) : classLabel(a.cls);
+      const note = a.reason === "nearby" ? `${placeLabel(a.to, s.lang)} ${T.getOff}` : a.reason === "further" ? `${placeLabel(a.bookTo, s.lang)} ${T.ticketTill}` : a.reason === "earlier" ? `${placeLabel(a.bookFrom, s.lang)} ${T.ticketFrom}` : a.reason === "otherdate" ? dateLabel(a.date, s.lang) : classLabel(a.cls);
       return (
-        <div className="trains">
-          <div className="was"><TrainCard o={s.chosen!} n={0} lang={s.lang} /></div>
-          <div className="arrow-down">↓ दूसरा रास्ता · Another way</div>
-          <TrainCard o={a} n={0} lang={s.lang} note={note} onPick={() => c.sendText("हाँ")} />
+        <div className="trains2">
+          <div className="faded"><TrainCard o={s.chosen!} n={0} lang={s.lang} /></div>
+          <div className="alt-arrow">↓ {T.another}</div>
+          <TrainCard o={a} n={0} lang={s.lang} note={note} onPick={() => c.sendText(s.lang === "en" ? "yes" : "हाँ")} />
         </div>
       );
     }
-    if (s.step === "tatkal_q") return <div className="big-msg">⏰<b>कल सुबह तत्काल</b><span>Tatkal opens tomorrow. We'll call you 5 minutes before.</span></div>;
+    if (s.step === "tatkal_q") return <div className="center-msg"><span>⏰</span><b>{T.tatkalTitle}</b><small>{T.tatkalSub}</small></div>;
     return (
-      <div className="trains">
-        <div className="route">{j.from} → {j.to} · {j.date}</div>
+      <div className="trains2">
+        <div className="route-line">{j.from} → {j.to} · {j.date}</div>
         {s.options.map((o, i) => <TrainCard key={o.train.number + o.to} o={o} n={i + 1} lang={s.lang} onPick={() => c.sendDigits(String(i + 1))} />)}
       </div>
     );
   }
   if (st === 3) {
     return (
-      <div className="paxv">
-        <div className="route">{j.train}</div>
-        {s.step === "digilocker_wait" ? (
-          <div className="sheet">
-            <b>DigiLocker</b>
-            <span>परिवार के नाम आधार से भरें? · Fill family names from DigiLocker?</span>
-            <button className="okb" onClick={c.approveDigilocker}>हाँ, अनुमति दें · Allow</button>
+      <div className="pax2">
+        <div className="route-line">{s.chosen ? spokenTrain(s.chosen, s.lang) : ""}</div>
+        {s.step === "digilocker_wait" && (
+          <div className="sheet2">
+            <b>{T.digilocker}</b>
+            <span>{T.allowNames}</span>
+            <button onClick={c.approveDigilocker}>{T.allow}</button>
           </div>
-        ) : null}
+        )}
         {s.passengers.map((p, i) => (
-          <motion.div key={p.name + i} className="pax-row" initial={{ x: -10, opacity: 0 }} animate={{ x: 0, opacity: 1 }}>
-            <span>{p.gender === "F" ? "👩" : "👨"} {p.name}</span><span>{p.age} साल {p.lower ? "· 🛏️ नीचे" : ""} {p.verified ? "· ✓" : ""}</span>
+          <motion.div key={p.name + i} className="person" initial={{ x: -8, opacity: 0 }} animate={{ x: 0, opacity: 1 }}>
+            <span className="pa">{localNames(p.name, s.lang).charAt(0)}</span>
+            <span className="pn"><b>{localNames(p.name, s.lang)}</b><small>{p.age} {T.years}{p.lower ? ` · ${T.lower}` : ""}</small></span>
+            {p.verified && <span className="ok">✓</span>}
           </motion.div>
         ))}
-        {Array.from({ length: Math.max(0, (s.slots.pax ?? 1) - s.passengers.length) }, (_, i) => <div key={i} className="pax-row empty">👤 ?</div>)}
+        {Array.from({ length: Math.max(0, (s.slots.pax ?? 1) - s.passengers.length) }, (_, i) => <div key={i} className="person empty"><span className="pa">?</span></div>)}
       </div>
     );
   }
   if (st === 4) {
+    const total = (s.chosen?.fare ?? 0) * Math.max(1, s.passengers.length);
     return (
-      <div className="payv">
-        <div className="sum">
-          <div className="sum-route">{j.from} → {j.to}</div>
-          <div>{j.date} · {j.dep}</div>
-          <div>{j.train}</div>
-          <div>{s.passengers.length} यात्री · {s.passengers.map((p) => p.name.split(" ")[0]).join(", ")}</div>
-          <div className="sum-total">₹{(s.chosen?.fare ?? 0) * Math.max(1, s.passengers.length)}</div>
+      <div className="pay2">
+        <div className="card">
+          <div className="big-route">{j.from} → {j.to}</div>
+          <div className="muted">{j.date} · {s.chosen ? spokenTime(s.chosen.depMin, s.lang) : ""}</div>
+          <div className="muted">{s.chosen ? spokenTrain(s.chosen, s.lang) : ""}</div>
+          <div className="row-b"><span>{T.passengers}</span><b>{localNames(s.passengers.map((p) => p.name.split(" ")[0]).join(", "), s.lang)}</b></div>
+          <div className="row-b total"><span>{T.total}</span><b>₹{total}</b></div>
         </div>
-        {s.step === "pin" && <div className="id-hint">🔒 अपना 4 अंक का पिन कीपैड पर दबाइए · Press your PIN{["9835000001", "9835000002"].includes(s.phone) || !s.profile.passengers.some((p) => p.verified) ? " (demo 1234)" : ""}</div>}
+        {s.step === "pin" && <div className="hint">🔒 {T.pinHint}{["9835000001", "9835000002"].includes(s.phone) || !s.profile.passengers.some((p) => p.verified) ? ` · ${T.demoPin} 1234` : ""}</div>}
         {s.step === "paying" && (
-          <div className="sheet upi">
-            <b>UPI {s.device === "feature" ? "123PAY" : ""}</b>
-            <span>₹{(s.chosen?.fare ?? 0) * s.passengers.length} · Rail Saathi</span>
-            <button className="okb" onClick={() => c.pay(true)}>भुगतान करें · Pay</button>
-            <button className="nob" onClick={() => c.pay(false)}>फेल करें (टेस्ट)</button>
-          </div>
+          <motion.div className="sheet2 upi2" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+            <b>UPI{s.device === "feature" ? " 123PAY" : ""}</b>
+            <span className="amt">₹{total}</span>
+            <span>{T.payWith}</span>
+            <button onClick={() => c.pay(true)}>{T.pay}</button>
+            <button className="link" onClick={() => c.pay(false)}>{T.failTest}</button>
+          </motion.div>
         )}
       </div>
     );
@@ -321,16 +374,20 @@ function StageVisual({ c, s, buf }: { c: Conversation; s: Session; buf: string }
   if (!b) return null;
   const ok = b.passengers.some((p) => p.status === "CNF");
   return (
-    <div className="ticketv">
-      <motion.div className="ticket2" initial={{ y: 30, opacity: 0, rotate: -2 }} animate={{ y: 0, opacity: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 18 }}>
-        <div className="tk-head"><span>🎫 टिकट · Ticket</span><span className={`stamp2 ${ok ? "" : "wl"}`}>{ok ? "CNF" : b.passengers[0]?.status}</span></div>
-        <div className="tk-route">{placeLabel(b.from, s.lang)} → {placeLabel(b.to, s.lang)}</div>
-        <div className="tk-meta">{dateLabel(b.date, s.lang)} · {spokenTime(b.depMin, s.lang)}</div>
-        <div className="tk-meta">{b.trainNumber} {b.trainName}</div>
-        <div className="tk-seats">{berthSummary(b)}</div>
-        <div className="tk-pnr">PNR {b.pnr}</div>
+    <div className="tix">
+      <motion.div className="ticket3" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 20 }}>
+        <div className="t3-top">
+          <span>{T.ticket}</span>
+          <span className={`stamp3 ${ok ? "" : "wl"}`}>{ok ? "CNF" : b.passengers[0]?.status}</span>
+        </div>
+        <div className="t3-route">{placeLabel(b.from, s.lang)} → {placeLabel(b.to, s.lang)}</div>
+        <div className="muted">{dateLabel(b.date, s.lang)} · {spokenTime(b.depMin, s.lang)}</div>
+        <div className="muted">{b.trainNumber}</div>
+        <div className="t3-perf" />
+        <div className="t3-seats">{berthSummary(b)}</div>
+        <div className="t3-pnr">PNR {b.pnr}</div>
       </motion.div>
-      <div className="id-hint">✅ WhatsApp पर भेज दिया · Sent to WhatsApp</div>
+      <div className="hint ok">✓ {T.sentWa}</div>
     </div>
   );
 }
@@ -339,7 +396,7 @@ function ScenarioMenu({ onPlay, running }: { onPlay: (s: (typeof SCENARIOS)[numb
   const [open, setOpen] = useState(false);
   return (
     <div className="scen">
-      <button className="ghost" disabled={running} onClick={() => setOpen(!open)}><Play size={12} /> {running ? "डेमो चल रहा है…" : "तैयार कॉल चलाइए · Play a ready-made call"}</button>
+      <button className="btn-primary" disabled={running} onClick={() => setOpen(!open)}><Play size={13} /> {running ? "Demo call running…" : "Play a demo call"}</button>
       {open && !running && (
         <div className="scen-list">
           {SCENARIOS.map((x) => <button key={x.id} onClick={() => { setOpen(false); onPlay(x); }}>{x.title}</button>)}

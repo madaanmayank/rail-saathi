@@ -6,6 +6,7 @@ import type { Conversation, Line } from "./useConversation";
 import type { ServiceEvent } from "@/services/mode";
 import { Chat, Mic, Send } from "./icons";
 import { t } from "@/lang/strings";
+import { ui } from "@/lang/ui";
 
 const pop = { initial: { opacity: 0, y: 6, scale: 0.96 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { type: "spring", stiffness: 420, damping: 30 } };
 
@@ -202,9 +203,10 @@ export function WhatsApp({ c, compact }: { c: Conversation; compact?: boolean })
   if (!s) return null;
   const b = s.booking ?? s.profile.bookings[0];
   const chips = s.lang === "en" ? ["Is my ticket confirmed?", "Cancel one ticket", "Where is the train?"] : ["टिकट कन्फर्म हुआ?", "एक टिकट कैंसल करना है", "ट्रेन कहाँ है?"];
+  const T = ui(s.lang);
   return (
     <div style={{ display: "flex", flexDirection: "column", height: compact ? "100%" : 420, borderRadius: compact ? 0 : 14, overflow: "hidden", border: compact ? 0 : "1px solid var(--line)" }}>
-      <div className="wa-head"><Chat size={18} /> Rail Saathi · WhatsApp</div>
+      <div className="wa-head"><Chat size={18} /> {ui(s.lang).appName}</div>
       <div className="wa" ref={ref}>
         <div className="wa-msg">{t(s.lang, "wa_hello")}</div>
         {s.wa.map((m) => (
@@ -214,16 +216,16 @@ export function WhatsApp({ c, compact }: { c: Conversation; compact?: boolean })
               <div className="wa-ticket">
                 <div className="hd"><span>{b.trainNumber} {b.trainName}</span><span>PNR {b.pnr}</span></div>
                 <div className="bd">
-                  {placeLabel(b.from, "en")} → {placeLabel(b.to, "en")} · {dateLabel(b.date, "en")} · {hhmm(b.depMin)}<br />
+                  {placeLabel(b.from, s.lang)} → {placeLabel(b.to, s.lang)} · {dateLabel(b.date, s.lang)} · {hhmm(b.depMin)}<br />
                   {classLabel(b.cls)} · ₹{b.total}<br />
                   <b>{berthSummary(b)}</b>
-                  {b.bookTo !== b.to && <><br />Ticket till {placeLabel(b.bookTo, "en")}, get off at {placeLabel(b.to, "en")}</>}
+                  {b.bookTo !== b.to && <><br />{placeLabel(b.bookTo, s.lang)} {ui(s.lang).ticketTill}, {placeLabel(b.to, s.lang)} {ui(s.lang).getOff}</>}
                 </div>
               </div>
             ) : m.kind === "pay" ? (
-              <div><b>{m.text}</b><br /><span className="note">Pay with any UPI app (test)</span></div>
+              <div><b>{m.text}</b><br /><span className="note">{ui(s.lang).payWith}</span></div>
             ) : m.kind === "digilocker" ? (
-              <div><b>DigiLocker</b><br />Share names and Aadhaar status with Rail Saathi? <span className="note">(mock consent)</span></div>
+              <div><b>{ui(s.lang).digilocker}</b><br />{ui(s.lang).shareNames}</div>
             ) : (
               m.text
             )}
@@ -232,7 +234,7 @@ export function WhatsApp({ c, compact }: { c: Conversation; compact?: boolean })
       </div>
       {b && <div className="wa-chips">{chips.map((x) => <button key={x} onClick={() => c.waSend(x)}>{x}</button>)}</div>}
       <form className="wa-input" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { c.waSend(v); setV(""); } }}>
-        <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Voice note or message" aria-label="WhatsApp message" />
+        <input value={v} onChange={(e) => setV(e.target.value)} placeholder={T.typeHere} aria-label="WhatsApp message" />
         <button type="submit" aria-label="Send"><Send size={16} /></button>
       </form>
     </div>
