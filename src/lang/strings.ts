@@ -13,7 +13,7 @@ type Key =
   | "wa_hello" | "wa_which" | "st_maybe" | "st_hard" | "wait_ok" | "price_info" | "price_later" | "help_to" | "help_from" | "help_date" | "help_pax"
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
-  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
+  | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
 
 type Table = Partial<Record<Key, string>>;
 
@@ -72,6 +72,7 @@ const hi: Table = {
   ask_berth: "बर्थ कौन सी चाहिए? नीचे वाली, बीच वाली, ऊपर वाली, या कोई भी?",
   help_class: "स्लीपर सबसे सस्ता है। एसी में ठंडक और आराम रहता है, किराया ज़्यादा होता है। बोलिए, स्लीपर या एसी?",
   help_berth: "नीचे वाली में बैठना और सोना आसान है, ऊपर वाली में चढ़ना पड़ता है। बोलिए, नीचे, ऊपर, या कोई भी।",
+  id_before_pay: "पैसे भरने से पहले, बस एक छोटी सी पहचान।",
   intro: "नमस्ते! मैं रेल साथी हूँ। मैं टिकट बुक कर सकती हूँ, टिकट की स्थिति बता सकती हूँ, कैंसल कर सकती हूँ, और ट्रेन कहाँ है ये भी। बस नॉर्मल बोलिए, जैसे: हम चार लोग हैं, दिल्ली से पटना जाना है, चौबीस दिसंबर को।",
   no_ticket: "अभी आपके नंबर पर कोई टिकट नहीं दिख रहा। नया टिकट बुक करना हो तो बताइए।",
   anything_else: "और कुछ मदद चाहिए? नया टिकट बुक कर सकती हूँ।",
@@ -214,6 +215,7 @@ const en: Table = {
   ask_berth: "Which berth do you prefer? Lower, middle, upper, or any?",
   help_class: "Sleeper is the cheapest. AC is cooler and more comfortable but costs more. Say sleeper or AC.",
   help_berth: "Lower is easiest to sit and sleep on, upper needs a climb. Say lower, upper, or any.",
+  id_before_pay: "Before you pay, one quick identity check.",
   intro: "Namaste! I'm Rail Saathi. I can book a ticket, tell you its status, cancel it, or tell you where your train is. Just speak normally, for example: we are four people, going from Delhi to Patna on 24 December.",
   no_ticket: "I can't see any ticket on your number right now. Tell me if you want to book a new one.",
   anything_else: "Anything else I can help with? I can book a new ticket.",

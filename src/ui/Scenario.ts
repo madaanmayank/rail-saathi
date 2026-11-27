@@ -12,9 +12,8 @@ export const SCENARIOS: Scenario[] = [
     id: "first", group: "Start here", title: "First-time caller", lang: "Hindi", phone: "98100 00003", channel: "call",
     blurb: "Full booking, start to ticket.",
     acts: [
-      { say: "हाँ, मैं ही हूँ" }, { wait: 900 }, { keys: "OTP" },
       { say: "पटना जाना है छठ से पहले, मैं, मेरी पत्नी और मेरी माँ, माँ को नीचे की सीट" }, { say: "दिल्ली से" }, { say: "स्लीपर" }, { say: "सुबह की कोई भी" },
-      { say: "पहली" }, { say: "हाँ" }, { say: "कमला देवी" }, { say: "62" }, { say: "सुनीता देवी" }, { say: "34" }, { say: "हाँ" }, { wait: 900 }, { pay: true },
+      { say: "पहली" }, { say: "हाँ" }, { say: "कमला देवी" }, { say: "62" }, { say: "सुनीता देवी" }, { say: "34" }, { say: "हाँ" }, { wait: 900 }, { say: "हाँ, मैं ही हूँ" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
     ],
   },
   {
@@ -48,18 +47,18 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "messy", group: "Edge cases", title: "Unsure caller", lang: "Hindi", phone: "99340 12345", channel: "call",
     blurb: "Says 'I don't know'. It guides with examples.",
-    acts: [{ say: "नहीं, ये मेरे भाई के नाम पर है" }, { say: "गांव जाना है दिवाली पे" }, { say: "दरभंगा" }, { say: "पता नहीं" }, { say: "दिल्ली" },
+    acts: [{ say: "गांव जाना है दिवाली पे" }, { say: "दरभंगा" }, { say: "पता नहीं" }, { say: "दिल्ली" },
       { say: "मैं, मेरी घरवाली और दो बच्चे" }, { say: "स्लीपर" }, { say: "कोई भी" }, { say: "रात की" }, { say: "कितने का है?" }, { say: "सस्ता वाला" }, { say: "हां" }],
   },
   {
     id: "noisy", group: "Edge cases", title: "Noisy station", lang: "Hindi / English", phone: "98100 00003", channel: "call",
     blurb: "Misheard place. Offers two to pick.",
-    acts: [{ say: "आधार नहीं है" }, { noise: true }, { say: "patna jana hai", conf: 0.4 }, { say: "patna jana hai", conf: 0.4 }, { keys: "1" }, { noise: false }, { say: "Delhi se kal, do log" }],
+    acts: [{ noise: true }, { say: "patna jana hai", conf: 0.4 }, { say: "patna jana hai", conf: 0.4 }, { keys: "1" }, { noise: false }, { say: "Delhi se kal, do log" }],
   },
   {
     id: "bengali", group: "Edge cases", title: "Bengali caller", lang: "Bengali", phone: "98300 00004", channel: "call",
     blurb: "Greeted and answered in Bengali.",
-    acts: [{ say: "না" }, { say: "আমি কলকাতা থেকে পাটনা যাব কাল, দুজন" }, { say: "sleeper" }, { say: "any" }, { say: "রাতের" }, { say: "প্রথম" }, { say: "হ্যাঁ" }],
+    acts: [{ say: "আমি কলকাতা থেকে পাটনা যাব কাল, দুজন" }, { say: "sleeper" }, { say: "any" }, { say: "রাতের" }, { say: "প্রথম" }, { say: "হ্যাঁ" }],
   },
 ];
 

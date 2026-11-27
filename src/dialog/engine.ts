@@ -58,6 +58,8 @@ export interface Session {
   regionChoices?: string[];
   regionSlot?: "to" | "from";
   paxBase?: number;
+  idVerified?: boolean; // the caller's Aadhaar was confirmed on this call
+  afterId?: "pay"; // what to do once identity is confirmed
   regionPlace?: string;
   relations: NonNullable<Parsed["relations"]>;
   sms?: { text: string; at: number };
@@ -179,13 +181,14 @@ function startInner(s: Session): Turn {
     return { say: [`${hello} ${p.name} जी।`.replace(" जी।", s.lang === "hi" || s.lang === "bho" ? " जी।" : "."), t(s.lang, "ask_to")] };
   }
   // First call from this number: confirm identity once (Aadhaar OTP, then a PIN). Mocked UIDAI e-KYC.
-  s.step = "id_confirm";
+  // First call from this number: no identity check up front. The Aadhaar linked to the number is looked up quietly and
+  // confirmed once, just before payment, when it actually matters.
+  s.step = "collect";
   const hello = t(s.lang, "intro");
   const linked = s.phone.replace(/\D/g, "").padEnd(12, "7").slice(0, 12);
   s.kyc = { ...ekyc(s, linked), last4: linked.slice(-4) };
-  report("Aadhaar linked to number", "mock", `${s.kyc.name}, XXXX ${s.kyc.last4}`);
-  feat(s, "identity", "First call: found the Aadhaar linked to this number. Caller only confirms it, no number to type.");
-  return { say: [hello, t(s.lang, "id_found", { name: s.kyc.name, last4: s.kyc.last4.split("").join(" ") })] };
+  report("Aadhaar linked to number", "mock", `${s.kyc.name}, XXXX ${s.kyc.last4} (confirmed before payment)`);
+  return { say: [hello] };
 }
 
 const REGION_CITIES: Record<string, string[]> = {
@@ -532,7 +535,13 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
   switch (s.step) {
     case "id_confirm": {
       if (p.intent === "yes") return sendOtp(s, false);
-      if (p.intent === "no") { s.step = "collect"; s.kyc = undefined; feat(s, "identity", "Caller said the Aadhaar isn't theirs; carried on without it. Asked only once."); return say(s, "id_no"); }
+      if (p.intent === "no") {
+        s.kyc = undefined;
+        feat(s, "identity", "Caller said the Aadhaar isn't theirs; carried on without it. Asked only once.");
+        if (s.afterId === "pay") { s.afterId = undefined; s.idVerified = true; return join(say(s, "id_no"), startPayment(s)); }
+        s.step = "collect";
+        return say(s, "id_no");
+      }
       if (p.to || p.from) { mergeSlots(s, p); s.step = "collect"; s.kyc = undefined; return nextQuestion(s); }
       return null;
     }
@@ -754,7 +763,17 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       return addPassenger(s, p.gender);
     }
     case "readback": {
-      if (p.intent === "yes") { report("Read-back confirmed", "mock"); return startPayment(s); }
+      if (p.intent === "yes") {
+        report("Read-back confirmed", "mock");
+        const knownCaller = s.idVerified || s.profile.passengers.some((x) => x.verified);
+        if (s.kyc && !knownCaller) {
+          s.afterId = "pay";
+          s.step = "id_confirm";
+          feat(s, "identity", "Asked once, just before payment: the Aadhaar linked to this number, confirmed with one OTP.");
+          return join(say(s, "id_before_pay"), say(s, "id_found", { name: s.kyc.name, last4: s.kyc.last4.split("").join(" ") }));
+        }
+        return startPayment(s);
+      }
       if (p.intent === "no" || p.intent === "change") { s.step = "change"; return say(s, "change_what"); }
       if (p.date) { s.slots.date = p.date; return runSearch(s); }
       if (p.choice || p.cls || p.time) { mergeSlots(s, p); return join(say(s, "changed"), runSearch(s)); }
@@ -810,11 +829,21 @@ function keypad(s: Session, d: string, channel: Channel): Turn | Promise<Turn> {
   if (s.step === "id_otp") {
     if (d.length !== 6) { s.otpTries += 1; return s.otpTries >= 3 ? (s.otpTries = 0, sendOtp(s, true)) : say(s, "otp_wrong"); }
     const me: Passenger = s.kyc ? { name: s.kyc.name, age: s.kyc.age, gender: s.kyc.gender, verified: true } : ekyc(s, d);
+    s.idVerified = true;
+    s.profile.name = me.name.split(" ")[0];
+    s.sms = undefined;
+    if (s.afterId === "pay") {
+      // Identity was asked just before payment: keep the passengers said on the call, remember them for next time, go on to pay.
+      s.afterId = undefined;
+      s.profile.passengers = s.passengers.length ? s.passengers.map((x) => ({ ...x, verified: x.verified ?? false })) : [me];
+      saveProfile(s.profile);
+      feat(s, "identity", "Confirmed once with the SMS OTP (spoken or typed). Next calls from this number skip this.");
+      report("Aadhaar verified by OTP", "mock", `${me.name}, ${me.age} (mock accepts any 6 digits)`);
+      return join(say(s, "id_done", { name: me.name.split(" ")[0] }), startPayment(s));
+    }
     s.passengers = [];
     s.profile.passengers = [me];
-    s.profile.name = me.name.split(" ")[0];
     s.step = "collect";
-    s.sms = undefined;
     saveProfile(s.profile);
     feat(s, "identity", "Confirmed once with the SMS OTP (spoken or typed). Next calls from this number skip this.");
   report("Aadhaar verified by OTP", "mock", `${me.name}, ${me.age} (mock accepts any 6 digits)`);

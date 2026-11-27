@@ -66,9 +66,11 @@ export function FeaturePanel({ c }: { c: Conversation }) {
 
 export default function Desk({ c }: { c: Conversation }) {
   const s = c.session;
-  const now = s ? stageOf(s.step) : -1;
+  const idStep = !!s && s.step.startsWith("id_");
+  const idDone = !!s && (!!s.idVerified || s.profile.passengers.some((p) => p.verified && !s.passengers.includes(p)) || (!s.kyc && !idStep));
+  const now = s ? (idStep && s.afterId ? 4 : stageOf(s.step)) : -1;
   const ended = s && ["ended", "handoff"].includes(s.step);
-  const state = (i: number) => (!s ? "todo" : i < now || (i === 5 && s.booking) ? "done" : i === now && !ended ? "now" : i === now ? "done" : "todo");
+  const state = (i: number) => (!s ? "todo" : i === 0 ? (idStep ? "now" : idDone ? "done" : "todo") : i < now || (i === 5 && s.booking) ? "done" : i === now && !ended ? "now" : i === now ? "done" : "todo");
 
   return (
     <div className="desk">
@@ -96,7 +98,7 @@ export default function Desk({ c }: { c: Conversation }) {
             <header>
               <span className="num">{state(i) === "done" ? "✓" : i + 1}</span>
               <b>{name}</b>
-              <span className="sec-state">{state(i) === "now" ? "Filling by voice" : state(i) === "done" ? "Done" : ""}</span>
+              <span className="sec-state">{state(i) === "now" ? "Filling by voice" : state(i) === "done" ? "Done" : i === 0 && s ? "Before payment" : ""}</span>
             </header>
             {s && state(i) !== "todo" && <div className="sec-body">{renderSection(i, s, c)}</div>}
           </section>
