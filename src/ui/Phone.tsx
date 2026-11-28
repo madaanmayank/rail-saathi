@@ -73,8 +73,8 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
     setStage(to);
   };
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
-  const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback }); };
-  const watch = () => { prepare(sel); void sc.play(playable(sel), lang); };
+  const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback, opening: sel.opening }); };
+  const watch = () => { if (sel.id === "first") { sc.stop(); c.reset(); resetNumber(yourPhone); } else prepare(sel); void sc.play(playable(sel), lang); };
   const startFresh = () => { sc.stop(); c.reset(); resetNumber(yourPhone); setSelId("first"); setStage("try"); };
   const pickRegion = (id: string) => { if (busy) return; c.reset(); setRegion(id); };
   const busy = !!sc.running || (!!c.session && c.active);
@@ -104,7 +104,11 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
             <div><h2>Book a ticket</h2><p>Follow along. It takes a minute.</p></div>
-            {region === "any" ? langToggle("Start in") : null}
+            <div className="head-actions">
+              {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button>
+                : <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch a demo</button>}
+              {region === "any" ? langToggle("Start in") : null}
+            </div>
           </header>
           <div className="tut" role="list">
             <div role="listitem" className={`tut-step ${!c.session ? "on" : "done"}`}><i>{c.session ? "✓" : 1}</i><span>Tap <b>Start call</b> on the phone</span></div>
@@ -121,7 +125,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
             <section className="device-col">
               {phone}
               {cue && <div className="cue"><span>You could say</span><b>{cue}</b></div>}
-              {!c.session && <p className="fresh">{hasTicket ? <>You already have a record here. <button onClick={startFresh}>Start fresh</button> · </> : null}Prefer to watch? <button onClick={watch}>Play a demo</button></p>}
+              {!c.session && <p className="fresh">{hasTicket ? <>You already have a record here. <button onClick={startFresh}>Start fresh</button> · </> : null}Prefer to watch? <button onClick={watch}>Play a demo</button> (the app and the caller, two voices)</p>}
             </section>
             <section className="desk-col"><Desk c={c} /></section>
           </div>

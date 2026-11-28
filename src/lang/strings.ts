@@ -13,11 +13,22 @@ type Key =
   | "wa_hello" | "wa_which" | "st_maybe" | "st_hard" | "wait_ok" | "price_info" | "price_later" | "help_to" | "help_from" | "help_date" | "help_pax"
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
-  | "route_heard" | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "complaint_ack" | "move_ask" | "move_ok" | "moved_old" | "cb_cancelled" | "ask_rebook_date" | "rebook_ok" | "rebook_no" | "route_confirm" | "route_redo" | "cb_wl" | "cb_delay" | "refund_status" | "refund_none" | "tk_head" | "tk_ok" | "tk_sent" | "return_ask" | "ask_return_date" | "return_ok" | "return_date_after" | "return_no" | "cb_set" | "cb_hello" | "ask_route" | "help_route" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok";
+  | "route_heard" | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "complaint_ack" | "move_ask" | "move_ok" | "moved_old" | "cb_cancelled" | "ask_rebook_date" | "rebook_ok" | "rebook_no" | "route_confirm" | "route_redo" | "cb_wl" | "cb_delay" | "refund_status" | "refund_none" | "tk_head" | "tk_ok" | "tk_sent" | "return_ask" | "ask_return_date" | "return_ok" | "return_date_after" | "return_no" | "cb_set" | "cb_hello" | "ask_route" | "help_route" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok"
+  | "greet_ticket" | "greet_open" | "greet_trip" | "next_status" | "next_where" | "next_cancel_some" | "next_cancel_all" | "next_refund" | "next_refund_none" | "next_complaint";
 
 type Table = Partial<Record<Key, string>>;
 
 const hi: Table = {
+  greet_ticket: "नमस्ते {name} जी। आपकी {date} वाली {to} की टिकट के बारे में बात करनी है? बताइए, क्या जानना है।",
+  greet_open: "नमस्ते {name} जी, रेल साथी बोल रही हूँ। बताइए, आज क्या मदद करूँ?",
+  greet_trip: "नमस्ते {name} जी। इस बार भी {from} से {to} जाना है क्या?",
+  next_status: "ट्रेन अभी कहाँ है या किस प्लेटफ़ॉर्म पर आएगी, ये भी पूछ सकते हैं।",
+  next_where: "आराम से पहुँचिए। सफ़र के दिन कुछ बदला तो मैं खुद कॉल कर दूँगी।",
+  next_cancel_some: "{names} की टिकट पहले जैसी पक्की है, उसमें कुछ नहीं बदला।",
+  next_cancel_all: "इस सफ़र की कोई टिकट अब बाकी नहीं है। फिर कभी जाना हो तो बस कॉल कर लीजिए।",
+  next_refund: "पैसा सात दिन में न दिखे तो फिर कॉल कीजिए, मैं बैंक से पता कर दूँगी।",
+  next_refund_none: "कोई टिकट कैंसल करवानी हो तो बताइए, रिफंड उसी समय बता दूँगी।",
+  next_complaint: "रेल मदद से जवाब आते ही मैं आपको बता दूँगी। कुछ और जोड़ना है शिकायत में?",
   greet_new: "नमस्ते, मैं रेल साथी हूँ। बताइए, कहाँ जाना है?",
   greet_back: "नमस्ते {name} जी। इस बार भी {from} से {to} जाना है क्या? या टिकट की स्थिति, कैंसल, कुछ भी पूछ सकते हैं।",
   resume: "नमस्ते {name} जी। पिछली बार {to} का टिकट अधूरा रह गया था। वहीं से आगे बढ़ें?",
@@ -202,6 +213,16 @@ const bho: Table = {
 };
 
 const en: Table = {
+  greet_ticket: "Namaste {name}. Calling about your {date} ticket to {to}? Tell me what you need.",
+  greet_open: "Namaste {name}, this is Rail Saathi. How can I help you today?",
+  greet_trip: "Namaste {name}. Going from {from} to {to} again this time?",
+  next_status: "You can also ask where the train is now, or which platform it comes on.",
+  next_where: "Have a good journey. If anything changes on the day, I will call you.",
+  next_cancel_some: "The ticket for {names} stays confirmed, nothing changed there.",
+  next_cancel_all: "There is no ticket left on this trip now. Call me whenever you want to travel again.",
+  next_refund: "If the money doesn't show in seven days, call me and I will check with the bank.",
+  next_refund_none: "If you want to cancel a ticket, tell me and I will say the refund right away.",
+  next_complaint: "I will tell you as soon as Rail Madad replies. Anything else to add to the complaint?",
   greet_new: "Namaste, I'm Rail Saathi. Where do you want to go?",
   greet_back: "Namaste {name}. Going from {from} to {to} again this time? Or ask me about your ticket status, or a cancellation.",
   resume: "Namaste {name}. Your booking to {to} was left halfway. Continue from there?",

@@ -16,11 +16,13 @@ export function stopSpeaking(): void {
   speakingResolve = null;
 }
 
-function pickVoice(lang: Lang): SpeechSynthesisVoice | undefined {
+function pickVoice(lang: Lang, other = false): SpeechSynthesisVoice | undefined {
   const voices = window.speechSynthesis?.getVoices() ?? [];
   const bcp = LANGS[lang].bcp.toLowerCase();
   const short = bcp.slice(0, 2);
-  return voices.find((v) => v.lang.toLowerCase() === bcp) ?? voices.find((v) => v.lang.toLowerCase().startsWith(short));
+  const all = [...voices.filter((v) => v.lang.toLowerCase() === bcp), ...voices.filter((v) => v.lang.toLowerCase().startsWith(short) && v.lang.toLowerCase() !== bcp)];
+  // The demo caller (other) gets a different voice from the app's when the device has one, so the two sides sound like two people.
+  return other ? all[1] ?? all[0] : all[0];
 }
 
 let keepAlive: SpeechSynthesisUtterance | null = null; // Chrome drops onend if the utterance is garbage-collected
@@ -38,7 +40,7 @@ async function browserSpeak(text: string, lang: Lang, rate: number, gen: number,
   if (!("speechSynthesis" in window)) return;
   await voicesReady();
   if (gen !== speakGen) return;
-  const voice = pickVoice(lang);
+  const voice = pickVoice(lang, pitch < 1);
   if (!voice && lang !== "hi" && lang !== "en" && lang !== "bho" && lang !== "mr") {
     report("Voice output", "fallback", `No ${LANGS[lang].name} voice on this device, showing text`);
     await new Promise((r) => setTimeout(r, Math.min(3500, 500 + text.length * 40)));

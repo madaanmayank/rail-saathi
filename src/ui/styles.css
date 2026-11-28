@@ -601,6 +601,7 @@ body { background: radial-gradient(1200px 500px at 50% -200px, #ffffff 0%, var(-
 .stage-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
 .stage-head h2 { margin: 0; font-size: 28px; letter-spacing: -0.025em; font-weight: 650; }
 .stage-head p { margin: 3px 0 0; color: var(--ink-3); font-size: 14.5px; }
+.head-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .seg-wrap { display: flex; align-items: center; gap: 10px; }
 .seg-wrap > span { font-size: 12.5px; color: var(--ink-3); }
 .try-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; }

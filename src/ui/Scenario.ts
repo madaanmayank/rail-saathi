@@ -1,10 +1,11 @@
 // Scripted demo runs: play a whole call with no mic, entirely on mock data.
 import { useEffect, useRef, useState } from "react";
 import type { Conversation } from "./useConversation";
+import type { Opening } from "@/dialog/engine";
 
-export type Act = { say: string; conf?: number } | { keys: string } | { pay: boolean } | { dl: true } | { wa: string } | { noise: boolean } | { wait: number } | { yesUntil: string } | { confirm: true };
+export type Act = { say: string; conf?: number } | { keys: string } | { pay: boolean } | { dl: true } | { wa: string } | { noise: boolean } | { wait: number } | { yesUntil: string } | { confirm: true } | { pickTrain: true };
 export type CaseGroup = "Start here" | "Your ticket" | "We call you" | "Tricky situations";
-export interface Scenario { id: string; title: string; blurb: string; group: CaseGroup; lang: string; phone: string; channel: "call" | "app"; acts: Act[]; actsEn?: Act[]; callback?: boolean; personal?: boolean }
+export interface Scenario { id: string; title: string; blurb: string; group: CaseGroup; lang: string; phone: string; channel: "call" | "app"; acts: Act[]; actsEn?: Act[]; callback?: boolean; personal?: boolean; opening?: Opening }
 
 // The cases, in the order a viewer should watch them. Each is a phone number the app recognises differently.
 export const SCENARIOS: Scenario[] = [
@@ -12,61 +13,60 @@ export const SCENARIOS: Scenario[] = [
     id: "first", group: "Start here", title: "Book a ticket", lang: "Hindi", phone: "98765 43210", channel: "call",
     blurb: "Full booking, then a return call is set.",
     acts: [
-      { say: "पटना जाना है छठ से पहले, मैं, मेरी पत्नी और मेरी माँ, माँ को नीचे की सीट" }, { say: "दिल्ली से" }, { confirm: true }, { say: "स्लीपर" }, { say: "सुबह की कोई भी" },
-      { say: "पहली" }, { say: "हाँ" }, { say: "कमला देवी, 62" }, { say: "सुनीता देवी, 34" }, { say: "हाँ" }, { wait: 900 }, { say: "हाँ, मैं ही हूँ" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "वहाँ पहुँचकर आप ही कॉल कर लेना" },
+      { say: "पटना जाना है छठ से पहले, मैं, मेरी पत्नी और मेरी माँ, माँ को नीचे की सीट" }, { say: "दिल्ली से" }, { confirm: true }, { say: "स्लीपर" },
+      { pickTrain: true }, { say: "कमला देवी, 62" }, { say: "सुनीता देवी, 34" }, { yesUntil: "id_confirm" }, { wait: 600 }, { say: "हाँ, मैं ही हूँ" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "वहाँ पहुँचकर आप ही कॉल कर लेना" },
     ],
     actsEn: [
-      { say: "I want to go to Patna before Chhath. Me, my wife and my mother, a lower berth for my mother" }, { say: "From Delhi" }, { confirm: true }, { say: "Sleeper" }, { say: "Morning, any" },
-      { say: "The first one" }, { say: "Yes" }, { say: "Kamla Devi, 62, female" }, { say: "Sunita Devi, 34, female" }, { say: "Yes" }, { wait: 900 }, { say: "Yes, that is me" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "Call me after I reach there" },
+      { say: "I want to go to Patna before Chhath. Me, my wife and my mother, a lower berth for my mother" }, { say: "From Delhi" }, { confirm: true }, { say: "Sleeper" },
+      { pickTrain: true }, { say: "Kamla Devi, 62" }, { say: "Sunita Devi, 34" }, { yesUntil: "id_confirm" }, { wait: 600 }, { say: "Yes, that is me" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "Call me after I reach there" },
     ],
   },
   {
-    id: "status", group: "Your ticket", title: "Check status", lang: "Hindi", phone: "98350 00003", channel: "call", personal: true,
+    id: "status", opening: "ticket", group: "Your ticket", title: "Check status", lang: "Hindi", phone: "98350 00003", channel: "call", personal: true,
     blurb: "Is my ticket confirmed? Where is the train?",
     acts: [{ say: "मेरा टिकट कन्फर्म हुआ क्या?" }, { say: "ट्रेन कहाँ है अभी?" }],
     actsEn: [{ say: "Is my ticket confirmed?" }, { say: "Where is my train now?" }],
   },
   {
-    id: "cancel", group: "Your ticket", title: "Cancel a passenger", lang: "Hindi", phone: "98350 00003", channel: "call", personal: true,
+    id: "cancel", opening: "ticket", group: "Your ticket", title: "Cancel a passenger", lang: "Hindi", phone: "98350 00003", channel: "call", personal: true,
     blurb: "One name, refund said first.",
     acts: [{ say: "{name} का टिकट कैंसल करना है" }, { say: "हाँ" }],
     actsEn: [{ say: "I want to cancel {name}'s ticket" }, { say: "Yes" }],
   },
   {
-    id: "returning", group: "Your ticket", title: "Book another ticket", lang: "Hindi", phone: "98350 00001", channel: "call", personal: true,
+    id: "returning", opening: "trip", group: "Your ticket", title: "Book another ticket", lang: "Hindi", phone: "98350 00001", channel: "call", personal: true,
     blurb: "Known by number. Same trip, saved family.",
     acts: [
-      { say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { say: "रात की" }, { say: "पहली वाली" }, { say: "हाँ" }, { say: "हाँ" },
-      { wait: 900 }, { pay: true },
+      { say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
     ],
-    actsEn: [{ say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    actsEn: [{ say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
     id: "resume", group: "Tricky situations", title: "Unfinished booking", lang: "Hindi / Bhojpuri", phone: "98350 00002", channel: "call",
     blurb: "Continues where the last call stopped.",
-    acts: [{ say: "हाँ" }, { say: "रात की" }, { say: "पहली" }, { say: "हाँ" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
-    actsEn: [{ say: "Yes" }, { say: "Night" }, { say: "The first one" }, { say: "Yes" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    acts: [{ say: "हाँ" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    actsEn: [{ say: "Yes" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
-    id: "returnnow", group: "Your ticket", title: "Book the return too", lang: "Hindi", phone: "98350 00001", channel: "call", personal: true,
+    id: "returnnow", opening: "trip", group: "Your ticket", title: "Book the return too", lang: "Hindi", phone: "98350 00001", channel: "call", personal: true,
     blurb: "After booking, gives the return date and books it in the same call.",
     acts: [
-      { say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { say: "रात की" }, { say: "पहली वाली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
-      { wait: 600 }, { say: "20 नवंबर को लौटना है" }, { say: "रात की" }, { say: "पहली वाली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
+      { say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
+      { wait: 600 }, { say: "20 नवंबर को लौटना है" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
     ],
     actsEn: [
-      { say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
-      { wait: 600 }, { say: "I come back on 20 November" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
+      { say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
+      { wait: 600 }, { say: "I come back on 20 November" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true },
     ],
   },
   {
     id: "callback", group: "We call you", title: "We call after they arrive", lang: "Hindi", phone: "98350 00004", channel: "call", callback: true,
     blurb: "Rail Saathi phones the caller at the destination and offers the return journey.",
-    acts: [{ say: "हाँ, 3 नवंबर को लौटना है" }, { say: "रात की" }, { say: "पहली वाली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
-    actsEn: [{ say: "Yes, I come back on 3 November" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    acts: [{ say: "हाँ, 3 नवंबर को लौटना है" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    actsEn: [{ say: "Yes, I come back on 3 November" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
-    id: "refund", group: "Your ticket", title: "Refund status", lang: "Hindi", phone: "98350 00008", channel: "call",
+    id: "refund", opening: "open", group: "Your ticket", title: "Refund status", lang: "Hindi", phone: "98350 00008", channel: "call",
     blurb: "Where is my refund? Answered from the record.",
     acts: [{ say: "मेरा रिफंड कब आएगा?" }],
     actsEn: [{ say: "Where is my refund?" }],
@@ -82,35 +82,35 @@ export const SCENARIOS: Scenario[] = [
     acts: [],
   },
   {
-    id: "move", group: "Your ticket", title: "Move to another date", lang: "Hindi", phone: "98350 00003", channel: "call", personal: true,
+    id: "move", opening: "ticket", group: "Your ticket", title: "Move to another date", lang: "Hindi", phone: "98350 00003", channel: "call", personal: true,
     blurb: "Same people, new date. The old ticket cancels itself.",
-    acts: [{ say: "मेरे टिकट की तारीख बदलनी है, 3 नवंबर को चाहिए" }, { say: "सुबह की कोई भी" }, { say: "पहली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
-    actsEn: [{ say: "I want to move my ticket to 3 November" }, { say: "Morning, any" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    acts: [{ say: "मेरे टिकट की तारीख बदलनी है, 3 नवंबर को चाहिए" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    actsEn: [{ say: "I want to move my ticket to 3 November" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
     id: "cxcall", group: "We call you", title: "Train cancelled", lang: "Hindi", phone: "98350 00009", channel: "call", callback: true,
     blurb: "Refund is automatic. We offer another train.",
-    acts: [{ say: "हाँ, 28 अक्टूबर की देख लो" }, { say: "सुबह की कोई भी" }, { say: "पहली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
-    actsEn: [{ say: "Yes, look at 28 October" }, { say: "Morning, any" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    acts: [{ say: "हाँ, 28 अक्टूबर की देख लो" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
+    actsEn: [{ say: "Yes, look at 28 October" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
-    id: "complaint", group: "Tricky situations", title: "Complaint", lang: "Hindi", phone: "98350 00001", channel: "call",
+    id: "complaint", opening: "open", group: "Tricky situations", title: "Complaint", lang: "Hindi", phone: "98350 00001", channel: "call",
     blurb: "Noted and passed to Rail Madad.",
     acts: [{ say: "ट्रेन में बहुत गंदगी थी, मुझे शिकायत करनी है" }],
     actsEn: [{ say: "The coach was very dirty, I want to complain" }],
   },
   {
-    id: "nostation", group: "Tricky situations", title: "No station: Kashmir", lang: "Hindi", phone: "98350 00001", channel: "call",
+    id: "nostation", opening: "trip", group: "Tricky situations", title: "No station: Kashmir", lang: "Hindi", phone: "98350 00001", channel: "call",
     blurb: "Offers the nearest stations.",
-    acts: [{ say: "नहीं, दिल्ली से कश्मीर जाना है" }, { say: "जम्मू तवी" }, { confirm: true }, { say: "पच्चीस दिसंबर" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "कोई भी" }, { say: "सुबह की" }],
-    actsEn: [{ say: "No, I want to go from Delhi to Kashmir" }, { say: "Jammu Tawi" }, { confirm: true }, { say: "25 December" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Any" }, { say: "Morning" }],
+    acts: [{ say: "नहीं, दिल्ली से कश्मीर जाना है" }, { say: "जम्मू तवी" }, { confirm: true }, { say: "पच्चीस दिसंबर" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "कोई भी" }],
+    actsEn: [{ say: "No, I want to go from Delhi to Kashmir" }, { say: "Jammu Tawi" }, { confirm: true }, { say: "25 December" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Any" }],
   },
   {
     id: "messy", group: "Tricky situations", title: "Unsure caller", lang: "Hindi", phone: "99340 12345", channel: "call",
     blurb: "Says 'I don't know'. It guides with examples.",
     acts: [{ say: "गांव जाना है दिवाली पे" }, { say: "दरभंगा" }, { say: "पता नहीं" }, { say: "दिल्ली" }, { confirm: true },
-      { say: "मैं, मेरी घरवाली और दो बच्चे" }, { say: "स्लीपर" }, { say: "कोई भी" }, { say: "रात की" }, { say: "कितने का है?" }, { say: "सस्ता वाला" }, { say: "हां" }],
-    actsEn: [{ say: "I want to go home for Diwali" }, { say: "Darbhanga" }, { say: "I don't know" }, { say: "Delhi" }, { confirm: true }, { say: "Me, my wife and two kids" }, { say: "Sleeper" }, { say: "Any" }, { say: "Night" }, { say: "How much is it?" }, { say: "The cheapest one" }, { say: "Yes" }],
+      { say: "मैं, मेरी घरवाली और दो बच्चे" }, { say: "स्लीपर" }, { say: "कोई भी" }, { say: "कितने का है?" }, { say: "सस्ता वाला" }, { say: "हां" }],
+    actsEn: [{ say: "I want to go home for Diwali" }, { say: "Darbhanga" }, { say: "I don't know" }, { say: "Delhi" }, { confirm: true }, { say: "Me, my wife and two kids" }, { say: "Sleeper" }, { say: "Any" }, { say: "How much is it?" }, { say: "The cheapest one" }, { say: "Yes" }],
   },
   {
     id: "noisy", group: "Tricky situations", title: "Noisy station", lang: "Hindi / English", phone: "98100 00003", channel: "call",
@@ -118,13 +118,13 @@ export const SCENARIOS: Scenario[] = [
     acts: [{ noise: true }, { say: "patna jana hai", conf: 0.4 }, { say: "patna jana hai", conf: 0.4 }, { keys: "1" }, { noise: false }, { say: "Delhi se kal, do log" }, { confirm: true }],
   },
   {
-    id: "payfail", group: "Tricky situations", title: "Payment fails, then works", lang: "Hindi", phone: "98350 00001", channel: "call",
+    id: "payfail", opening: "trip", group: "Tricky situations", title: "Payment fails, then works", lang: "Hindi", phone: "98350 00001", channel: "call",
     blurb: "The UPI payment fails. The seat is held and a new request is sent.",
-    acts: [{ say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { say: "रात की" }, { say: "पहली वाली" }, { yesUntil: "paying" }, { wait: 900 }, { pay: false }, { wait: 1500 }, { pay: true }],
-    actsEn: [{ say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { say: "Night" }, { say: "The first one" }, { yesUntil: "paying" }, { wait: 900 }, { pay: false }, { wait: 1500 }, { pay: true }],
+    acts: [{ say: "हाँ, छठ से पहले" }, { say: "दो लोग" }, { say: "स्लीपर" }, { say: "नीचे वाली" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: false }, { wait: 1500 }, { pay: true }],
+    actsEn: [{ say: "Yes, before Chhath" }, { say: "Two people" }, { say: "Sleeper" }, { say: "Lower berth" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: false }, { wait: 1500 }, { pay: true }],
   },
   {
-    id: "human", group: "Tricky situations", title: "Asks for a person", lang: "Hindi", phone: "98350 00001", channel: "call",
+    id: "human", opening: "open", group: "Tricky situations", title: "Asks for a person", lang: "Hindi", phone: "98350 00001", channel: "call",
     blurb: "Hands over to a human, with the conversation so far.",
     acts: [{ say: "मुझे किसी इंसान से बात करनी है" }],
     actsEn: [{ say: "I want to talk to a person" }],
@@ -132,7 +132,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "bengali", group: "Tricky situations", title: "Bengali caller", lang: "Bengali", phone: "98300 00004", channel: "call",
     blurb: "Greeted and answered in Bengali.",
-    acts: [{ say: "আমি কলকাতা থেকে পাটনা যাব কাল, দুজন" }, { confirm: true }, { say: "sleeper" }, { say: "any" }, { say: "রাতের" }, { say: "প্রথম" }, { say: "হ্যাঁ" }],
+    acts: [{ say: "আমি কলকাতা থেকে পাটনা যাব কাল, দুজন" }, { confirm: true }, { say: "sleeper" }, { say: "any" }, { say: "প্রথম" }, { say: "হ্যাঁ" }],
   },
 ];
 
@@ -155,6 +155,12 @@ export function useScenario(c: Conversation) {
         // Say "yes" until the call reaches the step (the number of confirmations varies with what the data offers).
         for (let i = 0; i < 6 && c.session && c.session.step !== a.yesUntil && c.active; i++) await c.callerSays(c.session.lang === "en" ? "Yes" : "हाँ");
       }
+      else if ("pickTrain" in a) {
+        // Take the train it recommends, whichever way the data offers it (a list, a nearby station, another date), until it asks for people.
+        const en = c.session?.lang === "en";
+        for (let i = 0; i < 6 && c.session && c.active && !/^(pax_|readback|pax_saved_q)/.test(c.session.step); i++)
+          await c.callerSays(c.session.step === "options" ? (en ? "The first one" : "पहली वाली") : c.session.step === "berth" ? (en ? "Lower" : "नीचे वाली") : c.session.step === "cls" ? (en ? "Sleeper" : "स्लीपर") : (en ? "Yes" : "हाँ"));
+      }
       else if ("pay" in a) await c.pay(a.pay);
       else if ("dl" in a) await c.approveDigilocker();
       else if ("wa" in a) await c.waSend(a.wa);
@@ -171,7 +177,7 @@ export function useScenario(c: Conversation) {
     c.stopListening();
     idx.current = 0;
     const english = lang === "en" && !!sc.actsEn;
-    await c.begin(sc.phone, { demo: true, lang: english ? "en" : undefined, callback: sc.callback });
+    await c.begin(sc.phone, { demo: true, lang: english ? "en" : undefined, callback: sc.callback, opening: sc.opening });
     setRunning(english ? { ...sc, acts: sc.actsEn! } : sc);
   };
   const stop = () => { setRunning(null); c.setNoisy(false); };

@@ -79,7 +79,12 @@ export interface Session {
   sms?: { text: string; at: number };
   kyc?: Passenger & { last4: string };
   features: Partial<Record<FeatureId, string>>;
+  // What the call is about, when the screen knows it (a demo case): picks a greeting that fits instead of one line for every call.
+  opening?: Opening;
 }
+
+// "ticket": about a ticket they already hold. "trip": likely the same trip again. "open": no guess, just ask how to help.
+export type Opening = "ticket" | "trip" | "open";
 
 export interface Turn { say: string[]; end?: boolean; natural?: boolean }
 
@@ -190,12 +195,24 @@ function startInner(s: Session): Turn {
     s.step = "resume_q";
     return say(s, "resume", { name: p.name, to: placeLabel(s.slots.to, s.lang) });
   }
+  // A caller who rings about a ticket they hold hears about that ticket, not "same trip again?".
+  const upcoming = p.bookings.find((b) => b.passengers.some((x) => !x.cancelled));
+  if (p.name && s.opening === "ticket" && upcoming) {
+    s.step = "greet"; s.task = "service"; s.booking = upcoming;
+    feat(s, "remember", `Recognised ${p.name} by number and opened with their ${placeLabel(upcoming.to, "en")} ticket.`);
+    return say(s, "greet_ticket", { name: p.name, date: dateLabel(upcoming.date, s.lang), to: placeLabel(upcoming.to, s.lang) });
+  }
+  if (p.name && s.opening === "open") {
+    s.step = "greet";
+    feat(s, "remember", `Recognised ${p.name} by number.`);
+    return say(s, "greet_open", { name: p.name });
+  }
   if (p.name && p.lastRoute) {
     s.step = "returning_q";
     feat(s, "remember", `Recognised ${p.name} by number. Asked about the usual ${placeLabel(p.lastRoute.from, "en")} to ${placeLabel(p.lastRoute.to, "en")} trip.`);
     feat(s, "identity", "Verified on an earlier call, so no OTP this time.");
     const names = p.passengers.slice(0, 2).map((x) => x.name.split(" ")[0]).join(", ");
-    return say(s, "greet_back", { name: p.name, from: placeLabel(p.lastRoute.from, s.lang), to: placeLabel(p.lastRoute.to, s.lang), pax: names || t(s.lang, "people", { n: 1 }) });
+    return say(s, s.opening === "trip" ? "greet_trip" : "greet_back", { name: p.name, from: placeLabel(p.lastRoute.from, s.lang), to: placeLabel(p.lastRoute.to, s.lang), pax: names || t(s.lang, "people", { n: 1 }) });
   }
   if (p.name && p.passengers.some((x) => x.verified)) {
     s.step = "collect";
@@ -338,7 +355,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
     s.task = "service";
     crm(s, "complaint", `Complaint noted and sent to Rail Madad (139): "${text.slice(0, 80)}"`);
     feat(s, "service", "Complaint written down and passed to Rail Madad (139).");
-    return join(say(s, "complaint_ack"), say(s, "anything_else"));
+    return join(say(s, "complaint_ack"), say(s, "next_complaint"));
   }
   // "Move my ticket to another date": needs a ticket, and no booking already under way.
   if (channel !== "wa" && /(तारीख|date|dinank|दिन).*(बदल|badal|change|move|shift|आगे|पीछे)|(टिकट|ticket).*(आगे|पीछे|move|shift|postpone|prepone|reschedule)|reschedule|postpone|prepone/i.test(text) && ["collect", "returning_q", "booked", "return_q", "ended", "greet"].includes(s.step) && !s.slots.to) {
@@ -358,10 +375,10 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
       s.booking = b;
       const who = b.passengers.filter((x) => x.cancelled).map((x) => x.name.split(" ")[0]).join(", ");
       crm(s, "refund", `Refund status read out: ₹${b.refund} for ${who || "cancelled passengers"}, 5 to 7 days`);
-      return join(say(s, "refund_status", { who: who || (s.lang === "en" ? "your cancelled passengers" : "आपके कैंसल किए यात्रियों"), refund: b.refund }), say(s, "anything_else"));
+      return join(say(s, "refund_status", { who: who || (s.lang === "en" ? "your cancelled passengers" : "आपके कैंसल किए यात्रियों"), refund: b.refund }), say(s, "next_refund"));
     }
     crm(s, "refund", "Refund asked, nothing on record");
-    return join(say(s, "refund_none"), say(s, "anything_else"));
+    return join(say(s, "refund_none"), say(s, "next_refund_none"));
   }
   // The return question is optional: "I don't know", noise or anything else that is not a date, a call request or a question
   // simply skips it. It is never asked twice.
@@ -379,7 +396,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   if (p.intent === "dontknow") return help(s);
   if (p.intent === "noise" || p.intent === "question" || p.intent === "chat") return join(say(s, "repeat"), reprompt(s));
   // A caller who was asking about a ticket now wants a new one: clear the ticket view; the old one stays in the record's history.
-  if (s.task === "service" && (p.intent === "book" || p.to || p.from || p.nearby) && ["collect", "booked", "returning_q", "ended"].includes(s.step)) {
+  if (s.task === "service" && (p.intent === "book" || p.to || p.from || p.nearby) && ["greet", "collect", "booked", "returning_q", "ended"].includes(s.step)) {
     s.task = undefined; s.booking = undefined; s.chosen = undefined; s.options = []; s.passengers = []; s.cancelTarget = undefined;
     crm(s, "booking_start", "New booking started; the earlier ticket stays in history");
   }
@@ -393,7 +410,8 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
     if (!hasTicket) return join(say(s, "no_ticket"), reprompt(s));
     const t = waService(s, p, text);
     feat(s, "service", p.intent === "status" ? "Read out the ticket status by PNR, no app needed." : p.intent === "cancel" ? "Cancelled by voice, with the refund said upfront." : "Told where the train is.");
-    return s.step === "wa_cancel_q" || s.step === "booked" && p.intent === "cancel" ? t : join(t, say(s, "anything_else"));
+    // The follow-up fits what was just answered: after the status, the train; after the train, a good journey.
+    return s.step === "wa_cancel_q" || s.step === "booked" && p.intent === "cancel" ? t : join(t, say(s, p.intent === "status" ? "next_status" : p.intent === "where" ? "next_where" : "anything_else"));
   }
   // Make sure trains for the route are loaded before any search this turn might run.
   const from = p.from ?? s.slots.from, to = p.to ?? s.slots.to;
@@ -1604,7 +1622,8 @@ function doCancel(s: Session): Turn {
   b.refund = (b.refund ?? 0) + c.refund; b.refundAt = Date.now(); // so a later "where is my refund?" has an answer
   report("Cancelled", "mock", `${c.names.join(", ")}, refund ₹${c.refund}`);
   crm(s, "cancel", `Cancelled ${c.names.map((n) => n.split(" ")[0]).join(", ")} on PNR ${c.pnr}, refund ₹${c.refund}`);
-  return say(s, "wa_cancelled", { refund: c.refund });
+  const left = b.passengers.filter((x) => !x.cancelled).map((x) => x.name.split(" ")[0]);
+  return join(say(s, "wa_cancelled", { refund: c.refund }), left.length ? say(s, "next_cancel_some", { names: left.join(", ") }) : say(s, "next_cancel_all"));
 }
 
 export function journeyCard(s: Session) {

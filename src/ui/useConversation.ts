@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   digilockerApproved, handle, leaveForWhatsApp, newSession, paymentDone, startAsync,
-  type Channel, type Session, type Turn,
+  type Channel, type Opening, type Session, type Turn,
 } from "@/dialog/engine";
 import { listen, speak as browserOrRestSpeak, stopListening, stopSpeaking as stopRestSpeaking } from "@/voice/speech";
 import { LiveLine, liveSupported } from "@/voice/live";
@@ -261,11 +261,12 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     await sayTurn(turn);
   }, [channel]);
 
-  const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en"; callback?: boolean }) => {
+  const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en"; callback?: boolean; opening?: Opening }) => {
     callSeq.current++;
     heard.current = ""; pendingText.current = ""; if (settleTimer.current) clearTimeout(settleTimer.current);
     stopSpeaking();
     const s = newSession(phone, device, opts?.lang);
+    s.opening = opts?.opening;
     sRef.current = s;
     alive.current = true;
     setSession(s);
