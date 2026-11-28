@@ -22,12 +22,20 @@ function speak(text: string, lang: string, opts: { muted?: boolean; rate?: numbe
 }
 function stopSpeaking() { line?.stopSpeaking(); stopRestSpeaking(); }
 
-// Short sounds a person makes while looking something up, so the line never goes dead.
+// Said only when a reply is really late (about 3.5 seconds), in the caller's language. Quick replies need no filler.
 const FILLERS: Record<string, string[]> = {
-  hi: ["जी, एक सेकंड…", "अच्छा, देखती हूँ…", "हम्म, ठीक है…", "जी…"],
-  bho: ["जी, एक सेकंड…", "ठीक बा, देखत बानी…"],
-  en: ["Okay, one second…", "Sure, let me check…", "Hmm, okay…"],
+  hi: ["जी, देख रही हूँ…", "बस थोड़ा सा, देख रही हूँ…"],
+  bho: ["जी, देखत बानी…", "तनी रुकीं, देखत बानी…"],
+  en: ["I'm checking, just a moment…", "Still checking…"],
+  bn: ["দেখছি, একটু…", "এখনও দেখছি…"],
+  mr: ["बघते आहे, थोडं थांबा…", "अजून बघते आहे…"],
+  ta: ["பார்க்கிறேன், கொஞ்சம்…", "இன்னும் பார்க்கிறேன்…"],
+  te: ["చూస్తున్నాను, కొంచెం…", "ఇంకా చూస్తున్నాను…"],
+  kn: ["ನೋಡುತ್ತಿದ್ದೇನೆ, ಸ್ವಲ್ಪ…", "ಇನ್ನೂ ನೋಡುತ್ತಿದ್ದೇನೆ…"],
+  gu: ["જોઉં છું, થોડું…", "હજી જોઉં છું…"],
+  pa: ["ਵੇਖ ਰਹੀ ਹਾਂ, ਥੋੜ੍ਹਾ…", "ਹਾਲੇ ਵੇਖ ਰਹੀ ਹਾਂ…"],
 };
+const FILLER_AFTER_MS = 3500;
 let fillerTurn = 0;
 
 // "Are you there?" then the current question, once.
@@ -77,6 +85,9 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
 
   const lastBot = useRef("");
   const retries = useRef(0);
+  // The caller talked over a question: remember it, so it is asked again if what they said did not answer it.
+  const cutOff = useRef(false);
+  const interrupted = () => { cutOff.current = true; };
 
   // Speak the whole reply as one utterance, then (and only then) open the mic.
   const sayTurn = useCallback(async (turn: Turn) => {
@@ -136,20 +147,26 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     const l = new LiveLine({
       onSpeechStart: () => { if (silenceTimer.current) clearTimeout(silenceTimer.current); if (settleTimer.current) clearTimeout(settleTimer.current); setListening(true); setTalking(true);
         // The echo gate only lets loud sound through while the bot talks, so a speech start now is the caller: stop and listen.
-        if (l.speaking) { l.stopSpeaking(); setSpeaking(false); report("Caller interrupted", "live", "Stopped speaking"); } },
+        if (l.speaking) { l.stopSpeaking(); setSpeaking(false); interrupted(); report("Caller interrupted", "live", "Stopped speaking"); } },
       onPartial: (t) => {
         setInterim(t);
         if (settleTimer.current) clearTimeout(settleTimer.current); // still talking: hold the answer until they stop
         // Barge-in: the caller is really talking (not our own voice leaking back), so stop speaking.
-        if (l.speaking && t.split(/\s+/).length >= 2 && !looksLikeEcho(t)) { l.stopSpeaking(); setSpeaking(false); report("Caller interrupted", "live", "Stopped speaking"); }
+        if (l.speaking && t.split(/\s+/).length >= 2 && !looksLikeEcho(t)) { l.stopSpeaking(); setSpeaking(false); interrupted(); report("Caller interrupted", "live", "Stopped speaking"); }
       },
       onFinal: (t) => {
         setInterim("");
         setListening(false);
         setTalking(false);
         // The echo gate already silences the mic while the bot talks unless the caller is clearly louder, so a final that is not our own words is the caller, even a one-word "हाँ".
-        if (looksLikeEcho(t)) { report("Ignored own voice", "live", t.slice(0, 40)); return; }
-        if (l.speaking) { l.stopSpeaking(); setSpeaking(false); report("Caller interrupted", "live", "Stopped speaking"); }
+        if (looksLikeEcho(t) || !t.trim()) {
+          report("Ignored own voice", "live", t.slice(0, 40));
+          // A noise cut the question short and nothing real was said: ask it again.
+          const s0 = sRef.current;
+          if (cutOff.current && s0 && !busyRef.current) { cutOff.current = false; void sayTurn({ say: reprompt(s0).say }); }
+          return;
+        }
+        if (l.speaking) { l.stopSpeaking(); setSpeaking(false); interrupted(); report("Caller interrupted", "live", "Stopped speaking"); }
         nudged.current = false;
         // People pause mid-sentence. Collect the pieces and answer once they have really finished.
         heard.current = (heard.current + " " + t).trim();
@@ -225,27 +242,36 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     push("user", text);
     setBusy(true);
     if (silenceTimer.current) clearTimeout(silenceTimer.current);
-    // If understanding takes more than a moment, say a short "जी, एक सेकंड…" like a person would.
+    // Quiet while it thinks. Only a really late reply gets a short "still checking", in the caller's language.
     let filler: Promise<void> | null = null;
-    const fillTimer = line ? setTimeout(() => {
-      const list = FILLERS[s.lang] ?? FILLERS.en;
+    const fillTimer = setTimeout(() => {
+      const list = FILLERS[s.lang] ?? FILLERS.hi;
       filler = speak(list[fillerTurn++ % list.length], s.lang, { muted: mutedRef.current });
-    }, 700) : null;
+    }, FILLER_AFTER_MS);
+    const stepBefore = s.step;
+    const wasCut = cutOff.current;
+    cutOff.current = false;
     try {
       const turn = await Promise.race([
         handle(s, { text, confidence }, channel),
         new Promise<Turn>((res) => setTimeout(() => res({ say: reprompt(s).say }), 15000)), // never leave the caller in silence
       ]);
-      if (fillTimer) clearTimeout(fillTimer);
+      clearTimeout(fillTimer);
       if (seq !== callSeq.current) return;
       if (filler) await filler;
       if (seq !== callSeq.current) return;
       setBusy(false);
       busyRef.current = false;
       if (pendingText.current) { const more = pendingText.current; pendingText.current = ""; void sendText(more, confidence); return; }
+      // The caller cut the question short and their words did not move the call on: ask that question again.
+      if (wasCut && s.step === stepBefore && !turn.end) {
+        // Unless the reply already ends on a question (most re-asks do).
+        const last = turn.say[turn.say.length - 1] ?? "";
+        if (!/[?？]\s*$/.test(last)) turn.say = [...turn.say, ...reprompt(s).say];
+      }
       await sayTurn(turn);
     } catch (e) {
-      if (fillTimer) clearTimeout(fillTimer);
+      clearTimeout(fillTimer);
       report("Understanding", "fallback", `Recovered from an error: ${(e as Error).message}`);
       busyRef.current = false; setBusy(false);
       if (seq === callSeq.current && alive.current) await sayTurn({ say: reprompt(s).say });
