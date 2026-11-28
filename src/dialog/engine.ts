@@ -405,7 +405,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
 }
 
 // Steps where the exact wording matters (identity, read-back, money, cancellation): never rephrased.
-const FIXED_WORDING: Step[] = ["id_confirm", "id_otp", "id_aadhaar", "id_pin1", "id_pin2", "pin", "readback", "paying", "wa_cancel_q", "digilocker_wait"];
+const FIXED_WORDING: Step[] = ["pax_name", "pax_age", "pax_gender", "id_confirm", "id_otp", "id_aadhaar", "id_pin1", "id_pin2", "pin", "readback", "paying", "wa_cancel_q", "digilocker_wait"];
 
 // Fixed lines (identity, read-back) are translated once per language and remembered.
 const TRANSLATED = new Map<string, string[]>();
@@ -1188,7 +1188,7 @@ function nextQuestion(s: Session): Turn {
   if (!sl.cls) { s.step = "cls"; return say(s, "ask_class"); }
   if (sl.lower && !sl.berth) sl.berth = "LB"; // an elderly parent or a stated need: lower berth, no need to ask
   if (!sl.berth && sl.cls !== "CC") { s.step = "berth"; return say(s, "ask_berth"); }
-  if (!sl.time && !sl.kind) { s.step = "pref"; return say(s, "ask_pref"); }
+  // No "morning or night?" question: go straight to the best three trains; the caller can still say a time at any point.
   return runSearch(s);
 }
 

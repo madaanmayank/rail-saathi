@@ -17,7 +17,7 @@ const bcp = (lang: string) => LANGS[lang as keyof typeof LANGS]?.bcp ?? "hi-IN";
 function speak(text: string, lang: string, opts: { muted?: boolean; rate?: number; speaker?: string; pitch?: number } = {}): Promise<void> {
   if (opts.muted || !text) return Promise.resolve();
   stopRestSpeaking(); // the browser and REST voices must be silent before the live voice starts
-  if (line) return line.speak(text, bcp(lang), opts.rate && opts.rate < 0.9 ? 0.85 : 1, opts.speaker);
+  if (line) return line.speak(text, bcp(lang), opts.rate && opts.rate < 0.9 ? 0.93 : 1.1, opts.speaker);
   return browserOrRestSpeak(text, lang as never, opts);
 }
 function stopSpeaking() { line?.stopSpeaking(); stopRestSpeaking(); }
@@ -90,7 +90,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     lastBot.current = whole;
     if (whole) {
       setSpeaking(true);
-      await speak(whole, s.lang, { muted: mutedRef.current, rate: s.slow ? 0.82 : 0.98 });
+      await speak(whole, s.lang, { muted: mutedRef.current, rate: s.slow ? 0.82 : 1.08 });
       setSpeaking(false);
       if (seq !== callSeq.current) return;
     }
@@ -134,7 +134,9 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   const openLine = async (lang: string): Promise<boolean> => {
     if (!liveSupported() || !getHealth().stt || getMode() === "mock") return false;
     const l = new LiveLine({
-      onSpeechStart: () => { if (silenceTimer.current) clearTimeout(silenceTimer.current); if (settleTimer.current) clearTimeout(settleTimer.current); setListening(true); setTalking(true); },
+      onSpeechStart: () => { if (silenceTimer.current) clearTimeout(silenceTimer.current); if (settleTimer.current) clearTimeout(settleTimer.current); setListening(true); setTalking(true);
+        // The echo gate only lets loud sound through while the bot talks, so a speech start now is the caller: stop and listen.
+        if (l.speaking) { l.stopSpeaking(); setSpeaking(false); report("Caller interrupted", "live", "Stopped speaking"); } },
       onPartial: (t) => {
         setInterim(t);
         if (settleTimer.current) clearTimeout(settleTimer.current); // still talking: hold the answer until they stop

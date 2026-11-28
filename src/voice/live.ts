@@ -86,7 +86,7 @@ export class LiveLine {
         const a = new Int16Array(buf);
         let sum = 0;
         for (let i = 0; i < a.length; i++) sum += a[i] * a[i];
-        if (Math.sqrt(sum / a.length) < 2600) buf = new ArrayBuffer(buf.byteLength);
+        if (Math.sqrt(sum / a.length) < 1700) buf = new ArrayBuffer(buf.byteLength);
       }
       this.stt.send(JSON.stringify({ event: "audio_input", audio: b64(buf) }));
     };
