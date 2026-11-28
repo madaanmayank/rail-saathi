@@ -259,7 +259,8 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   for (const [n, words] of ORDINALS) if (has(text, words)) { out.choice = n; if (out.intent === "unknown") out.intent = "choose"; }
   if (expecting === "choice" && !out.choice) { const n = text.match(/\b([1-3])\b/); if (n) { out.choice = +n[1]; out.intent = "choose"; } }
 
-  const places = findPlaces(text);
+  // Passenger answers are never places: "Gaya Prasad" is a name, "male" is not Maula Ali.
+  const places = expecting === "name" || expecting === "age" || expecting === "gender" ? [] : findPlaces(text);
   if (places.length) {
     const fromP = places.find((p) => p.from);
     const toP = places.find((p) => !p.from && p !== fromP);
@@ -317,8 +318,8 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
     const ageWords = TENS.flatMap(([, l]) => l).join("|");
     const cleaned = raw
       .replace(/\b\d{1,3}\b/g, " ")
-      .replace(new RegExp(`(^|\\s)(${ageWords}|साल|वर्ष|उम्र|उमर|years?|yrs?|old|age|male|female|purush|mahila|aurat|aadmi|ladka|ladki|पुरुष|पुरूष|महिला|औरत|आदमी|लड़का|लड़की|ਮਰਦ|ਔਰਤ|ਮੁੰਡਾ|ਕੁੜੀ|ਸਾਲ|পুরুষ|মহিলা|ছেলে|মেয়ে|বছর|मुलगा|मुलगी|स्त्री|ஆண்|பெண்|పురుషుడు|స్త్రీ|ಪುರುಷ|ಮಹಿಳೆ|પુરુષ|સ્ત્રી)(?=\\s|$|,)`, "gi"), " ")
-      .replace(/(mera|meri|uska|uski|unka|naam|name|is|hai|ji|जी|नाम|है|मेरा|उसका|উনার|নাম|আমার|my|his|her)/gi, " ")
+      .replace(new RegExp(`(^|\\s)(${ageWords}|साल|वर्ष|उम्र|उमर|saal|sal|baras|years?|yrs?|old|age|male|female|purush|mahila|aurat|aadmi|ladka|ladki|पुरुष|पुरूष|महिला|औरत|आदमी|लड़का|लड़की|ਮਰਦ|ਔਰਤ|ਮੁੰਡਾ|ਕੁੜੀ|ਸਾਲ|পুরুষ|মহিলা|ছেলে|মেয়ে|বছর|मुलगा|मुलगी|स्त्री|ஆண்|பெண்|పురుషుడు|స్త్రీ|ಪುರುಷ|ಮಹಿಳೆ|પુરુષ|સ્ત્રી)(?=\\s|$|,)`, "gi"), " ")
+      .split(/\s+/).filter((w) => !/^(mera|meri|uska|uski|unka|naam|name|is|hai|ji|जी|नाम|है|मेरा|मेरी|उसका|उसकी|उनका|উনার|নাম|আমার|my|his|her|the|of)$/i.test(w.replace(/[,।.]/g, ""))).join(" ")
       .replace(/[,।.]/g, " ").replace(/\s+/g, " ").trim();
     if (cleaned) out.name = cleaned.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   }
