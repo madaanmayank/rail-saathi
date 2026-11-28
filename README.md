@@ -28,11 +28,14 @@ Live in this prototype (simulated data where noted), grouped by stage of the jou
 **We call you**
 - After you arrive: offers the return journey
 - Waitlist confirmed; train running late; train cancelled (automatic refund, replacement offered)
+- Platform changed; chart ready (final seats, RAC in plain words)
 - Unfinished booking: picks up where the last call stopped
 
 **Any situation**
 - Unsure or unclear callers, noisy stations, slow / repeat / wait
 - Payment fails: seat held, a new request is sent
+- Groups above six: two tickets on the same train, said upfront
+- Wheelchair help: lower berth, wheelchair and porter at the station
 - Complaints: noted and passed to Rail Madad (139)
 - Hand over to a person with the conversation so far
 
@@ -41,16 +44,14 @@ Live in this prototype (simulated data where noted), grouped by stage of the jou
 - The first digits of the caller's number pick the starting language (a stand-in for the area code)
 - Keypad phones too: UPI 123PAY, WhatsApp voice notes
 
+**WhatsApp**
+- The same conversation on WhatsApp, one voice note or text at a time: hello, intro, trip in one voice note, then one question per reply; OTP by SMS, UPI request, ticket card (simulated in the app's WhatsApp step)
+
 **Next (not built yet)**
-- Platform change and chart-ready alerts
-- Concessions and quotas (senior, ladies, disability, wheelchair)
-- Groups above six (split into more than one ticket)
+- Concessions and quotas (ladies, Divyangjan)
+- A real WhatsApp number (see below)
 
 Simulated: seats, fares, IRCTC booking and account OTP, UPI, DigiLocker-free passenger entry, outbound calls (stored and played in the demo, not placed on a phone line).
-
-## Welcome page audio
-
-The welcome page plays pre-recorded clips (spoken once with the Sarvam voice and saved in `public/audio/welcome/`), so it never calls a voice model. Sound is off until the visitor turns it on. To regenerate after changing a sentence: `node scripts/make-welcome-audio.mjs --force --only=hero` (needs `SARVAM_API_KEY` in `.env.local`).
 
 ## Try it
 
@@ -107,6 +108,10 @@ Hindi, Bhojpuri, English and Hinglish, Bengali, Marathi, Tamil, Telugu, Kannada,
 - `src/ui/` the walkthrough (`Walk.tsx`), the call screen, the booking window and customer record, and the demo cases.
 - `src/store/profiles.ts` callers and their records, kept in the browser's localStorage.
 - `scripts/build-timetable.mjs`, `scripts/build-network.mjs` build the train data from the datameet dataset.
+
+## WhatsApp, for real
+
+The app's WhatsApp step runs the same engine turn by turn. A live number needs: a WhatsApp Business account (Meta Cloud API, or a provider such as Twilio or Gupshup), a verified sender number and display name, a webhook (a small server or a Vercel function) that receives each message, downloads voice notes and sends them to Sarvam speech-to-text, keeps each sender's session (a small store such as Redis or Postgres, keyed by phone number), runs `handle()` and replies with text plus a voice note from Sarvam text-to-speech (uploaded as audio media), and approved message templates for messages we start (reminders, chart ready). Payments would use a UPI payment link or WhatsApp Pay; the ticket goes as a PDF or image.
 
 ## Welcome page audio
 

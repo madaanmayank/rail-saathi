@@ -18,7 +18,7 @@ export const SCENARIOS: Scenario[] = [
     ],
     actsEn: [
       { say: "I want to go to Patna before Chhath. Me, my wife and my mother, a lower berth for my mother" }, { say: "From Delhi" }, { confirm: true }, { say: "Sleeper" },
-      { pickTrain: true }, { say: "Kamla Devi, 62" }, { say: "Sunita Devi, 34" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "Call me after I reach there" },
+      { pickTrain: true }, { say: "Kamla Devi, 62, female" }, { say: "Sunita Devi, 34, female" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "Call me after I reach there" },
     ],
   },
   {
@@ -124,11 +124,11 @@ export const SCENARIOS: Scenario[] = [
     blurb: "Lower berth, and a wheelchair with a porter at the station, without being asked.",
     acts: [
       { say: "मेरे पापा व्हीलचेयर पर हैं, उनके साथ दिल्ली से वाराणसी 20 नवंबर को जाना है, हम दो लोग" }, { confirm: true }, { say: "थ्री एसी" }, { pickTrain: true },
-      { say: "मोहन लाल, 72" }, { say: "विनोद कुमार, 40, पुरुष" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+      { say: "मोहन लाल, 72, पुरुष" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
     ],
     actsEn: [
       { say: "My father uses a wheelchair. Two of us, from Delhi to Varanasi on 20 November" }, { confirm: true }, { say: "Third AC" }, { pickTrain: true },
-      { say: "Mohan Lal, 72" }, { say: "Vinod Kumar, 40, male" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+      { say: "Mohan Lal, 72, male" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
     ],
   },
   {
