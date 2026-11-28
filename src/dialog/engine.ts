@@ -386,6 +386,8 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   }
   // The return question is optional: "I don't know", noise or anything else that is not a date, a call request or a question
   // simply skips it. It is never asked twice.
+  // "Call me when I get there" is the answer to the return question even if the model also wrote a reply.
+  if (s.step === "return_q" && /call|कॉल|फोन|फ़ोन|पहुँच|पहुंच|arriv|reach|get there/i.test(text) && !p.date) { const r = await route(s, p, input); if (r) return r; }
   if (s.step === "return_q" && !p.reply && !["status", "cancel", "where", "price", "repeat", "slow", "wait", "stop", "human", "lang"].includes(p.intent)) {
     const r = await route(s, p, input);
     if (r) return r;

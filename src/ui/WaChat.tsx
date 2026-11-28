@@ -162,7 +162,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
         </form>
       </div>
       <aside className="wa-side">
-        <h3>{lang === "en" ? "WhatsApp, voice note by voice note" : "WhatsApp पर, एक-एक वॉइस नोट से"}</h3>
+        <h3>WhatsApp, voice note by voice note</h3>
         <ol>
           <li>Send <b>{st.hello}</b>. It replies with a short voice note: who it is and what it can do.</li>
           <li>Say where you are going in one voice note. It asks only for what is missing, one question per reply.</li>

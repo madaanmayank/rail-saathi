@@ -133,7 +133,10 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
           {booked && (
             <motion.div className="done-bar" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
               <div><b>Ticket booked.</b><span>A record was saved in this browser, so it knows you next time.</span></div>
-              <button className="btn-primary" onClick={() => go("more")}>See what else it can do</button>
+              <div className="head-actions">
+                <button className="btn-ghost" onClick={() => go("wa")}>Try it on WhatsApp</button>
+                <button className="btn-primary" onClick={() => go("more")}>See what else it can do</button>
+              </div>
             </motion.div>
           )}
         </motion.div>
