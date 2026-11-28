@@ -74,6 +74,7 @@ export default function Desk({ c }: { c: Conversation }) {
 
   return (
     <div className="desk">
+      <p className="desk-note"><b>Demo view.</b> The real product is the phone call itself. This screen only shows what happens behind it, and the same conversation also works right here on the web.</p>
       <div className="desk-bar">
         <span className="lights"><i /><i /><i /></span>
         <span className="desk-title">Rail Saathi · Live call</span>

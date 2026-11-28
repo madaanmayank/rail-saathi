@@ -84,6 +84,7 @@ const RELATIONS: [RegExp, string, "M" | "F", boolean, boolean][] = [
   [/(dost|friend|दोस्त|साथी)/, "dost", "M", false, false],
 ];
 
+const ENUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
 const PEOPLE = /(\blog\b|\blogo\b|लोग|लोगों|\bpeople\b|\bpersons\b|\bpassengers\b|\bjan\b|\bjane\b|जन|जण|জন|பேர்|మంది|ಜನ|લોકો|ਲੋਕ|सवारी|आदमी|\bbacch)/;
 
 function numberIn(raw: string): number | undefined {
@@ -276,6 +277,9 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
     // "main, meri gharwali aur do bachche" = me + wife + 2 children
     const self = out.self || /(aur main|और मैं|main aur|मैं और)/.test(text) ? 1 : 0;
     out.pax = self + rels.length + (n && n > 1 ? n - 1 : 0);
+  }
+  else if (/\b(\w+)\s+of\s+us\b|\bwe(?:'re| are)\s+(\w+)\b/i.test(text) && ENUM[(text.match(/\b(\w+)\s+of\s+us\b|\bwe(?:'re| are)\s+(\w+)\b/i)!.slice(1).find(Boolean) ?? "").toLowerCase()]) {
+    out.pax = ENUM[(text.match(/\b(\w+)\s+of\s+us\b|\bwe(?:'re| are)\s+(\w+)\b/i)!.slice(1).find(Boolean) ?? "").toLowerCase()];
   }
   else if (n && (PEOPLE.test(text) || expecting === "pax" || /\b(hum|ham)\b|हम|আমরা|आम्ही/.test(text))) out.pax = n;
   if (expecting === "age") { const a = ageIn(text); if (a) out.age = a; }

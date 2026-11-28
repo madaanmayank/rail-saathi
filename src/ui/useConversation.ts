@@ -121,19 +121,23 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     const s = sRef.current;
     if (!s || !alive.current || ["paying", "digilocker_wait", "ended", "handoff", "booked", "return_q"].includes(s.step)) return;
     silenceTimer.current = setTimeout(() => {
-      if (!alive.current || busyRef.current || line?.speaking || nudged.current) return;
+      if (!alive.current || nudged.current) return;
+      if (busyRef.current || line?.speaking) { armSilence(); return; }
       nudged.current = true;
       void sayTurn({ say: nudge(s) });
     }, 11000);
   };
   const pendingText = useRef("");
+  const heard = useRef("");
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const openLine = async (lang: string): Promise<boolean> => {
     if (!liveSupported() || !getHealth().stt || getMode() === "mock") return false;
     const l = new LiveLine({
-      onSpeechStart: () => { if (silenceTimer.current) clearTimeout(silenceTimer.current); setListening(true); setTalking(true); },
+      onSpeechStart: () => { if (silenceTimer.current) clearTimeout(silenceTimer.current); if (settleTimer.current) clearTimeout(settleTimer.current); setListening(true); setTalking(true); },
       onPartial: (t) => {
         setInterim(t);
+        if (settleTimer.current) clearTimeout(settleTimer.current); // still talking: hold the answer until they stop
         // Barge-in: the caller is really talking (not our own voice leaking back), so stop speaking.
         if (l.speaking && t.split(/\s+/).length >= 2 && !looksLikeEcho(t)) { l.stopSpeaking(); setSpeaking(false); report("Caller interrupted", "live", "Stopped speaking"); }
       },
@@ -141,10 +145,20 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
         setInterim("");
         setListening(false);
         setTalking(false);
-        if (looksLikeEcho(t) || l.speaking) { report("Ignored own voice", "live", t.slice(0, 40)); return; } // anything heard while the bot is still talking and not an interruption is its own echo
+        // The echo gate already silences the mic while the bot talks unless the caller is clearly louder, so a final that is not our own words is the caller, even a one-word "हाँ".
+        if (looksLikeEcho(t)) { report("Ignored own voice", "live", t.slice(0, 40)); return; }
+        if (l.speaking) { l.stopSpeaking(); setSpeaking(false); report("Caller interrupted", "live", "Stopped speaking"); }
         nudged.current = false;
-        if (busyRef.current) { pendingText.current = (pendingText.current + " " + t).trim(); return; }
-        void sendText(t, noisyRef.current ? 0.45 : 0.9);
+        // People pause mid-sentence. Collect the pieces and answer once they have really finished.
+        heard.current = (heard.current + " " + t).trim();
+        if (settleTimer.current) clearTimeout(settleTimer.current);
+        const quick = heard.current.split(/\s+/).length <= 2;
+        settleTimer.current = setTimeout(() => {
+          const all = heard.current; heard.current = "";
+          if (!all || !alive.current) return;
+          if (busyRef.current) { pendingText.current = (pendingText.current + " " + all).trim(); return; }
+          void sendText(all, noisyRef.current ? 0.45 : 0.9);
+        }, quick ? 250 : 750);
       },
       onError: (m) => report("Live line", "fallback", m),
     });
@@ -216,7 +230,10 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
       filler = speak(list[fillerTurn++ % list.length], s.lang, { muted: mutedRef.current });
     }, 700) : null;
     try {
-      const turn = await handle(s, { text, confidence }, channel);
+      const turn = await Promise.race([
+        handle(s, { text, confidence }, channel),
+        new Promise<Turn>((res) => setTimeout(() => res({ say: reprompt(s).say }), 15000)), // never leave the caller in silence
+      ]);
       if (fillTimer) clearTimeout(fillTimer);
       if (seq !== callSeq.current) return;
       if (filler) await filler;
@@ -225,6 +242,11 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
       busyRef.current = false;
       if (pendingText.current) { const more = pendingText.current; pendingText.current = ""; void sendText(more, confidence); return; }
       await sayTurn(turn);
+    } catch (e) {
+      if (fillTimer) clearTimeout(fillTimer);
+      report("Understanding", "fallback", `Recovered from an error: ${(e as Error).message}`);
+      busyRef.current = false; setBusy(false);
+      if (seq === callSeq.current && alive.current) await sayTurn({ say: reprompt(s).say });
     } finally { busyRef.current = false; setBusy(false); }
   }, [channel]);
 
@@ -239,6 +261,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
 
   const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en"; callback?: boolean }) => {
     callSeq.current++;
+    heard.current = ""; pendingText.current = ""; if (settleTimer.current) clearTimeout(settleTimer.current);
     stopSpeaking();
     const s = newSession(phone, device, opts?.lang);
     sRef.current = s;
@@ -262,6 +285,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
 
   const end = useCallback(() => {
     callSeq.current++;
+    heard.current = ""; pendingText.current = ""; if (settleTimer.current) clearTimeout(settleTimer.current);
     const s = sRef.current;
     stopSpeaking();
     stopListening();
@@ -276,6 +300,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   // Back to a clean line, ready for another case.
   const reset = useCallback(() => {
     callSeq.current++;
+    heard.current = ""; pendingText.current = ""; if (settleTimer.current) clearTimeout(settleTimer.current);
     stopSpeaking();
     stopListening();
     line?.close(); line = null;

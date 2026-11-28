@@ -1171,11 +1171,13 @@ function nextQuestion(s: Session): Turn {
   if (!sl.to && !sl.from) return say(s, "ask_route");
   if (!sl.to) return say(s, "ask_to");
   if (!sl.from) return say(s, "ask_from");
-  // Both stations are known: say them back and wait for a yes, so a wrong station never becomes a ticket.
+  // Both stations are known: say them back inside the next question instead of stopping for a yes. A wrong station is
+  // corrected in one word, and the full read-back before payment still catches anything left.
   if (s.routeOk !== `${sl.from}>${sl.to}`) {
-    s.step = "route_confirm";
-    feat(s, "verify", "Repeated the route and asked for a yes, so a wrong station never becomes a ticket.");
-    return say(s, "route_confirm", { from: placeLabel(sl.from, s.lang), to: placeLabel(sl.to, s.lang) });
+    s.routeOk = `${sl.from}>${sl.to}`;
+    feat(s, "verify", "Said the route back as part of the next question, so a wrong station is caught without an extra yes/no.");
+    const heard = say(s, "route_heard", { from: placeLabel(sl.from, s.lang), to: placeLabel(sl.to, s.lang) });
+    return join(heard, nextQuestion(s));
   }
   if (!sl.date) return say(s, "ask_date");
   if (!sl.pax) return say(s, "ask_pax");
