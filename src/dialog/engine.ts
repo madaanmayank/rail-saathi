@@ -325,8 +325,9 @@ export async function handle(s: Session, input: UserInput, channel: Channel): Pr
 }
 
 async function handleInner(s: Session, input: UserInput, channel: Channel): Promise<Turn> {
+  let detected: Lang = s.lang;
   if (input.text) {
-    const detected = detectLanguage(input.text, s.lang);
+    detected = detectLanguage(input.text, s.lang);
     if (detected !== s.lang) { s.lang = detected; report("Language detected", "mock", LANGS[detected].name); feat(s, "language", `Heard ${LANGS[detected].name} in the caller's voice and switched to it.`); }
     s.lastUser = input.text;
   }
@@ -337,7 +338,9 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   const p = await understand(text, s.lang, { step: s.step, expecting: expecting(s), context: contextLine(s), history: s.log.slice(0, -1) }, iso(today()));
   s.lastParsed = p;
   // Claude hears the language even when the speech recogniser wrote it in the wrong script (Punjabi as Devanagari). Follow it.
-  if (p.source === "llm" && p.lang && p.lang !== s.lang && p.intent !== "lang" && (text.trim().split(/\s+/).length >= 3 || p.lang !== "en")) {
+  // But Roman-typed Kannada or Tamil is not English: when our own word lists already named an Indian language, keep it.
+  const romanIndian = p.lang === "en" && !["hi", "en"].includes(detected);
+  if (p.source === "llm" && p.lang && p.lang !== s.lang && p.intent !== "lang" && !romanIndian && (text.trim().split(/\s+/).length >= 3 || p.lang !== "en")) {
     s.lang = p.lang;
     report("Language detected", "live", LANGS[p.lang].name);
     feat(s, "language", `Heard ${LANGS[p.lang].name} and switched to it.`);

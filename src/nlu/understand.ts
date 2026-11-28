@@ -9,9 +9,16 @@ import type { Lang } from "@/lang/languages";
 export interface TurnContext { step: string; expecting: string; context: string; history: { who: "bot" | "user"; text: string }[] }
 
 // "Patna" -> "patna", "Rajendra Nagar" -> "RJPB", "Rohtak" -> "g:ROHTAK"
+// New city names that the 2016 timetable still has under the old ones.
+const RENAMED: Record<string, string> = {
+  mysuru: "mysore", bengaluru: "bangalore", mangaluru: "mangalore", belagavi: "belgaum", kalaburagi: "gulbarga", hubballi: "hubli",
+  prayagraj: "allahabad", gurugram: "gurgaon", puducherry: "pondicherry", "ayodhya dham": "ayodhya", "pt deen dayal upadhyaya": "mughalsarai",
+};
 export function placeId(name: string | null | undefined): string | undefined {
   if (!name) return undefined;
-  const n = name.toLowerCase().trim();
+  let n = name.toLowerCase().trim();
+  n = RENAMED[n] ?? n;
+  name = RENAMED[name.toLowerCase().trim()] ?? name;
   const city = CITIES.find((c) => c.id === n || c.name.en.toLowerCase() === n || c.aliases.includes(n));
   if (city) return city.id;
   const st = Object.entries(STATION_NAMES).find(([code, v]) => code.toLowerCase() === n || v.en.toLowerCase() === n || v.aliases.includes(n));

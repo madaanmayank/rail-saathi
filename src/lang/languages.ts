@@ -38,6 +38,18 @@ const MARATHI = /(आहे|आहेत|जायचे|जायचंय|प�
 // and people type "saanu jaana ae". These words are Punjabi, not Hindi.
 const PUNJABI_DEV = /(सानूं|सानु|तुसीं|तुसी|असीं|जाणा|जाणे|कित्थे|किथे|किद्दां|कीवें|हैगा|हैगी|हैगे|साडी|साडा|साडे|तुहाडी|तुहाडा|मैनूं|मैनू|ओदा|ओदी|नईं|हुण|किन्ने|किन्नी|दस्सो)/;
 const PUNJABI_LAT = /\b(saanu|sanu|tusi|tussi|asi|assi|jaana ae|jana ae|kithe|kitthe|kiddan|kidda|haiga|haigi|saadi|sadi|saada|tuhadi|tuhada|mainu|menu|hun|kinne|kinni|dasso|ae ji|sat sri akal|ji ae)\b/i;
+// The same for the other languages: Gujarati or Bengali written in Hindi letters, and every language typed in Roman.
+const GUJARATI_DEV = /(मारे|मने|अमारे|जवुं|जवानुं|जावुं|छे\b|केटला|क्यां|काले|आवती काले)/;
+const BENGALI_DEV = /(आमि|आमरा|जाबो|जाब\b|कोथाय|कोलकाता थेके|थेके|आछे|कत\b|टिकिट)/;
+const ROMAN: [Lang, RegExp][] = [
+  ["bn", /\b(ami|amra|jabo|jaabo|kothay|theke|achhe|ache|koto|kal jabo|dujon|tinjon)\b/i],
+  ["mr", /\b(mala|amhi|aamhi|jaycha|jaychay|jayche|ahe|aahe|udya|kuthe|kiti|pahije|nahi ka)\b/i],
+  ["gu", /\b(mare|mane|amare|javu|javanu|che|chhe|ketla|kya|kale|aavti)\b/i],
+  ["ta", /\b(naan|naanga|naangal|ponum|poganum|venum|vendum|enga|eppo|irukku|illa|nalaiku|naalai)\b/i],
+  ["te", /\b(nenu|memu|vellali|vellalli|kavali|ekkada|eppudu|undi|ledu|repu|ninchi)\b/i],
+  ["kn", /\b(naanu|naavu|hogbeku|hogabeku|beku|elli|yaavaga|ide|illa|naale|inda)\b/i],
+  ["bho", /\b(hamni|hamnike|jaye ke|jaaye ke|ba\b|bani|baani|rauaa|raua|ka ho)\b/i],
+];
 const BHOJPURI = /(बा\b|बानी|हवे|जाए के|जाये के|हमनी|रउआ|का हो|बाड़ी|बाड़े|जाइब|चाहीं)/;
 const HINGLISH = /\b(jaana|jana|hai|hain|kal|parso|log|mujhe|humein|chahiye|nahi|haan|ji|kahan|se|tak|wali|waala|neeche|upar|ki|ka|ke|koi|bhi|chalegi|chalega|karo|kya|hua|mera|meri|raat|subah|dopahar|shaam|doosri|pehli|teesri|theek|wala)\b/i;
 
@@ -50,11 +62,15 @@ export function detectLanguage(text: string, current: Lang): Lang {
   for (const l of ["bn", "ta", "te", "kn", "gu", "pa"] as Lang[]) if (LANGS[l].script!.test(t)) return l;
   if (LANGS.hi.script!.test(t)) {
     if (PUNJABI_DEV.test(t)) return "pa";
+    if (GUJARATI_DEV.test(t)) return "gu";
+    if (BENGALI_DEV.test(t)) return "bn";
     if (MARATHI.test(t)) return "mr";
     if (BHOJPURI.test(t)) return "bho";
     return current === "mr" || current === "bho" ? current : "hi";
   }
   if (PUNJABI_LAT.test(t)) return "pa";
+  // Two or more words of one language in Roman letters: that language (one word alone is too easy to mistake).
+  for (const [l, re] of ROMAN) { const n = (t.match(new RegExp(re.source, "gi")) ?? []).length; if (n >= 2) return l; }
   // Latin script: Hinglish keeps Hindi replies, plain English switches to English.
   if (HINGLISH.test(t)) return current === "en" ? "hi" : current;
   // Romanised Punjabi, Bengali and the rest also arrive in Latin letters: only call it English when it clearly is.
