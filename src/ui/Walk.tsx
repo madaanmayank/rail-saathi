@@ -3,10 +3,11 @@
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 
-export type Stage = "intro" | "try" | "more";
+export type Stage = "intro" | "try" | "wa" | "more";
 const STEPS: { id: Stage; label: string }[] = [
   { id: "intro", label: "Welcome" },
-  { id: "try", label: "Try it" },
+  { id: "try", label: "Phone call" },
+  { id: "wa", label: "WhatsApp" },
   { id: "more", label: "More" },
 ];
 

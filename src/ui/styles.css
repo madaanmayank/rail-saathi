@@ -968,3 +968,39 @@ html, body { overflow-x: clip; }
 
 .desk-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; color: #5a5650; background: rgba(0,0,0,.04); }
 .desk-note b { color: #1d1b17; }
+
+/* ---- WhatsApp stage: the same conversation, one voice note at a time ---- */
+.wa-stage { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 820px) { .wa-stage { grid-template-columns: 1fr; } }
+.wa-phone { display: flex; flex-direction: column; height: min(680px, 78vh); border-radius: 26px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 24px 60px -30px rgba(20, 24, 40, 0.35); background: #efeae2; }
+.wa-phone .wa-head { gap: 10px; }
+.wa-phone .wa-head > div { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.wa-phone .wa-head small { font-weight: 400; opacity: 0.8; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wa-ava { width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 17px; }
+.wa-x { border: 0; background: rgba(255, 255, 255, 0.18); color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 11.5px; }
+.wa-day { align-self: center; background: #fff8c4; color: #54656f; font-size: 11.5px; padding: 4px 10px; border-radius: 8px; text-align: center; }
+.wa-sys { align-self: center; color: #54656f; font-size: 13px; padding: 18px 10px; text-align: center; }
+.wa-note { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: #075e54; padding: 2px 0 4px; width: 100%; min-width: 170px; cursor: pointer; }
+.wa-note .bars { flex: 1; height: 16px; background: repeating-linear-gradient(90deg, #075e54 0 2px, transparent 2px 5px); opacity: 0.4; border-radius: 3px; }
+.wa-note.on .bars { opacity: 0.9; animation: wa-pulse 1s ease-in-out infinite; }
+.wa-note em { font-style: normal; font-size: 11.5px; color: #667781; }
+@keyframes wa-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .wa-note.on .bars { animation: none; } }
+.wa-tx { font-size: 13.5px; color: #3b4a54; border-top: 1px solid rgba(0, 0, 0, 0.06); padding-top: 5px; }
+.wa-sms { align-self: center; max-width: 92%; background: #fff; border: 1px dashed #b9c4cc; border-radius: 10px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+.wa-sms small, .wa-pay small { color: #667781; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.wa-sms button, .wa-pay button { border: 0; background: #00a884; color: #fff; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 600; }
+.wa-pay { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
+.wa-pay b { font-size: 22px; }
+.wa-pay span { color: #667781; font-size: 12.5px; }
+.wa-pay .row { display: flex; gap: 6px; margin-top: 4px; }
+.wa-pay button.ghost { background: #f0f2f5; color: #54656f; font-weight: 500; }
+.wa-typing { display: flex; gap: 4px; padding: 10px 12px; width: auto; }
+.wa-typing i { width: 7px; height: 7px; border-radius: 50%; background: #8696a0; animation: wa-dot 1.2s infinite; }
+.wa-typing i:nth-child(2) { animation-delay: 0.15s; } .wa-typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes wa-dot { 30% { transform: translateY(-3px); opacity: 1; } 0%, 60%, 100% { opacity: 0.4; } }
+.wa-phone .wa-input { padding-bottom: 10px; }
+.wa-input button.rec { background: #e5484d; animation: wa-pulse 1s infinite; }
+.wa-side h3 { margin: 4px 0 12px; font-size: 18px; letter-spacing: -0.01em; }
+.wa-side ol { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-2); font-size: 14.5px; line-height: 1.5; }
+.wa-side .note { color: var(--ink-3); font-size: 13px; line-height: 1.5; margin: 0 0 14px; }

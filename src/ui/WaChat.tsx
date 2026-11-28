@@ -34,6 +34,8 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   const [first, setFirst] = useState<{ text: string; voice: boolean } | null>(null);
   const [playing, setPlaying] = useState<number | null>(null);
   const voiceTexts = useRef(new Set<string>());
+  const cuts = useRef(new Set<number>()); // where one reply ends and the next begins (after an OTP tap or a payment)
+  const mark = () => cuts.current.add(c.lines.length);
   const spoken = useRef(0);
   const ref = useRef<HTMLDivElement>(null);
   const s = c.session;
@@ -45,11 +47,11 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   // Group the bot's lines into one voice note per reply.
   const items: { who: "bot" | "user"; text: string; voice: boolean; id: number }[] = [];
   if (first) items.push({ who: "user", text: first.text, voice: first.voice, id: -1 });
-  for (const l of c.lines) {
+  c.lines.forEach((l, i) => {
     const last = items[items.length - 1];
-    if (l.who === "bot" && last?.who === "bot") last.text += " " + l.text;
+    if (l.who === "bot" && last?.who === "bot" && !cuts.current.has(i)) last.text += " " + l.text;
     else items.push({ who: l.who, text: l.text, voice: l.who === "bot" || voiceTexts.current.has(l.text), id: l.id });
-  }
+  });
 
   // A new reply plays by itself, like opening a voice note.
   const lastBot = [...items].reverse().find((x) => x.who === "bot");
@@ -95,7 +97,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
     });
   };
 
-  const restart = () => { stopSpeaking(); stopListening(); c.reset(); setFirst(null); spoken.current = 0; voiceTexts.current.clear(); resetNumber(WA_PHONE); };
+  const restart = () => { stopSpeaking(); stopListening(); c.reset(); setFirst(null); spoken.current = 0; voiceTexts.current.clear(); cuts.current.clear(); resetNumber(WA_PHONE); };
 
   const st = STARTERS[lang];
   const b = s?.step === "booked" || s?.step === "return_q" ? s.booking : undefined;
@@ -134,7 +136,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
             <motion.div className="wa-msg wa-pay" {...pop}>
               <small>UPI</small><b>₹{s.chosen ? s.passengers.length * s.chosen.fare : ""}</b>
               <span>Rail Saathi · IRCTC</span>
-              <div className="row"><button onClick={() => void c.pay(true)}>{lang === "en" ? "Pay with UPI" : "UPI से भरें"}</button><button className="ghost" onClick={() => void c.pay(false)}>{lang === "en" ? "Payment fails" : "पेमेंट फेल"}</button></div>
+              <div className="row"><button onClick={() => { mark(); void c.pay(true); }}>{lang === "en" ? "Pay with UPI" : "UPI से भरें"}</button><button className="ghost" onClick={() => { mark(); void c.pay(false); }}>{lang === "en" ? "Payment fails" : "पेमेंट फेल"}</button></div>
             </motion.div>
           )}
           {b && (

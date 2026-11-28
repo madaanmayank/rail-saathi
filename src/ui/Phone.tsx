@@ -13,6 +13,7 @@ import { setNoise } from "@/voice/speech";
 import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import Desk, { FeaturePanel } from "./Desk";
 import { YOUR_PHONE, getProfile, resetNumber } from "@/store/profiles";
+import { WhatsAppStage } from "./WaChat";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
 const STAGES = [
@@ -135,6 +136,16 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
               <button className="btn-primary" onClick={() => go("more")}>See what else it can do</button>
             </motion.div>
           )}
+        </motion.div>
+      )}
+
+      {stage === "wa" && (
+        <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+          <header className="stage-head">
+            <div><h2>Book on WhatsApp</h2><p>Same conversation, one voice note at a time.</p></div>
+            {langToggle("Language")}
+          </header>
+          <WhatsAppStage key={lang} lang={lang} />
         </motion.div>
       )}
 
