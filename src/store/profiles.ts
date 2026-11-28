@@ -38,7 +38,7 @@ export interface Profile {
   callbacks?: Callback[]; // calls Rail Saathi will make, e.g. "after you arrive, help with the return"
 }
 export interface Callback {
-  id: string; kind: "return" | "wl" | "delay" | "cancelled"; due: string; pnr: string; outDate: string;
+  id: string; kind: "return" | "wl" | "delay" | "cancelled" | "platform" | "chart"; due: string; pnr: string; outDate: string;
   outSlots: { from?: string; to?: string; pax?: number; cls?: string; berth?: string; lower?: boolean };
   passengers: Passenger[];
 }
@@ -57,6 +57,8 @@ export const DEMO_NUMBERS = [
   { phone: "98350 00006", label: "Delay call" },
   { phone: "98350 00008", label: "Refund" },
   { phone: "98350 00009", label: "Cancelled train call" },
+  { phone: "98350 00010", label: "Platform change call" },
+  { phone: "98350 00011", label: "Chart ready call" },
   { phone: "98100 00003", label: "New caller, Delhi" },
   { phone: "98300 00004", label: "New caller, Kolkata" },
   { phone: "98400 00005", label: "New caller, Chennai" },
@@ -192,6 +194,38 @@ function seed(): Record<string, Profile> {
       } as unknown as Booking],
       tatkalJobs: [],
       callbacks: [{ id: "cb-cx", kind: "cancelled", due: "2026-10-25T12:00:00", pnr: "7742019386", outDate: "2026-10-26", outSlots: {}, passengers: [] }],
+    },
+    "9835000010": {
+      phone: "9835000010", name: "Geeta", lang: "hi", pin: "1234",
+      lastRoute: { from: "delhi", to: "varanasi" },
+      crm: [{ at: Date.UTC(2026, 9, 20, 9, 0), kind: "booking", text: "Ticket booked, PNR 5520918734, ₹1530, 2 passengers" }],
+      passengers: [{ name: "Geeta Mishra", age: 58, gender: "F", verified: true }, { name: "Mohan Mishra", age: 61, gender: "M", verified: true }],
+      bookings: [{
+        pnr: "5520918734", trainNumber: "12560", trainName: "Shiv Ganga Express", date: "2026-10-25", from: "NDLS", to: "BSB", bookFrom: "NDLS", bookTo: "BSB",
+        depMin: 20 * 60 + 5, arrMin: 8 * 60 + 15, cls: "3A", quota: "GN", farePer: 765, total: 1530, createdAt: Date.UTC(2026, 9, 20),
+        passengers: [
+          { name: "Geeta Mishra", age: 58, gender: "F", status: "CNF", coach: "B2", berth: 33, berthType: "LB" },
+          { name: "Mohan Mishra", age: 61, gender: "M", status: "CNF", coach: "B2", berth: 36, berthType: "LB" },
+        ],
+      } as unknown as Booking],
+      tatkalJobs: [],
+      callbacks: [{ id: "cb-pf", kind: "platform", due: "2026-10-25T18:30:00", pnr: "5520918734", outDate: "2026-10-25", outSlots: {}, passengers: [] }],
+    },
+    "9835000011": {
+      phone: "9835000011", name: "Arjun", lang: "hi", pin: "1234",
+      lastRoute: { from: "mumbai", to: "patna" },
+      crm: [{ at: Date.UTC(2026, 9, 18, 11, 0), kind: "booking", text: "Ticket booked, PNR 4410782265, ₹1340, 2 passengers (waitlist)" }],
+      passengers: [{ name: "Arjun Singh", age: 27, gender: "M", verified: true }, { name: "Pooja Singh", age: 25, gender: "F", verified: true }],
+      bookings: [{
+        pnr: "4410782265", trainNumber: "13202", trainName: "Lokmanya Tilak Patna Express", date: "2026-10-26", from: "LTT", to: "PNBE", bookFrom: "LTT", bookTo: "PNBE",
+        depMin: 23 * 60 + 25, arrMin: 6 * 60 + 40, cls: "SL", quota: "GN", farePer: 670, total: 1340, createdAt: Date.UTC(2026, 9, 18),
+        passengers: [
+          { name: "Arjun Singh", age: 27, gender: "M", status: "WL 4", coach: "", berth: 0, berthType: "" },
+          { name: "Pooja Singh", age: 25, gender: "F", status: "WL 5", coach: "", berth: 0, berthType: "" },
+        ],
+      } as unknown as Booking],
+      tatkalJobs: [],
+      callbacks: [{ id: "cb-chart", kind: "chart", due: "2026-10-26T19:25:00", pnr: "4410782265", outDate: "2026-10-26", outSlots: {}, passengers: [] }],
     },
     "9835000002": {
       phone: "9835000002", name: "Sunil", lang: "bho", pin: "1234",

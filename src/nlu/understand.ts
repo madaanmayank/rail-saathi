@@ -21,7 +21,7 @@ export function placeId(name: string | null | undefined): string | undefined {
 
 function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   // Claude is trusted for what was said; rules only add what Claude doesn't return.
-  const out: Parsed = { intent: p.intent ?? "unknown", source: "llm", relations: rules.relations, region: rules.region, self: rules.self, digits: rules.digits, candidates: rules.candidates };
+  const out: Parsed = { intent: p.intent ?? "unknown", source: "llm", relations: rules.relations, assist: rules.assist, region: rules.region, self: rules.self, digits: rules.digits, candidates: rules.candidates };
   const from = placeId(p.from), to = placeId(p.to);
   if (from) out.from = from;
   if (to) out.to = to;
@@ -30,6 +30,7 @@ function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   if (p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date)) out.date = p.date;
   for (const k of ["pax", "choice", "age"] as const) if (typeof p[k] === "number" && p[k] > 0 && p[k] < 120) out[k] = p[k];
   if (typeof p.lower === "boolean") out.lower = p.lower || rules.lower;
+  if (rules.assist) out.lower = true;
   if (["LB", "MB", "UB", "SL", "SU", "any"].includes(p.berth)) out.berth = p.berth; else if (rules.berth) out.berth = rules.berth;
   if (p.cls && ["SL", "3A", "2A", "1A", "CC"].includes(p.cls)) out.cls = p.cls;
   if (p.time && ["morning", "afternoon", "evening", "night", "any"].includes(p.time)) out.time = p.time;

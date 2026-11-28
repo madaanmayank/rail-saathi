@@ -29,6 +29,7 @@ export interface Parsed {
   candidates?: string[]; // station codes when a place was ambiguous
   region?: string; // a state or "home" said instead of a city
   relations?: { rel: string; gender: "M" | "F"; senior: boolean; child: boolean }[];
+  assist?: boolean; // someone needs a wheelchair or help at the station
   self?: boolean; // caller included themselves ("main", "hum")
   digits?: string; // a long number said aloud (Aadhaar)
   berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; // berth preference
@@ -53,6 +54,10 @@ const NUMBER_WORDS: [number, string[]][] = [
   [4, ["char", "chaar", "four", "चार", "চার", "நான்கு", "నాలుగు", "ನಾಲ್ಕು", "ચાર", "ਚਾਰ"]],
   [5, ["paanch", "panch", "five", "पांच", "पाँच", "पाच", "পাঁচ", "ஐந்து", "ఐదు", "ಐದು", "પાંચ", "ਪੰਜ"]],
   [6, ["chhe", "chhah", "six", "छह", "छः", "सहा", "ছয়", "ஆறு", "ఆరు", "ಆರು", "છ", "ਛੇ"]],
+  [7, ["saat", "seven", "सात", "সাত", "ஏழு", "ఏడు", "ಏಳು", "સાત", "ਸੱਤ"]],
+  [8, ["aath", "eight", "आठ", "আট", "எட்டு", "ఎనిమిది", "ಎಂಟು", "આઠ", "ਅੱਠ"]],
+  [9, ["nau", "nine", "नौ", "নয়", "ஒன்பது", "తొమ్మిది", "ಒಂಬತ್ತು", "નવ", "ਨੌਂ"]],
+  [10, ["ten", "दस", "দশ", "பத்து", "పది", "ಹತ್ತು", "દસ", "ਦਸ"]],
 ];
 
 const TENS: [number, string[]][] = [
@@ -84,7 +89,7 @@ const RELATIONS: [RegExp, string, "M" | "F", boolean, boolean][] = [
   [/(dost|friend|दोस्त|साथी)/, "dost", "M", false, false],
 ];
 
-const ENUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+const ENUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const PEOPLE = /(\blog\b|\blogo\b|लोग|लोगों|\bpeople\b|\bpersons\b|\bpassengers\b|\bjan\b|\bjane\b|जन|जण|জন|பேர்|మంది|ಜನ|લોકો|ਲੋਕ|सवारी|आदमी|\bbacch)/;
 
 function numberIn(raw: string): number | undefined {
@@ -274,6 +279,8 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   const n = numberIn(text);
   const solo = /सिर्फ मैं|बस मैं|केवल मैं|मैं अकेल|अकेला|अकेले|just me|only me|\bakela\b|\bakele\b/.test(text);
   if (solo) out.pax = 1;
+  // "हम दो लोग", "we are 2 people": a stated head count wins over counting the relations named.
+  else if (n && PEOPLE.test(text)) out.pax = n;
   else if (rels.length && (expecting === "pax" || (out.self && /(aur|और|saath|साथ|with|and)/.test(text)))) {
     // "main, meri gharwali aur do bachche" = me + wife + 2 children
     const self = out.self || /(aur main|और मैं|main aur|मैं और)/.test(text) ? 1 : 0;
@@ -291,6 +298,7 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
     else for (const [n, list] of [...TENS].reverse()) if (list.some((w) => text.split(" ").includes(w))) { out.age = n; break; }
   }
 
+  if (/wheel ?chair|व्हील ?चेयर|व्हीलचेयर|divyang|दिव्यांग|viklang|विकलांग|handicap|disabled|चल नहीं (पाते|पाती|सकते|सकती)|chal nahi (pate|pati|sakte|sakti)|হুইলচেয়ার|ਵ੍ਹੀਲਚੇਅਰ/i.test(text)) { out.assist = true; out.lower = true; }
   if (has(text, ["neeche", "niche", "lower", "नीचे", "निचली", "नीचे वाली", "নিচে", "নিচের", "खालची", "खाली", "கீழ்", "కింద", "ಕೆಳಗಿನ", "ಕೆಳಗೆ", "નીચે", "ਹੇਠ", "ਥੱਲੇ"])) out.lower = true;
 
   if (has(text, ["3ac", "3 ac", "third ac", "thri ac", "three ac", "3a", "थर्ड एसी", "3 टियर", "थ्री एसी"])) out.cls = "3A";

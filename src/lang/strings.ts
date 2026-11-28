@@ -14,11 +14,17 @@ type Key =
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
   | "route_heard" | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "complaint_ack" | "move_ask" | "move_ok" | "moved_old" | "cb_cancelled" | "ask_rebook_date" | "rebook_ok" | "rebook_no" | "route_confirm" | "route_redo" | "cb_wl" | "cb_delay" | "refund_status" | "refund_none" | "tk_head" | "tk_ok" | "tk_sent" | "return_ask" | "ask_return_date" | "return_ok" | "return_date_after" | "return_no" | "cb_set" | "cb_hello" | "ask_route" | "help_route" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok"
-  | "ask_berth_time" | "ask_time_only" | "id_check" | "greet_ticket" | "greet_open" | "greet_trip" | "next_status" | "next_where" | "next_cancel_some" | "next_cancel_all" | "next_refund" | "next_refund_none" | "next_complaint";
+  | "group_split" | "group_done" | "assist_ok" | "assist_booked" | "cb_platform" | "cb_chart" | "ask_berth_time" | "ask_time_only" | "id_check" | "greet_ticket" | "greet_open" | "greet_trip" | "next_status" | "next_where" | "next_cancel_some" | "next_cancel_all" | "next_refund" | "next_refund_none" | "next_complaint";
 
 type Table = Partial<Record<Key, string>>;
 
 const hi: Table = {
+  group_split: "{n} लोग हैं, तो एक बात: एक टिकट में ज़्यादा से ज़्यादा 6 लोग होते हैं। मैं एक ही ट्रेन में दो टिकट बना दूँगी, {a} और {b} लोगों के।",
+  group_done: "आप सब एक ही ट्रेन में हैं, {n} टिकट में। पीएनआर के आखिरी अंक {pnrs}।",
+  assist_ok: "जी, व्हीलचेयर का ध्यान रखूँगी: नीचे वाली बर्थ, और स्टेशन पर व्हीलचेयर और कुली।",
+  assist_booked: "{from} स्टेशन पर व्हीलचेयर और कुली ट्रेन से आधा घंटा पहले तैयार रहेंगे।",
+  cb_platform: "नमस्ते {name} जी, रेल साथी बोल रही हूँ। आपकी {train} का प्लेटफ़ॉर्म बदल गया है: अब प्लेटफ़ॉर्म {was} नहीं, प्लेटफ़ॉर्म {now} से जाएगी। समय वही है, {time}। आपका कोच {coach} है।",
+  cb_chart: "नमस्ते {name} जी, रेल साथी बोल रही हूँ। {train} का चार्ट बन गया है। {a} की सीट पक्की हो गई, कोच S4, सीट 22। {b} की आरएसी है, यानी ट्रेन में जगह पक्की, साइड वाली सीट {a} के पास ही बाँटनी होगी। टिकट व्हाट्सऐप पर भेज दिया है।",
   ask_berth_time: "सीट नीचे वाली चाहिए या ऊपर वाली, और ट्रेन सुबह की, शाम की या रात की? जो भी चले, बता दीजिए।",
   ask_time_only: "ट्रेन सुबह की चाहिए, शाम की या रात की? या कोई भी चलेगी?",
   id_check: "पैसे भरने से पहले, आपके नंबर से जुड़े {name} के IRCTC अकाउंट की छोटी सी जाँच।",
@@ -216,6 +222,12 @@ const bho: Table = {
 };
 
 const en: Table = {
+  group_split: "{n} people, so one thing: one ticket holds 6 at most. I will make two tickets on the same train, for {a} and {b} people.",
+  group_done: "You are all on the same train, on {n} tickets. PNRs ending {pnrs}.",
+  assist_ok: "Sure, I'll take care of the wheelchair: a lower berth, and a wheelchair with a porter at the station.",
+  assist_booked: "A wheelchair and a porter will be ready at {from} half an hour before the train.",
+  cb_platform: "Hello {name}, this is Rail Saathi. Your {train} has changed platform: it now leaves from platform {now}, not {was}. Same time, {time}. Your coach is {coach}.",
+  cb_chart: "Hello {name}, this is Rail Saathi. The chart for {train} is ready. {a} is confirmed, coach S4, seat 22. {b} is RAC: a sure place on the train, sharing the side berth near {a}. I have sent the ticket on WhatsApp.",
   ask_berth_time: "Lower or upper berth, and a morning, evening or night train? Whatever suits you.",
   ask_time_only: "A morning, evening or night train? Or any?",
   id_check: "Before you pay, a quick check on the IRCTC account linked to your number, in the name of {name}.",

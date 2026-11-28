@@ -1,7 +1,7 @@
 // What Rail Saathi does for the caller, named so a viewer can see each one fire during a call.
 export type FeatureId =
   | "language" | "identity" | "remember" | "resume" | "understand" | "change" | "home"
-  | "nearby" | "dates" | "otherclass" | "tatkal" | "waitlist" | "passengers" | "digilocker" | "upi" | "whatsapp" | "service" | "proximity" | "names" | "seat" | "decision" | "return" | "verify";
+  | "nearby" | "dates" | "group" | "assist" | "otherclass" | "tatkal" | "waitlist" | "passengers" | "digilocker" | "upi" | "whatsapp" | "service" | "proximity" | "names" | "seat" | "decision" | "return" | "verify";
 
 export const FEATURES: { id: FeatureId; title: string; what: string }[] = [
   { id: "language", title: "Speaks your language", what: "Starts in the language of the number's region, then switches to the language the caller speaks." },
@@ -12,6 +12,8 @@ export const FEATURES: { id: FeatureId; title: string; what: string }[] = [
   { id: "change", title: "Change your mind anytime", what: "New destination, date or people at any step. It updates and carries on." },
   { id: "home", title: "Knows 'home'", what: "\"Gaon jaana hai\" or a state name gets the nearest big stations from the caller's region." },
   { id: "proximity", title: "Places without a station", what: "Say Kashmir, Shimla or Goa: it offers the nearest railway stations instead of asking for one." },
+  { id: "group", title: "Groups above six", what: "One ticket holds six people. A bigger group is split into tickets on the same train, said upfront." },
+  { id: "assist", title: "Wheelchair help", what: "A wheelchair or someone who can't walk far: lower berth, and a wheelchair with a porter booked at the station." },
   { id: "nearby", title: "Nearby station", what: "No seat to the station asked? Get off at a nearby one, book till a further one, or board from an earlier one." },
   { id: "dates", title: "Nearby dates", what: "No seat that day? Checks one or two days earlier or later." },
   { id: "otherclass", title: "Other class", what: "Offers 3AC or Sleeper if that is where the seats are." },

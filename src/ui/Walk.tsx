@@ -222,7 +222,8 @@ const COVER: { tab: string; items: Item[] }[] = [
     ["Train running late", "The new time and platform.", "live"],
     ["Train cancelled", "Refund is automatic. Offers another train.", "live"],
     ["Unfinished booking", "Picks up where the last call stopped.", "live"],
-    ["Platform change, chart ready", "Alerts before departure.", "next"],
+    ["Platform changed", "New platform, said before you reach the station.", "live"],
+    ["Chart ready", "Who got a berth, and what RAC means, in plain words.", "live"],
   ] },
   { tab: "Any situation", items: [
     ["Unsure or unclear callers", "Guides with examples, never guesses.", "live"],
@@ -231,8 +232,9 @@ const COVER: { tab: string; items: Item[] }[] = [
     ["Payment fails", "Seat held, a new request is sent.", "live"],
     ["Complaints", "Noted, and passed to Rail Madad (139).", "live"],
     ["A person", "Hands over with the conversation so far.", "live"],
-    ["Concessions and quotas", "Senior, ladies, disability, wheelchair.", "next"],
-    ["Groups above six", "Splits into more than one ticket.", "next"],
+    ["Wheelchair help", "Lower berth, wheelchair and porter at the station.", "live"],
+    ["Groups above six", "Two tickets on the same train, said upfront.", "live"],
+    ["Concessions and quotas", "Ladies, Divyangjan and other quotas.", "next"],
   ] },
   { tab: "Any language", items: [
     ["Ten languages", "Hindi, Bhojpuri, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati, Punjabi, English.", "live"],

@@ -94,6 +94,44 @@ export const SCENARIOS: Scenario[] = [
     actsEn: [{ say: "Yes, look at 28 October" }, { pickTrain: true }, { yesUntil: "paying" }, { wait: 900 }, { pay: true }],
   },
   {
+    id: "platform", group: "We call you", title: "Platform changed", lang: "Hindi", phone: "98350 00010", channel: "call", callback: true,
+    blurb: "We call before they reach the station: new platform, same time.",
+    acts: [],
+  },
+  {
+    id: "chart", group: "We call you", title: "Chart ready", lang: "Hindi", phone: "98350 00011", channel: "call", callback: true,
+    blurb: "The chart is out: who got a berth, and what RAC means, in plain words.",
+    acts: [],
+  },
+  {
+    id: "group", group: "Tricky situations", title: "Group of eight", lang: "Hindi", phone: "98100 00007", channel: "call",
+    blurb: "One ticket holds six. It says so once and books two tickets on the same train.",
+    acts: [
+      { say: "हम आठ लोग हैं, दिल्ली से पटना 15 नवंबर को जाना है" }, { confirm: true }, { say: "स्लीपर" }, { pickTrain: true },
+      { say: "राम कुमार 40 पुरुष, सीता देवी 38 महिला, लव कुमार 12 पुरुष, कुश कुमार 12 पुरुष" },
+      { say: "गीता देवी 60 महिला, मोहन लाल 65 पुरुष, राधा कुमारी 30 महिला, श्याम सुंदर 32 पुरुष" },
+      { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+    ],
+    actsEn: [
+      { say: "We are eight people, from Delhi to Patna on 15 November" }, { confirm: true }, { say: "Sleeper" }, { pickTrain: true },
+      { say: "Ram Kumar 40 male, Sita Devi 38 female, Luv Kumar 12 male, Kush Kumar 12 male" },
+      { say: "Geeta Devi 60 female, Mohan Lal 65 male, Radha Kumari 30 female, Shyam Sundar 32 male" },
+      { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+    ],
+  },
+  {
+    id: "wheelchair", group: "Tricky situations", title: "Needs a wheelchair", lang: "Hindi", phone: "98100 00008", channel: "call",
+    blurb: "Lower berth, and a wheelchair with a porter at the station, without being asked.",
+    acts: [
+      { say: "मेरे पापा व्हीलचेयर पर हैं, उनके साथ दिल्ली से वाराणसी 20 नवंबर को जाना है, हम दो लोग" }, { confirm: true }, { say: "थ्री एसी" }, { pickTrain: true },
+      { say: "मोहन लाल, 72" }, { say: "विनोद कुमार, 40, पुरुष" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+    ],
+    actsEn: [
+      { say: "My father uses a wheelchair. Two of us, from Delhi to Varanasi on 20 November" }, { confirm: true }, { say: "Third AC" }, { pickTrain: true },
+      { say: "Mohan Lal, 72" }, { say: "Vinod Kumar, 40, male" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+    ],
+  },
+  {
     id: "complaint", opening: "open", group: "Tricky situations", title: "Complaint", lang: "Hindi", phone: "98350 00001", channel: "call",
     blurb: "Noted and passed to Rail Madad.",
     acts: [{ say: "ट्रेन में बहुत गंदगी थी, मुझे शिकायत करनी है" }],

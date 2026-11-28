@@ -1,0 +1,174 @@
+// WhatsApp as the main channel: the same conversation as the phone call, one message or voice note at a time.
+// The caller says hello, gets the intro, then answers each question with a voice note (or text). Replies come back as
+// voice notes with the words underneath. The OTP arrives as an SMS, payment as a UPI request, the ticket as a card.
+import { motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { useConversation } from "./useConversation";
+import { listen, speak, stopListening, stopSpeaking } from "@/voice/speech";
+import { classLabel, dateLabel, placeLabel } from "@/dialog/engine";
+import { hhmm } from "@/engine/rail";
+import { resetNumber } from "@/store/profiles";
+import { Mic, Play, Send } from "./icons";
+import type { Lang } from "@/lang/languages";
+
+// A number of its own, so a WhatsApp booking never mixes with the phone call demo.
+export const WA_PHONE = "98111 22334";
+
+const pop = { initial: { opacity: 0, y: 8, scale: 0.98 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { duration: 0.2 } };
+
+const STARTERS: Record<"hi" | "en", { hello: string; examples: string[] }> = {
+  hi: { hello: "नमस्ते", examples: ["दिल्ली से पटना जाना है, 12 नवंबर, हम दो लोग", "मेरा टिकट कन्फर्म हुआ क्या?"] },
+  en: { hello: "Hello", examples: ["Delhi to Patna on 12 November, two of us", "Is my ticket confirmed?"] },
+};
+
+const GREETING = /^(hi+|hello|hey|hlo|namaste|namaskar|नमस्ते|नमस्कार|हेलो|हैलो|हाय|राम राम|ram ram|pranam|प्रणाम|সত্|নমস্কার|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|வணக்கம்)[\s!.,।]*$/i;
+
+function secs(text: string) { return Math.max(2, Math.min(29, Math.round(text.length / 14))); }
+
+export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
+  const c = useConversation("app", "smart");
+  const [v, setV] = useState("");
+  const [rec, setRec] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [first, setFirst] = useState<{ text: string; voice: boolean } | null>(null);
+  const [playing, setPlaying] = useState<number | null>(null);
+  const voiceTexts = useRef(new Set<string>());
+  const spoken = useRef(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const s = c.session;
+
+  // The hook must not talk or open the mic by itself: here every reply is a voice note the user plays (or auto-plays).
+  useEffect(() => { c.setMuted(true); c.setHandsFree(false); return () => { stopSpeaking(); stopListening(); }; }, []);
+  useEffect(() => { ref.current?.scrollTo({ top: 1e6, behavior: "smooth" }); }, [c.lines.length, s?.step, c.busy]);
+
+  // Group the bot's lines into one voice note per reply.
+  const items: { who: "bot" | "user"; text: string; voice: boolean; id: number }[] = [];
+  if (first) items.push({ who: "user", text: first.text, voice: first.voice, id: -1 });
+  for (const l of c.lines) {
+    const last = items[items.length - 1];
+    if (l.who === "bot" && last?.who === "bot") last.text += " " + l.text;
+    else items.push({ who: l.who, text: l.text, voice: l.who === "bot" || voiceTexts.current.has(l.text), id: l.id });
+  }
+
+  // A new reply plays by itself, like opening a voice note.
+  const lastBot = [...items].reverse().find((x) => x.who === "bot");
+  useEffect(() => {
+    if (!lastBot || c.busy || lastBot.id === spoken.current) return;
+    const t = setTimeout(() => {
+      spoken.current = lastBot.id;
+      if (voiceOn) play(lastBot.id, lastBot.text);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [lastBot?.id, lastBot?.text, c.busy, voiceOn]);
+
+  const play = (id: number, text: string) => {
+    if (playing === id) { stopSpeaking(); setPlaying(null); return; }
+    setPlaying(id);
+    void speak(text, (s?.lang ?? lang) as Lang).then(() => setPlaying((p) => (p === id ? null : p)));
+  };
+
+  const send = async (text: string, voice: boolean) => {
+    if (!text.trim()) return;
+    stopSpeaking(); setPlaying(null);
+    if (voice) voiceTexts.current.add(text);
+    if (!s) {
+      setFirst({ text, voice });
+      resetNumber(WA_PHONE);
+      await c.begin(WA_PHONE, { lang });
+      // "Hello" just opens the chat. Anything more ("Delhi to Patna, two of us") is also the first answer.
+      if (!GREETING.test(text.trim())) await c.sendText(text, 0.9);
+      return;
+    }
+    await c.sendText(text, 0.9);
+  };
+
+  const record = () => {
+    if (rec) { stopListening(); setRec(false); return; }
+    stopSpeaking(); setPlaying(null);
+    setRec(true); setHeard("");
+    listen((s?.lang ?? lang) as Lang, {
+      onInterim: (t) => setHeard(t),
+      onFinal: (t) => { setRec(false); setHeard(""); void send(t, true); },
+      onEnd: () => setRec(false),
+      onError: () => setRec(false),
+    });
+  };
+
+  const restart = () => { stopSpeaking(); stopListening(); c.reset(); setFirst(null); spoken.current = 0; voiceTexts.current.clear(); resetNumber(WA_PHONE); };
+
+  const st = STARTERS[lang];
+  const b = s?.step === "booked" || s?.step === "return_q" ? s.booking : undefined;
+  const chips = !s ? [st.hello] : s.step === "collect" && !s.slots.to ? st.examples.slice(0, 1) : [];
+
+  return (
+    <div className="wa-stage">
+      <div className="wa-phone">
+        <div className="wa-head">
+          <span className="wa-ava" aria-hidden>🚆</span>
+          <div><b>Rail Saathi</b><small>{c.busy ? (lang === "en" ? "recording a voice note…" : "वॉइस नोट रिकॉर्ड कर रही है…") : "WhatsApp · +91 98111 22334"}</small></div>
+          <button className="wa-x" onClick={() => setVoiceOn((x) => !x)} aria-pressed={voiceOn}>{voiceOn ? "Auto-play on" : "Auto-play off"}</button>
+        </div>
+        <div className="wa" ref={ref}>
+          <div className="wa-day">{lang === "en" ? "Messages are simulated. Nothing is sent." : "यह संदेश नकली हैं, कुछ भेजा नहीं जाता।"}</div>
+          {!s && !first && <div className="wa-sys">{lang === "en" ? "Say hello to start, by voice note or text." : "शुरू करने के लिए नमस्ते भेजिए, बोलकर या लिखकर।"}</div>}
+          {items.map((m) => (
+            <motion.div key={m.id} className={`wa-msg ${m.who === "user" ? "me" : ""}`} {...pop}>
+              {m.voice ? (
+                <>
+                  <button className={`wa-note ${playing === m.id ? "on" : ""}`} onClick={() => play(m.id, m.text)} aria-label="Play voice note">
+                    <Play size={13} /><span className="bars" /><em>0:{String(secs(m.text)).padStart(2, "0")}</em>
+                  </button>
+                  <div className="wa-tx">{m.text}</div>
+                </>
+              ) : m.text}
+            </motion.div>
+          ))}
+          {s?.step === "id_otp" && s.sms && (
+            <motion.div className="wa-sms" {...pop}>
+              <small>SMS · IRCTC</small>{s.sms.text}
+              <button onClick={() => void send(s.otp ?? "", false)}>{lang === "en" ? "Send the code" : "कोड भेजें"}</button>
+            </motion.div>
+          )}
+          {s?.step === "paying" && (
+            <motion.div className="wa-msg wa-pay" {...pop}>
+              <small>UPI</small><b>₹{s.chosen ? s.passengers.length * s.chosen.fare : ""}</b>
+              <span>Rail Saathi · IRCTC</span>
+              <div className="row"><button onClick={() => void c.pay(true)}>{lang === "en" ? "Pay with UPI" : "UPI से भरें"}</button><button className="ghost" onClick={() => void c.pay(false)}>{lang === "en" ? "Payment fails" : "पेमेंट फेल"}</button></div>
+            </motion.div>
+          )}
+          {b && (
+            <motion.div className="wa-msg" {...pop}>
+              <div className="wa-ticket">
+                <div className="hd"><span>{b.trainNumber} {b.trainName}</span><span>PNR {b.pnr}</span></div>
+                <div className="bd">
+                  {placeLabel(b.from, s!.lang)} → {placeLabel(b.to, s!.lang)} · {dateLabel(b.date, s!.lang)} · {hhmm(b.depMin)}<br />
+                  {classLabel(b.cls)} · ₹{b.total}<br />
+                  <b>{b.passengers.map((p) => `${p.name.split(" ")[0]} ${p.status === "CNF" ? `${p.coach}-${p.berth}` : p.status}`).join(" · ")}</b>
+                </div>
+              </div>
+            </motion.div>
+          )}
+          {c.busy && <div className="wa-msg wa-typing"><i /><i /><i /></div>}
+        </div>
+        {chips.length > 0 && <div className="wa-chips">{chips.map((x) => <button key={x} onClick={() => void send(x, false)}>{x}</button>)}</div>}
+        <form className="wa-input" onSubmit={(e) => { e.preventDefault(); const t = v; setV(""); void send(t, false); }}>
+          <input value={rec ? heard || (lang === "en" ? "Listening… tap the mic to stop" : "सुन रही हूँ… रोकने के लिए माइक दबाएँ") : v} onChange={(e) => setV(e.target.value)} disabled={rec}
+            placeholder={lang === "en" ? "Message, or tap the mic for a voice note" : "लिखिए, या वॉइस नोट के लिए माइक दबाइए"} aria-label="WhatsApp message" />
+          {v.trim() ? <button type="submit" aria-label="Send"><Send size={16} /></button>
+            : <button type="button" className={rec ? "rec" : ""} onClick={record} aria-label={rec ? "Stop recording" : "Record a voice note"}><Mic size={16} /></button>}
+        </form>
+      </div>
+      <aside className="wa-side">
+        <h3>{lang === "en" ? "WhatsApp, voice note by voice note" : "WhatsApp पर, एक-एक वॉइस नोट से"}</h3>
+        <ol>
+          <li>Send <b>{st.hello}</b>. It replies with a short voice note: who it is and what it can do.</li>
+          <li>Say where you are going in one voice note. It asks only for what is missing, one question per reply.</li>
+          <li>The IRCTC code comes by SMS, the payment as a UPI request, the ticket as a card here.</li>
+        </ol>
+        <p className="note">Same conversation as the phone call: same understanding, same languages. Voice notes are heard with the browser's speech recognition here; a real number would use Sarvam speech-to-text on the audio file.</p>
+        <button className="btn-ghost" onClick={restart}>Start over</button>
+      </aside>
+    </div>
+  );
+}

@@ -82,6 +82,9 @@ export interface Session {
   // What the call is about, when the screen knows it (a demo case): picks a greeting that fits instead of one line for every call.
   opening?: Opening;
   prefAsked?: boolean; // the berth / time question was asked once on this trip
+  assist?: boolean; // a traveller needs a wheelchair / help at the station
+  assistSaid?: boolean;
+  groupSaid?: boolean; // told that more than 6 people means two tickets
 }
 
 // "ticket": about a ticket they already hold. "trip": likely the same trip again. "open": no guess, just ask how to help.
@@ -578,6 +581,18 @@ function serviceCallback(s: Session, cb: NonNullable<Session["profile"]["callbac
     crm(s, "cancelled", `Train cancelled, ${b.trainName}: refund of ₹${total} is automatic. We called and offered another train`);
     feat(s, "return", "Outbound call: the train was cancelled; the refund is automatic and another train is offered.");
     turn = say(s, "cb_cancelled", { name, train: b.trainName, date: dateLabel(b.date, s.lang), refund: total });
+  } else if (cb.kind === "platform") {
+    const was = 1 + (Number(b.trainNumber) % 9), now = was === 7 ? 4 : 7;
+    crm(s, "platform", `Platform change, ${b.trainName}: ${was} to ${now}. We called to tell them`);
+    feat(s, "return", "Outbound call: the platform changed, told before they reached the station.");
+    turn = say(s, "cb_platform", { name, train: b.trainName, was, now, time: spokenTime(b.depMin, s.lang), coach: b.passengers[0]?.coach || "" });
+  } else if (cb.kind === "chart") {
+    // The chart is prepared: the first waitlisted person got a berth, the second is RAC (shares a side berth, travels for sure).
+    b.passengers = b.passengers.map((p, i) => (i === 0 ? { ...p, status: "CNF", coach: "S4", berth: 22, berthType: "UB" } : { ...p, status: "RAC 3", coach: "S4", berth: 23, berthType: "SL" })) as typeof b.passengers;
+    const [a, c] = b.passengers;
+    crm(s, "chart", `Chart prepared on PNR ${b.pnr}: ${a.name.split(" ")[0]} confirmed S4-22, ${c?.name.split(" ")[0]} RAC 3. We called to tell them`);
+    feat(s, "waitlist", "Outbound call: chart prepared, final seats said in plain words (confirmed, and RAC explained).");
+    turn = say(s, "cb_chart", { name, train: b.trainName, a: a.name.split(" ")[0], b: c?.name.split(" ")[0] ?? "" });
   } else {
     crm(s, "delay", `Train delay alert, ${b.trainName}: about 40 minutes late`);
     feat(s, "return", "Outbound call: the train is running late, with the new time and platform.");
@@ -618,7 +633,7 @@ async function startMove(s: Session, b: Booking, date: string): Promise<Turn> {
 export function startCallback(s: Session): Turn {
   const cb = s.profile.callbacks?.[0];
   if (!cb) return start(s);
-  if (cb.kind === "wl" || cb.kind === "delay" || cb.kind === "cancelled") return serviceCallback(s, cb);
+  if (cb.kind !== "return") return serviceCallback(s, cb);
   s.outSlots = cb.outSlots as Slots;
   s.outbound = { date: cb.outDate, pnr: cb.pnr } as Booking;
   s.passengers = cb.passengers;
@@ -736,6 +751,11 @@ export function reprompt(s: Session): Turn {
 function mergeSlots(s: Session, p: Parsed) {
   for (const k of ["from", "to", "date", "pax", "lower", "cls", "berth", "time", "kind"] as const) {
     if (p[k] !== undefined && p[k] !== null) (s.slots as Record<string, unknown>)[k] = p[k];
+  }
+  if (p.assist && !s.assist) {
+    s.assist = true; s.slots.lower = true;
+    feat(s, "assist", "Someone needs a wheelchair: lower berth, and a wheelchair with a porter booked at the boarding station.");
+    crm(s, "assist", "Wheelchair and porter needed at the boarding station; lower berth");
   }
   if (p.from || p.to || p.date || p.pax) report("Understood", p.source === "llm" ? "live" : "mock", describeSlots(s.slots));
   if ([p.from, p.to, p.date, p.pax].filter(Boolean).length >= 3) feat(s, "understand", `Took the whole trip from one sentence: ${describeSlots(s.slots)}.`);
@@ -1204,6 +1224,13 @@ function nextQuestion(s: Session): Turn {
   }
   if (!sl.date) return say(s, "ask_date");
   if (!sl.pax) return say(s, "ask_pax");
+  // Said once, in the flow: a group above six goes on two tickets; a wheelchair is arranged at the station.
+  if (sl.pax > 6 && !s.groupSaid) {
+    s.groupSaid = true;
+    feat(s, "group", `Group of ${sl.pax}: one ticket holds 6, so two tickets on the same train.`);
+    return join(say(s, "group_split", { n: sl.pax, a: 6, b: sl.pax - 6 }), nextQuestion(s));
+  }
+  if (s.assist && !s.assistSaid) { s.assistSaid = true; return join(say(s, "assist_ok"), nextQuestion(s)); }
   if (!sl.cls) { s.step = "cls"; return say(s, "ask_class"); }
   if (sl.lower && !sl.berth) sl.berth = "LB"; // an elderly parent or a stated need: lower berth, no need to ask
   // Berth and time of day: one simple question, asked once. Whatever the answer, the search runs next; nothing is asked again.
@@ -1481,14 +1508,19 @@ export function paymentDone(s: Session, ok: boolean): Turn {
   if (s.step !== "paying") return { say: [] };
   if (!ok) { report("Payment failed", "mock", "New link sent"); crm(s, "payment", "UPI payment failed, new request sent, seat held"); return say(s, "pay_failed"); }
   const o = s.chosen!;
-  const passengers = allocate(o, s.passengers, s.slots.berth);
-  const b: Booking = {
+  const all = allocate(o, s.passengers, s.slots.berth);
+  // One IRCTC ticket holds at most 6 people: a bigger group gets more tickets on the same train.
+  const chunks: BookedPassenger[][] = [];
+  for (let i = 0; i < all.length; i += 6) chunks.push(all.slice(i, i + 6));
+  const tickets: Booking[] = chunks.map((passengers) => ({
     pnr: pnr(), trainNumber: o.train.number, trainName: o.train.name, date: o.date, from: o.from, to: o.to, bookFrom: o.bookFrom, bookTo: o.bookTo,
-    depMin: o.depMin, arrMin: o.arrMin, cls: o.cls, quota: o.quota, farePer: o.fare, total: total(s), passengers, createdAt: Date.now(),
-  };
+    depMin: o.depMin, arrMin: o.arrMin, cls: o.cls, quota: o.quota, farePer: o.fare, total: o.fare * passengers.length, passengers, createdAt: Date.now(),
+  }));
+  const b = tickets[0];
+  b.total = tickets.length > 1 ? b.total : total(s);
   s.booking = b;
   const prof = s.profile;
-  prof.bookings.unshift(b);
+  for (const x of [...tickets].reverse()) prof.bookings.unshift(x);
   prof.lastRoute = { from: s.slots.from!, to: s.slots.to! };
   prof.lang = s.lang;
   for (const p of s.passengers) if (!prof.passengers.some((x) => x.name === p.name)) prof.passengers.push(p);
@@ -1513,6 +1545,11 @@ export function paymentDone(s: Session, ok: boolean): Turn {
   const lines = st === "CNF"
     ? [t(s.lang, "tk_ok"), head, b.passengers.map(seatWord).join("; ") + ".", t(s.lang, "tk_sent")]
     : [st.startsWith("RAC") ? t(s.lang, "booked_rac") : t(s.lang, "booked_wl", { chance: o.avail.chance >= 0.6 ? (s.lang === "en" ? "good" : "अच्छी") : (s.lang === "en" ? "low" : "कम") }), head];
+  if (tickets.length > 1) {
+    lines.push(t(s.lang, "group_done", { n: tickets.length, pnrs: tickets.map((x) => x.pnr.slice(-4).split("").join(" ")).join(s.lang === "en" ? " and " : " और ") }));
+    crm(s, "booking", `Group split into ${tickets.length} tickets: ${tickets.map((x) => x.pnr).join(", ")}`);
+  }
+  if (s.assist) { lines.push(t(s.lang, "assist_booked", { from: placeLabel(s.slots.from, s.lang) })); crm(s, "assist", `Wheelchair and porter requested at ${placeLabel(s.slots.from, "en")} for PNR ${b.pnr}`); }
   if (s.moveFrom) {
     const old = s.moveFrom;
     const live = old.passengers.filter((p) => !p.cancelled);
