@@ -36,29 +36,7 @@ function playClip(id: string, onEnd?: () => void) {
   void a.play().catch(() => { /* blocked or missing: stay silent */ });
 }
 
-// ---- greetings down both sides: one script each, with the state it comes from ----
 type L = "hi" | "en" | "ta" | "gu" | "pa" | "mr" | "bn" | "te" | "kn" | "ml";
-const LEFT: [string, L, string, string][] = [
-  ["வணக்கம்", "ta", "Tamil Nadu", "16%"],
-  ["ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "pa", "Punjab", "46%"],
-  ["નમસ્તે", "gu", "Gujarat", "74%"],
-];
-const RIGHT: [string, L, string, string][] = [
-  ["নমস্কার", "bn", "West Bengal", "22%"],
-  ["నమస్కారం", "te", "Telangana · Andhra", "50%"],
-  ["नमस्कार", "mr", "Maharashtra", "76%"],
-];
-function Rail({ items, side }: { items: typeof LEFT; side: "left" | "right" }) {
-  return (
-    <div className={`lang-rail ${side}`} aria-hidden>
-      {items.map(([t, l, state, top], k) => (
-        <div key={t} className={`lr f-${l}`} style={{ top, animationDelay: `${k * -1.3}s` }}>
-          <b>{t}</b><small>{state}</small>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 // ---- first screen: someone speaks, and the route, the people and the day are picked out of it ----
 type HeroEx = { name: string; city: keyof typeof CITIES; from?: keyof typeof CITIES; words: [string, L][]; heard: string[] };
@@ -110,7 +88,7 @@ const MW = 300, MH = 310;
 const proj = (lon: number, lat: number): [number, number] => [((lon - 67.5) / 31) * MW, ((37 - lat) / 31) * MH];
 const DOTS: [number, number][] = (() => {
   const out: [number, number][] = [];
-  for (let lat = 8; lat <= 36.5; lat += 0.5) for (let lon = 68; lon <= 97.5; lon += 0.5) {
+  for (let lat = 8; lat <= 36.5; lat += 0.4) for (let lon = 68; lon <= 97.5; lon += 0.4) {
     const pt: [number, number] = [lon, lat];
     if (inside(pt, MAINLAND) || inside(pt, NORTHEAST) || inside(pt, NECK)) out.push(proj(lon, lat));
   }
@@ -123,8 +101,10 @@ function IndiaMap({ city, origin }: { city: keyof typeof CITIES; origin?: keyof 
   useEffect(() => {
     const c = cv.current; if (!c) return;
     const g = c.getContext("2d"); if (!g) return;
-    g.scale(3, 3); g.fillStyle = "#cfd3e0";
-    for (const [x, y] of DOTS) { g.beginPath(); g.arc(x, y, 1.15, 0, Math.PI * 2); g.fill(); }
+    g.setTransform(3, 0, 0, 3, 0, 0); // start from a known scale: the effect can run twice, and scaling again would draw giant dots
+    g.clearRect(0, 0, MW, MH);
+    g.fillStyle = "#c9cddc";
+    for (const [x, y] of DOTS) { g.beginPath(); g.arc(x, y, 0.82, 0, Math.PI * 2); g.fill(); }
   }, []);
   const dest = CITIES[city], from = CITIES[origin ?? "delhi"];
   const [dx, dy] = proj(dest.lon, dest.lat), [fx, fy] = proj(from.lon, from.lat);
@@ -304,8 +284,6 @@ export function Intro({ onNext }: { onNext: () => void }) {
   return (
     <motion.div className="welcome" {...rise} transition={{ duration: 0.45 }}>
       <section className="wsec hero">
-        <Rail items={LEFT} side="left" />
-        <Rail items={RIGHT} side="right" />
         <div className="hero-glow" aria-hidden />
         <p className="eyebrow">Rail Saathi · built for India Runs on Voice</p>
         <h1>Indian Railways,<br />on a phone call.</h1>

@@ -960,3 +960,7 @@ html, body { overflow-x: clip; }
   mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 74%, transparent 100%), linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%);
   -webkit-mask-composite: source-in; mask-composite: intersect;
 }
+
+/* map: a small, soft glow around the destination */
+.m-glow { width: 58px; height: 58px; margin: -29px 0 0 -29px; background: radial-gradient(circle, rgba(58, 79, 209, 0.3), transparent 68%); }
+.m-ring { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
