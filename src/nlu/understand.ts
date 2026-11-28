@@ -35,7 +35,7 @@ function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   if (p.time && ["morning", "afternoon", "evening", "night", "any"].includes(p.time)) out.time = p.time;
   if (p.kind && ["any", "rajdhani", "fast"].includes(p.kind)) out.kind = p.kind;
   if (p.name) out.name = p.name;
-  if (p.gender === "M" || p.gender === "F") out.gender = p.gender;
+  // Gender is never guessed from a name: only what the caller said (or a relation like "wife") counts.
   if (p.lang) out.lang = p.lang;
   if (p.reply) out.reply = p.reply;
   // Where it isn't a station: our table first, otherwise the nearest railheads Claude names for the place.

@@ -309,15 +309,15 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
 
   if (rels.length === 1 && (expecting === "gender" || expecting === "age" || expecting === "name")) out.gender = rels[0].gender;
   if (expecting === "gender" || expecting === "age" || expecting === "name") {
-    if (has(text, ["purush", "aadmi", "male", "man", "ladka", "पुरुष", "आदमी", "लड़का", "पुरूष", "পুরুষ", "ছেলে", "ஆண்", "పురుషుడు", "ಪುರುಷ", "પુરુષ", "ਮਰਦ"])) out.gender = "M";
-    if (has(text, ["mahila", "aurat", "female", "woman", "ladki", "महिला", "औरत", "लड़की", "স্ত্রী", "মহিলা", "মেয়ে", "स्त्री", "பெண்", "స్త్రీ", "ಮಹಿಳೆ", "સ્ત્રી", "ਔਰਤ"])) out.gender = "F";
+    if (has(text, ["purush", "aadmi", "male", "man", "ladka", "पुरुष", "आदमी", "लड़का", "पुरूष", "পুরুষ", "ছেলে", "ஆண்", "పురుషుడు", "ಪುರುಷ", "પુરુષ", "ਮਰਦ", "ਮੁੰਡਾ", "ਆਦਮੀ", "मुलगा", "पुरूष", "છોકરો", "પુરૂષ", "అబ్బాయి", "ಗಂಡು", "ಹುಡುಗ", "ஆண்மகன்", "purus", "pursh"])) out.gender = "M";
+    if (has(text, ["mahila", "aurat", "female", "woman", "ladki", "महिला", "औरत", "लड़की", "স্ত্রী", "মহিলা", "মেয়ে", "स्त्री", "பெண்", "స్త్రీ", "ಮಹಿಳೆ", "સ્ત્રી", "ਔਰਤ", "ਕੁੜੀ", "ਜਨਾਨੀ", "मुलगी", "છોકરી", "అమ్మాయి", "ಹೆಣ್ಣು", "ಹುಡುಗಿ", "ladies", "lady", "girl", "mahilaa", "stree"])) out.gender = "F";
   }
 
   if (expecting === "name" && !(rels.length && raw.trim().split(/\s+/).length <= 3 && !/naam|नाम/.test(text))) {
     const ageWords = TENS.flatMap(([, l]) => l).join("|");
     const cleaned = raw
       .replace(/\b\d{1,3}\b/g, " ")
-      .replace(new RegExp(`(^|\\s)(${ageWords}|साल|वर्ष|उम्र|उमर|years?|yrs?|old|age|male|female|purush|mahila|aurat|aadmi|ladka|ladki|पुरुष|पुरूष|महिला|औरत|आदमी|लड़का|लड़की)(?=\\s|$|,)`, "gi"), " ")
+      .replace(new RegExp(`(^|\\s)(${ageWords}|साल|वर्ष|उम्र|उमर|years?|yrs?|old|age|male|female|purush|mahila|aurat|aadmi|ladka|ladki|पुरुष|पुरूष|महिला|औरत|आदमी|लड़का|लड़की|ਮਰਦ|ਔਰਤ|ਮੁੰਡਾ|ਕੁੜੀ|ਸਾਲ|পুরুষ|মহিলা|ছেলে|মেয়ে|বছর|मुलगा|मुलगी|स्त्री|ஆண்|பெண்|పురుషుడు|స్త్రీ|ಪುರುಷ|ಮಹಿಳೆ|પુરુષ|સ્ત્રી)(?=\\s|$|,)`, "gi"), " ")
       .replace(/(mera|meri|uska|uski|unka|naam|name|is|hai|ji|जी|नाम|है|मेरा|उसका|উনার|নাম|আমার|my|his|her)/gi, " ")
       .replace(/[,।.]/g, " ").replace(/\s+/g, " ").trim();
     if (cleaned) out.name = cleaned.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");

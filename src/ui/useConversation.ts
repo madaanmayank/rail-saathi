@@ -163,7 +163,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
       onError: (m) => report("Live line", "fallback", m),
     });
     try {
-      await l.open("unknown");
+      await l.open(["hi", "en"].includes(lang) ? "unknown" : bcp(lang));
       line = l;
       report("Live line open", "live", "Streaming speech both ways, caller can interrupt");
       return true;

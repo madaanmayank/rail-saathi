@@ -7,7 +7,7 @@ import { t, type StringKey } from "@/lang/strings";
 import { understand } from "@/nlu/understand";
 import { codeLabel, groupLabel, skeleton } from "@/data/stations";
 import { toDevanagari } from "@/lang/translit";
-import type { Parsed } from "@/nlu/rules";
+import { parse as parseRules, type Parsed } from "@/nlu/rules";
 import { digilockerPeople, ensureProfile, saveProfile, type Booking, type BookedPassenger, type Passenger, type Profile } from "@/store/profiles";
 import { attempt, getHealth, getMode, report } from "@/services/mode";
 import { useFeature as feat, type FeatureId } from "./features";
@@ -38,6 +38,7 @@ export interface Session {
   chosen?: Option;
   passengers: Passenger[];
   draft?: Partial<Passenger>;
+  queue?: Partial<Passenger>[]; // people the caller already named in the same breath, waiting for a missing age or gender
   lowConf: number;
   silences: number;
   pinTries: number;
@@ -1012,6 +1013,9 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
     }
     case "pax_name": {
       if (p.intent === "yes" || p.intent === "no") return null;
+      // Several people in one go: "Rahul 30 male, Priya 28 female". Take each, ask only for what is missing.
+      const group = splitPeople(s.lastUser ?? "", s.lang);
+      if (group.length >= 2) return takePeople(s, group);
       if (!p.name && p.relations?.length) {
         const r = p.relations[0];
         s.draft = { gender: r.gender, lower: r.senior };
@@ -1339,16 +1343,52 @@ export function digilockerApproved(s: Session): Turn {
   return join(say(s, "digilocker_done", { names: s.passengers.map((p) => p.name.split(" ")[0]).join(", ") }), readback(s));
 }
 
-function addPassenger(s: Session, gender: "M" | "F"): Turn {
-  const p: Passenger = { name: s.draft!.name!, age: s.draft!.age!, gender, lower: s.draft!.lower || s.draft!.age! >= 60 };
-  s.passengers.push(p);
-  s.draft = undefined;
+// "Rahul 30 male, Priya 28 female and Aman 5": cut at commas and "and", then glue pieces with no name (just "30", "male") onto the person before.
+function splitPeople(text: string, lang: Lang): Partial<Passenger>[] {
+  const pieces = text.split(/\s*[,;।]\s*|\s+(?:aur|और|and|ਅਤੇ|ਤੇ|आणि|ও|மற்றும்|మరియు|ಮತ್ತು|અને)\s+/i).map((x) => x.trim()).filter(Boolean);
+  const people: Partial<Passenger>[] = [];
+  for (const piece of pieces) {
+    const q = parseRules(piece, lang, "name");
+    const named = !!q.name && !/^\d+$/.test(q.name);
+    if (named || !people.length) people.push({ name: q.name, age: q.age, gender: q.gender });
+    else { const last = people[people.length - 1]; last.age = last.age ?? q.age; last.gender = last.gender ?? q.gender; }
+  }
+  return people.filter((x) => x.name || x.age);
+}
+
+// Put everyone the caller named onto the booking. The first one with a gap becomes the question; the rest wait in the queue.
+function takePeople(s: Session, people: Partial<Passenger>[]): Turn {
+  const room = Math.max(1, (s.slots.pax ?? 1) - s.passengers.length);
+  const list = people.slice(0, room);
+  feat(s, "passengers", `Took ${list.length} people from one answer (name, age, gender), asking only for what was missing.`);
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (x.name && x.age && x.gender) { s.passengers.push({ name: x.name, age: x.age, gender: x.gender, lower: x.age >= 60 }); continue; }
+    s.queue = list.slice(i + 1);
+    s.draft = x;
+    if (!x.name) { s.step = "pax_name"; return say(s, "pax_next"); }
+    if (!x.age) { s.step = "pax_age"; return say(s, "pax_age", { name: x.name }); }
+    s.step = "pax_gender"; return say(s, "pax_gender", { name: x.name });
+  }
+  s.queue = undefined; s.draft = undefined;
+  return finishPassengers(s);
+}
+
+function finishPassengers(s: Session): Turn {
   if (s.passengers.length < (s.slots.pax ?? 1)) return askNextPassenger(s);
   if (s.slots.lower) {
     const oldest = [...s.passengers].sort((a, b) => b.age - a.age)[0];
     oldest.lower = true;
   }
   return readback(s);
+}
+
+function addPassenger(s: Session, gender: "M" | "F"): Turn {
+  const p: Passenger = { name: s.draft!.name!, age: s.draft!.age!, gender, lower: s.draft!.lower || s.draft!.age! >= 60 };
+  s.passengers.push(p);
+  s.draft = undefined;
+  if (s.queue?.length) { const rest = s.queue; s.queue = undefined; return takePeople(s, rest.map((x) => ({ ...x }))); }
+  return finishPassengers(s);
 }
 
 function total(s: Session): number {

@@ -37,6 +37,8 @@ const MARATHI = /(आहे|आहेत|जायचे|जायचंय|प�
 const BHOJPURI = /(बा\b|बानी|हवे|जाए के|जाये के|हमनी|रउआ|का हो|बाड़ी|बाड़े|जाइब|चाहीं)/;
 const HINGLISH = /\b(jaana|jana|hai|hain|kal|parso|log|mujhe|humein|chahiye|nahi|haan|ji|kahan|se|tak|wali|waala|neeche|upar|ki|ka|ke|koi|bhi|chalegi|chalega|karo|kya|hua|mera|meri|raat|subah|dopahar|shaam|doosri|pehli|teesri|theek|wala)\b/i;
 
+const ENGLISH_WORDS = /\b(the|is|are|to|from|want|go|going|i|we|my|me|on|for|of|and|you|please|ticket|book|what|how|can|would|like|travel|need|yes|no|two|three|four|people|tomorrow|today)\b/g;
+
 // Detect language from what the user actually said (script first, then word clues).
 export function detectLanguage(text: string, current: Lang): Lang {
   const t = text.trim();
@@ -49,7 +51,9 @@ export function detectLanguage(text: string, current: Lang): Lang {
   }
   // Latin script: Hinglish keeps Hindi replies, plain English switches to English.
   if (HINGLISH.test(t)) return current === "en" ? "hi" : current;
-  if (/[a-z]/i.test(t) && t.split(/\s+/).length >= 3) return "en";
+  // Romanised Punjabi, Bengali and the rest also arrive in Latin letters: only call it English when it clearly is.
+  const english = (t.toLowerCase().match(ENGLISH_WORDS) ?? []).length;
+  if (/[a-z]/i.test(t) && t.split(/\s+/).length >= 3 && english >= 2) return "en";
   return current;
 }
 
