@@ -944,3 +944,7 @@ body { background: radial-gradient(1200px 500px at 50% -200px, #ffffff 0%, var(-
 @media (max-width: 720px) { .cover-list { grid-template-columns: 1fr; } }
 .wsec.hero .lang-rail { top: 8%; bottom: 8%; }
 @media (max-width: 1340px) { .wsec.hero .lang-rail { display: none; } }
+/* the side greetings stay pinned to the page edges: the hero's "everything is relative" rule must not catch them */
+.wsec.hero > .lang-rail { position: absolute; z-index: 0; }
+.wsec.hero > .lang-rail.left { left: 0; right: auto; }
+.wsec.hero > .lang-rail.right { right: 0; left: auto; }
