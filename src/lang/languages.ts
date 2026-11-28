@@ -34,6 +34,10 @@ export function namedLanguage(text: string): Lang | null {
 }
 
 const MARATHI = /(आहे|आहेत|जायचे|जायचंय|पाहिजे|किती|कुठे|आम्ही|उद्या|(^|\s)(मला|नाही|हो)(\s|$))/;
+// Punjabi often reaches us in Devanagari or Latin letters: a Hindi speech recogniser writes "ਸਾਨੂੰ ਜਾਣਾ ਹੈ" as "सानूं जाणा है",
+// and people type "saanu jaana ae". These words are Punjabi, not Hindi.
+const PUNJABI_DEV = /(सानूं|सानु|तुसीं|तुसी|असीं|जाणा|जाणे|कित्थे|किथे|किद्दां|कीवें|हैगा|हैगी|हैगे|साडी|साडा|साडे|तुहाडी|तुहाडा|मैनूं|मैनू|ओदा|ओदी|नईं|हुण|किन्ने|किन्नी|दस्सो)/;
+const PUNJABI_LAT = /\b(saanu|sanu|tusi|tussi|asi|assi|jaana ae|jana ae|kithe|kitthe|kiddan|kidda|haiga|haigi|saadi|sadi|saada|tuhadi|tuhada|mainu|menu|hun|kinne|kinni|dasso|ae ji|sat sri akal|ji ae)\b/i;
 const BHOJPURI = /(बा\b|बानी|हवे|जाए के|जाये के|हमनी|रउआ|का हो|बाड़ी|बाड़े|जाइब|चाहीं)/;
 const HINGLISH = /\b(jaana|jana|hai|hain|kal|parso|log|mujhe|humein|chahiye|nahi|haan|ji|kahan|se|tak|wali|waala|neeche|upar|ki|ka|ke|koi|bhi|chalegi|chalega|karo|kya|hua|mera|meri|raat|subah|dopahar|shaam|doosri|pehli|teesri|theek|wala)\b/i;
 
@@ -45,10 +49,12 @@ export function detectLanguage(text: string, current: Lang): Lang {
   if (!t) return current;
   for (const l of ["bn", "ta", "te", "kn", "gu", "pa"] as Lang[]) if (LANGS[l].script!.test(t)) return l;
   if (LANGS.hi.script!.test(t)) {
+    if (PUNJABI_DEV.test(t)) return "pa";
     if (MARATHI.test(t)) return "mr";
     if (BHOJPURI.test(t)) return "bho";
     return current === "mr" || current === "bho" ? current : "hi";
   }
+  if (PUNJABI_LAT.test(t)) return "pa";
   // Latin script: Hinglish keeps Hindi replies, plain English switches to English.
   if (HINGLISH.test(t)) return current === "en" ? "hi" : current;
   // Romanised Punjabi, Bengali and the rest also arrive in Latin letters: only call it English when it clearly is.

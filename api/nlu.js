@@ -48,6 +48,7 @@ Fill the fields with only what the caller actually said in this turn (use the co
   status: asks if the ticket is confirmed / PNR / seat number. cancel: wants to cancel (set "name" if one passenger is named). where: asks where the train is or the platform.
   stop: wants to end the call. human: wants a person. price: asks the fare. dontknow: does not know the answer.
   cheapest / fastest / anyone: how to pick a train. more: wants other options. lang: asks for another language (set "lang").
+- "lang": ALWAYS set it to the language the caller is actually speaking in this turn, whatever the script it arrived in. Speech-to-text often writes Punjabi, Bhojpuri, Marathi or Gujarati in Devanagari or Latin letters (e.g. "सानूं कल अमृतसर जाणा है" or "saanu kal amritsar jaana ae" is Punjabi, "pa"). Hindi or Hinglish is "hi", plain English is "en". Use null only when the turn is too short to tell (a number, "haan", a name).
   question: asks something you can answer (how this works, is it safe, refund, Tatkal, what is RAC, what was just said).
   chat: small talk, thanks, a complaint, or something off topic.
   noise: the text is gibberish, unrelated words, the assistant's own voice, or clearly a speech-to-text error (e.g. "koi screen nahi mili aur din dikh").

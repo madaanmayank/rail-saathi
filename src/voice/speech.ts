@@ -40,7 +40,16 @@ async function browserSpeak(text: string, lang: Lang, rate: number, gen: number,
   if (!("speechSynthesis" in window)) return;
   await voicesReady();
   if (gen !== speakGen) return;
-  const voice = pickVoice(lang, pitch < 1);
+  let voice = pickVoice(lang, pitch < 1);
+  // No Punjabi, Gujarati or Bengali voice on this device: these scripts sit in the same layout as Devanagari, so shift the
+  // letters across and read it with the Hindi voice. Close enough to be understood, better than silence.
+  const SHIFT: Partial<Record<Lang, number>> = { pa: 0x100, gu: 0x180, bn: 0x80 };
+  if (!voice && SHIFT[lang] && pickVoice("hi")) {
+    const base = 0x900 + SHIFT[lang]!;
+    text = text.replace(/[\u0980-\u0AFF]/g, (ch) => { const c = ch.charCodeAt(0); return c >= base && c < base + 0x80 ? String.fromCharCode(c - SHIFT[lang]!) : ch; });
+    voice = pickVoice("hi");
+    lang = "hi";
+  }
   if (!voice && lang !== "hi" && lang !== "en" && lang !== "bho" && lang !== "mr") {
     report("Voice output", "fallback", `No ${LANGS[lang].name} voice on this device, showing text`);
     await new Promise((r) => setTimeout(r, Math.min(3500, 500 + text.length * 40)));

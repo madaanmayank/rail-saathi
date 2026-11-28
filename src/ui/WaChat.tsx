@@ -21,7 +21,7 @@ const STARTERS: Record<"hi" | "en", { hello: string; examples: string[] }> = {
   en: { hello: "Hello", examples: ["Delhi to Patna on 12 November, two of us", "Is my ticket confirmed?"] },
 };
 
-const GREETING = /^(hi+|hello|hey|hlo|namaste|namaskar|नमस्ते|नमस्कार|हेलो|हैलो|हाय|राम राम|ram ram|pranam|प्रणाम|সত্|নমস্কার|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|வணக்கம்)[\s!.,।]*$/i;
+const GREETING = /^(hi+|hello|hey|hlo|namaste|namaskar|नमस्ते|नमस्कार|हेलो|हैलो|हाय|राम राम|ram ram|pranam|प्रणाम|সত্|নমস্কার|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|सत श्री अकाल|sat sri akal|வணக்கம்)[\s!.,।]*$/i;
 
 function secs(text: string) { return Math.max(2, Math.min(29, Math.round(text.length / 14))); }
 
@@ -34,6 +34,8 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   const [first, setFirst] = useState<{ text: string; voice: boolean } | null>(null);
   const [playing, setPlaying] = useState<number | null>(null);
   const voiceTexts = useRef(new Set<string>());
+  const starting = useRef(false);
+  const waiting = useRef<string[]>([]); // messages sent while a reply was still coming
   const cuts = useRef(new Set<number>()); // where one reply ends and the next begins (after an OTP tap or a payment)
   const mark = () => cuts.current.add(c.lines.length);
   const spoken = useRef(0);
@@ -74,16 +76,26 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
     if (!text.trim()) return;
     stopSpeaking(); setPlaying(null);
     if (voice) voiceTexts.current.add(text);
+    if (starting.current) { waiting.current.push(text); return; }
     if (!s) {
+      starting.current = true;
       setFirst({ text, voice });
       resetNumber(WA_PHONE);
       await c.begin(WA_PHONE, { lang });
       // "Hello" just opens the chat. Anything more ("Delhi to Patna, two of us") is also the first answer.
       if (!GREETING.test(text.trim())) await c.sendText(text, 0.9);
+      starting.current = false;
       return;
     }
+    // On WhatsApp people send the next message before the reply comes: keep it and send it once the reply is out.
+    if (c.busy || waiting.current.length) { waiting.current.push(text); return; }
     await c.sendText(text, 0.9);
   };
+  useEffect(() => {
+    if (c.busy || !waiting.current.length || !s) return;
+    const next = waiting.current.shift()!;
+    void c.sendText(next, 0.9);
+  }, [c.busy, c.lines.length]);
 
   const record = () => {
     if (rec) { stopListening(); setRec(false); return; }
@@ -97,7 +109,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
     });
   };
 
-  const restart = () => { stopSpeaking(); stopListening(); c.reset(); setFirst(null); spoken.current = 0; voiceTexts.current.clear(); cuts.current.clear(); resetNumber(WA_PHONE); };
+  const restart = () => { waiting.current = []; starting.current = false; stopSpeaking(); stopListening(); c.reset(); setFirst(null); spoken.current = 0; voiceTexts.current.clear(); cuts.current.clear(); resetNumber(WA_PHONE); };
 
   const st = STARTERS[lang];
   const b = s?.step === "booked" || s?.step === "return_q" ? s.booking : undefined;

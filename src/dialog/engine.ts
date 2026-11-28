@@ -117,7 +117,10 @@ function placeLabel(id: string | undefined, lang: Lang): string {
 }
 export function dateLabel(isoDate: string, lang: Lang): string {
   try {
-    return new Intl.DateTimeFormat(LANGS[lang].bcp, { day: "numeric", month: "long" }).format(new Date(isoDate + "T00:00:00"));
+    const d = new Date(isoDate + "T00:00:00");
+    const out = new Intl.DateTimeFormat(LANGS[lang].bcp, { day: "numeric", month: "long" }).format(d);
+    // A browser without month names for this language prints "M10 26": say it the Hindi way instead (the model translates it).
+    return /M\d/.test(out) ? new Intl.DateTimeFormat("hi-IN", { day: "numeric", month: "long" }).format(d) : out;
   } catch {
     return isoDate;
   }
@@ -333,6 +336,12 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   const text = input.text ?? "";
   const p = await understand(text, s.lang, { step: s.step, expecting: expecting(s), context: contextLine(s), history: s.log.slice(0, -1) }, iso(today()));
   s.lastParsed = p;
+  // Claude hears the language even when the speech recogniser wrote it in the wrong script (Punjabi as Devanagari). Follow it.
+  if (p.source === "llm" && p.lang && p.lang !== s.lang && p.intent !== "lang" && (text.trim().split(/\s+/).length >= 3 || p.lang !== "en")) {
+    s.lang = p.lang;
+    report("Language detected", "live", LANGS[p.lang].name);
+    feat(s, "language", `Heard ${LANGS[p.lang].name} and switched to it.`);
+  }
   if (p.intent === "lang" && p.lang) {
     s.lang = p.lang;
     report("Language switched", "mock", LANGS[p.lang].name);
@@ -446,7 +455,7 @@ async function naturalise(s: Session, turn: Turn, userText: string): Promise<str
   if (!turn.say.length || turn.natural || !mode) return turn.say;
   if (!getHealth().llm || getMode() === "mock") return turn.say;
   const facts = turn.say;
-  const numbers = facts.join(" ").match(/\d+/g) ?? [];
+  const numbers = (toAsciiDigits(facts.join(" ")).match(/\d+/g) ?? []).map((n) => String(+n)); // "03" and "3" are the same number
   const cacheKey = mode === "translate" ? `${s.lang}|${facts.join("|")}` : "";
   const hit = cacheKey ? TRANSLATED.get(cacheKey) : undefined;
   if (hit) return hit;
@@ -463,11 +472,12 @@ async function naturalise(s: Session, turn: Turn, userText: string): Promise<str
     const { text } = await r.json();
     const out = String(text ?? "").trim();
     // Guard: nothing may be lost or invented. Every number must survive, and it must not balloon.
-    const ascii = toAsciiDigits(out);
-    if (!out || numbers.some((n) => !ascii.includes(n)) || out.length > facts.join(" ").length * 1.7 + 50) throw new Error("rejected rewrite");
+    const said = new Set((toAsciiDigits(out).match(/\d+/g) ?? []).map((n) => String(+n)));
+    // Other scripts run longer than Devanagari or Latin, so they get more room.
+    if (!out || numbers.some((n) => !said.has(n)) || out.length > facts.join(" ").length * (foreign ? 2.4 : 1.7) + 50) throw new Error("rejected rewrite");
     return [out];
   };
-  const out = await attempt("Conversation model", live, () => facts, 8000, true);
+  const out = await attempt("Conversation model", live, () => facts, foreign ? 11000 : 8000, true);
   if (out !== facts) { report("Conversation model", "live", foreign ? `Said in ${LANGS[s.lang].name}, facts checked` : "Rephrased naturally, facts checked"); if (cacheKey) TRANSLATED.set(cacheKey, out); }
   return out;
 }
