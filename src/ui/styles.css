@@ -948,3 +948,15 @@ body { background: radial-gradient(1200px 500px at 50% -200px, #ffffff 0%, var(-
 .wsec.hero > .lang-rail { position: absolute; z-index: 0; }
 .wsec.hero > .lang-rail.left { left: 0; right: auto; }
 .wsec.hero > .lang-rail.right { right: 0; left: auto; }
+/* the colour wash behind the hero: full window width, fading softly on every edge (no visible box) */
+html, body { overflow-x: clip; }
+.hero-glow {
+  position: absolute !important; z-index: 0;
+  inset: -80px auto -80px 50% !important; width: 100vw !important; margin-left: -50vw;
+  background:
+    radial-gradient(640px 360px at 24% 42%, rgba(143, 160, 255, 0.26), transparent 70%),
+    radial-gradient(600px 340px at 78% 60%, rgba(95, 214, 195, 0.22), transparent 70%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 74%, transparent 100%), linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 74%, transparent 100%), linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
