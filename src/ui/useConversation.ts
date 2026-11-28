@@ -5,7 +5,7 @@ import {
 } from "@/dialog/engine";
 import { listen, speak as browserOrRestSpeak, stopListening, stopSpeaking as stopRestSpeaking } from "@/voice/speech";
 import { LiveLine, liveSupported } from "@/voice/live";
-import { getHealth, getMode } from "@/services/mode";
+import { getHealth, getMode, voiceDown } from "@/services/mode";
 import { onService, report, type ServiceEvent } from "@/services/mode";
 import { LANGS } from "@/lang/languages";
 import { reprompt } from "@/dialog/engine";
@@ -17,7 +17,15 @@ const bcp = (lang: string) => LANGS[lang as keyof typeof LANGS]?.bcp ?? "hi-IN";
 function speak(text: string, lang: string, opts: { muted?: boolean; rate?: number; speaker?: string; pitch?: number } = {}): Promise<void> {
   if (opts.muted || !text) return Promise.resolve();
   stopRestSpeaking(); // the browser and REST voices must be silent before the live voice starts
-  if (line) return line.speak(text, bcp(lang), opts.rate && opts.rate < 0.9 ? 0.93 : 1.1, opts.speaker);
+  if (line && getHealth().tts) {
+    const l = line;
+    return l.speak(text, bcp(lang), opts.rate && opts.rate < 0.9 ? 0.93 : 1.1, opts.speaker).then((played) => {
+      if (played) return;
+      // The streaming voice failed before a sound came out (no credits, bad key): say it with the browser voice, and stay there.
+      voiceDown(/credit/i.test(l.voiceError) ? "Sarvam has no credits" : `Sarvam voice failed (${l.voiceError.slice(0, 40)})`);
+      return browserOrRestSpeak(text, lang as never, opts);
+    });
+  }
   return browserOrRestSpeak(text, lang as never, opts);
 }
 function stopSpeaking() { line?.stopSpeaking(); stopRestSpeaking(); }

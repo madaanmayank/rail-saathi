@@ -81,6 +81,7 @@ export interface Session {
   features: Partial<Record<FeatureId, string>>;
   // What the call is about, when the screen knows it (a demo case): picks a greeting that fits instead of one line for every call.
   opening?: Opening;
+  prefAsked?: boolean; // the berth / time question was asked once on this trip
 }
 
 // "ticket": about a ticket they already hold. "trip": likely the same trip again. "open": no guess, just ask how to help.
@@ -592,7 +593,7 @@ function serviceCallback(s: Session, cb: NonNullable<Session["profile"]["callbac
 async function startRebook(s: Session, date: string): Promise<Turn> {
   const b = s.rebookFrom!;
   const live = b.passengers.map((p) => ({ name: p.name, age: p.age, gender: p.gender, verified: true, lower: p.lower })) as Passenger[];
-  s.slots = { from: b.from, to: b.to, date, pax: live.length, cls: b.cls, berth: "any" };
+  s.slots = { from: b.from, to: b.to, date, pax: live.length, cls: b.cls, berth: "any", time: "any" };
   s.passengers = live; s.chosen = undefined; s.options = []; s.alts = []; s.booking = undefined; s.task = undefined; s.recMode = undefined; s.showAll = false;
   s.returnDone = true; s.routeOk = `${b.from}>${b.to}`; s.rebookFrom = undefined; s.step = "collect";
   await ensureRoute(b.from, b.to);
@@ -604,7 +605,7 @@ async function startRebook(s: Session, date: string): Promise<Turn> {
 async function startMove(s: Session, b: Booking, date: string): Promise<Turn> {
   const live = b.passengers.filter((p) => !p.cancelled).map((p) => ({ name: p.name, age: p.age, gender: p.gender, verified: true, lower: p.lower })) as Passenger[];
   s.moveFrom = b; s.task = undefined; s.booking = undefined;
-  s.slots = { from: b.from, to: b.to, date, pax: live.length, cls: b.cls, berth: "any" };
+  s.slots = { from: b.from, to: b.to, date, pax: live.length, cls: b.cls, berth: "any", time: "any" };
   s.passengers = live; s.chosen = undefined; s.options = []; s.alts = []; s.recMode = undefined; s.showAll = false;
   s.returnDone = true; s.routeOk = `${b.from}>${b.to}`; s.step = "collect";
   await ensureRoute(b.from, b.to);
@@ -844,6 +845,8 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       if (p.digits && p.digits.length >= 6) return keypad(s, p.digits.slice(0, 6), "call") as Turn;
       if (spoken.length >= 6) return keypad(s, spoken.slice(0, 6), "call") as Turn;
       if (/nahi aaya|नहीं आया|nahi mila|नहीं मिला|resend|dobara bhejo|फिर से भेजो/.test(s.lastUser ?? "")) return sendOtp(s, true);
+      // "That account isn't mine": carry on without it, said once.
+      if (p.intent === "no" && s.afterId === "pay") { s.kyc = undefined; s.afterId = undefined; s.idVerified = true; feat(s, "identity", "Caller said the IRCTC account isn't theirs; carried on without it."); return join(say(s, "id_no"), startPayment(s)); }
       return null;
     }
     case "id_pin1": case "id_pin2": case "pin":
@@ -939,13 +942,12 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       return nextQuestion(s);
     }
     case "berth": {
+      // Asked once: take the berth and time if heard, anything else means "any". Never re-asked.
       mergeSlots(s, p);
-      if (!s.slots.berth) {
-        // "Lower berth, or any?": yes means lower, anything easy-going means any.
-        if (p.intent === "yes") { s.slots.berth = "LB"; s.slots.lower = true; }
-        else if (["anyone", "no", "dontknow"].includes(p.intent)) s.slots.berth = "any";
-        else return null;
-      }
+      if (!s.slots.berth && p.intent === "yes" && !s.slots.time) { s.slots.berth = "LB"; s.slots.lower = true; }
+      s.slots.berth ??= "any";
+      s.slots.time ??= "any";
+      feat(s, "seat", `Asked berth and time once: ${s.slots.berth === "any" ? "any berth" : s.slots.berth}, ${s.slots.time === "any" ? "any time" : s.slots.time}.`);
       s.step = "collect";
       return nextQuestion(s);
     }
@@ -1072,9 +1074,8 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
         const knownCaller = s.idVerified || s.profile.passengers.some((x) => x.verified);
         if (s.kyc && !knownCaller) {
           s.afterId = "pay";
-          s.step = "id_confirm";
-          feat(s, "identity", "Asked once, just before payment: the IRCTC account linked to this number, confirmed with one OTP.");
-          return join(say(s, "id_before_pay"), say(s, "id_found", { name: s.kyc.name, last4: s.kyc.last4.split("").join(" ") }));
+          feat(s, "identity", "Just before payment: the IRCTC account linked to this number, confirmed with one OTP (no separate yes/no).");
+          return join(say(s, "id_check", { name: s.kyc.name }), sendOtp(s, false));
         }
         return startPayment(s);
       }
@@ -1093,7 +1094,7 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       return null;
     }
     case "booked": case "ended": case "handoff": {
-      if (p.intent === "book" || p.to) { s.step = "collect"; s.slots = {}; s.chosen = undefined; s.passengers = []; mergeSlots(s, p); return nextQuestion(s); }
+      if (p.intent === "book" || p.to) { s.step = "collect"; s.slots = {}; s.prefAsked = false; s.chosen = undefined; s.passengers = []; mergeSlots(s, p); return nextQuestion(s); }
       return null;
     }
     default:
@@ -1205,8 +1206,12 @@ function nextQuestion(s: Session): Turn {
   if (!sl.pax) return say(s, "ask_pax");
   if (!sl.cls) { s.step = "cls"; return say(s, "ask_class"); }
   if (sl.lower && !sl.berth) sl.berth = "LB"; // an elderly parent or a stated need: lower berth, no need to ask
-  if (!sl.berth && sl.cls !== "CC") { s.step = "berth"; return say(s, "ask_berth"); }
-  // No "morning or night?" question: go straight to the best three trains; the caller can still say a time at any point.
+  // Berth and time of day: one simple question, asked once. Whatever the answer, the search runs next; nothing is asked again.
+  if (!s.prefAsked && (!sl.berth || !sl.time)) {
+    s.prefAsked = true; s.step = "berth";
+    const key = sl.cls === "CC" || sl.berth ? "ask_time_only" : sl.time ? "ask_berth" : "ask_berth_time";
+    return say(s, key);
+  }
   return runSearch(s);
 }
 

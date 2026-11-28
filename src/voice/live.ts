@@ -53,6 +53,7 @@ export class LiveLine {
   private ttsLang = "";
   private closed = false;
   speaking = false;
+  voiceError = ""; // the last error from the voice service, e.g. "Credits exhausted"
   private tailUntil = 0; // keep the gate closed briefly after the bot stops, so its last syllables are not heard as the caller
 
   constructor(private h: LiveHandlers) {}
@@ -114,27 +115,28 @@ export class LiveLine {
     });
   }
 
-  // Streams one reply and resolves when it has finished playing (or was cut off).
-  speak(text: string, lang: string, pace = 1, speaker = "neha"): Promise<void> {
+  // Streams one reply and resolves when it has finished playing (or was cut off). Resolves false when the voice service
+  // failed before any sound came out, so the caller of this can say it another way.
+  speak(text: string, lang: string, pace = 1, speaker = "neha"): Promise<boolean> {
     if (this.speaking) this.stopSpeaking();
     const my = ++this.gen;
     const out = this.out!;
     if (out.state === "suspended") void out.resume();
     this.speaking = true;
     return new Promise((resolve) => {
-      let done = false, gotFinal = false;
-      const finish = () => { if (done) return; done = true; if (my === this.gen) { this.speaking = false; this.tailUntil = performance.now() + 600; } resolve(); };
+      let done = false, gotFinal = false, heard = false, failed = "";
+      const finish = () => { if (done) return; done = true; if (my === this.gen) { this.speaking = false; this.tailUntil = performance.now() + 600; } resolve(heard || !failed); };
       const ws = this.ttsSocket(lang, pace, speaker);
       const onMsg = (m: MessageEvent) => {
         if (my !== this.gen) return;
         const j = JSON.parse(m.data);
-        if (j.type === "audio") this.schedule(j.data.audio);
+        if (j.type === "audio") { heard = true; this.schedule(j.data.audio); }
         else if (j.type === "event" && j.data?.event_type === "final") {
           gotFinal = true;
           ws.removeEventListener("message", onMsg);
           const left = Math.max(0, this.playEnd - out.currentTime);
           setTimeout(() => my === this.gen && finish(), left * 1000 + 80);
-        } else if (j.type === "error") { ws.removeEventListener("message", onMsg); finish(); }
+        } else if (j.type === "error") { failed = String(j.data?.message ?? "voice error"); this.voiceError = failed; ws.removeEventListener("message", onMsg); finish(); }
       };
       ws.addEventListener("message", onMsg);
       ws.addEventListener("close", () => { if (!gotFinal) finish(); }, { once: true });

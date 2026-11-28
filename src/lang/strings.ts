@@ -14,11 +14,14 @@ type Key =
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
   | "aadhaar_skip" | "otp_ask" | "otp_wrong" | "otp_resent" | "id_done" | "pin_new" | "pin_again" | "pin_mismatch" | "id_ready" | "relation_name"
   | "route_heard" | "more_options" | "changed" | "aadhaar_help" | "pick2" | "id_found" | "id_no" | "trip_summary" | "train_ok" | "ready" | "booked_cnf" | "booked_rac" | "booked_wl" | "wl_warn" | "changed_to" | "ask_to_again" | "alt_othertrain" | "ask_date_again" | "pay_later" | "pax_who" | "home_pick" | "wa_status" | "wa_cancel_q" | "wa_cancelled" | "wa_ticket" | "wa_howto" | "wa_help" | "wa_heard" | "ok" | "berth_lower" | "people" | "intro" | "still_there" | "no_ticket" | "anything_else" | "st_rac_plain" | "st_wl_good" | "rec_found" | "rec_none" | "rec_others_more" | "rec_others_rac" | "rec_others_wl" | "rac_better" | "keep_choice" | "confirm_change" | "keep_same" | "complaint_ack" | "move_ask" | "move_ok" | "moved_old" | "cb_cancelled" | "ask_rebook_date" | "rebook_ok" | "rebook_no" | "route_confirm" | "route_redo" | "cb_wl" | "cb_delay" | "refund_status" | "refund_none" | "tk_head" | "tk_ok" | "tk_sent" | "return_ask" | "ask_return_date" | "return_ok" | "return_date_after" | "return_no" | "cb_set" | "cb_hello" | "ask_route" | "help_route" | "id_before_pay" | "ask_class" | "ask_berth" | "help_class" | "help_berth" | "names_intro" | "near_pick" | "near_pick2" | "near_one" | "near_ok"
-  | "greet_ticket" | "greet_open" | "greet_trip" | "next_status" | "next_where" | "next_cancel_some" | "next_cancel_all" | "next_refund" | "next_refund_none" | "next_complaint";
+  | "ask_berth_time" | "ask_time_only" | "id_check" | "greet_ticket" | "greet_open" | "greet_trip" | "next_status" | "next_where" | "next_cancel_some" | "next_cancel_all" | "next_refund" | "next_refund_none" | "next_complaint";
 
 type Table = Partial<Record<Key, string>>;
 
 const hi: Table = {
+  ask_berth_time: "सीट नीचे वाली चाहिए या ऊपर वाली, और ट्रेन सुबह की, शाम की या रात की? जो भी चले, बता दीजिए।",
+  ask_time_only: "ट्रेन सुबह की चाहिए, शाम की या रात की? या कोई भी चलेगी?",
+  id_check: "पैसे भरने से पहले, आपके नंबर से जुड़े {name} के IRCTC अकाउंट की छोटी सी जाँच।",
   greet_ticket: "नमस्ते {name} जी। आपकी {date} वाली {to} की टिकट के बारे में बात करनी है? बताइए, क्या जानना है।",
   greet_open: "नमस्ते {name} जी, रेल साथी बोल रही हूँ। बताइए, आज क्या मदद करूँ?",
   greet_trip: "नमस्ते {name} जी। इस बार भी {from} से {to} जाना है क्या?",
@@ -213,6 +216,9 @@ const bho: Table = {
 };
 
 const en: Table = {
+  ask_berth_time: "Lower or upper berth, and a morning, evening or night train? Whatever suits you.",
+  ask_time_only: "A morning, evening or night train? Or any?",
+  id_check: "Before you pay, a quick check on the IRCTC account linked to your number, in the name of {name}.",
   greet_ticket: "Namaste {name}. Calling about your {date} ticket to {to}? Tell me what you need.",
   greet_open: "Namaste {name}, this is Rail Saathi. How can I help you today?",
   greet_trip: "Namaste {name}. Going from {from} to {to} again this time?",

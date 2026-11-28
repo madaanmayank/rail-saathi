@@ -14,11 +14,11 @@ export const SCENARIOS: Scenario[] = [
     blurb: "Full booking, then a return call is set.",
     acts: [
       { say: "पटना जाना है छठ से पहले, मैं, मेरी पत्नी और मेरी माँ, माँ को नीचे की सीट" }, { say: "दिल्ली से" }, { confirm: true }, { say: "स्लीपर" },
-      { pickTrain: true }, { say: "कमला देवी, 62" }, { say: "सुनीता देवी, 34" }, { yesUntil: "id_confirm" }, { wait: 600 }, { say: "हाँ, मैं ही हूँ" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "वहाँ पहुँचकर आप ही कॉल कर लेना" },
+      { pickTrain: true }, { say: "कमला देवी, 62" }, { say: "सुनीता देवी, 34" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "वहाँ पहुँचकर आप ही कॉल कर लेना" },
     ],
     actsEn: [
       { say: "I want to go to Patna before Chhath. Me, my wife and my mother, a lower berth for my mother" }, { say: "From Delhi" }, { confirm: true }, { say: "Sleeper" },
-      { pickTrain: true }, { say: "Kamla Devi, 62" }, { say: "Sunita Devi, 34" }, { yesUntil: "id_confirm" }, { wait: 600 }, { say: "Yes, that is me" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "Call me after I reach there" },
+      { pickTrain: true }, { say: "Kamla Devi, 62" }, { say: "Sunita Devi, 34" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }, { wait: 600 }, { say: "Call me after I reach there" },
     ],
   },
   {
@@ -132,9 +132,12 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "bengali", group: "Tricky situations", title: "Bengali caller", lang: "Bengali", phone: "98300 00004", channel: "call",
     blurb: "Greeted and answered in Bengali.",
-    acts: [{ say: "আমি কলকাতা থেকে পাটনা যাব কাল, দুজন" }, { confirm: true }, { say: "sleeper" }, { say: "any" }, { say: "প্রথম" }, { say: "হ্যাঁ" }],
+    acts: [{ say: "আমি কলকাতা থেকে পাটনা যাব কাল, দুজন" }, { confirm: true }, { say: "sleeper" }, { say: "যেকোনো" }, { say: "প্রথম" }, { say: "হ্যাঁ" }, { say: "রাহুল দাস, ৩৪, পুরুষ" }, { say: "মিতা দাস, ৩০, মহিলা" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true }],
   },
 ];
+
+// "Yes" in the caller's own language, so a scripted yes never switches the call to Hindi.
+const YES: Record<string, string> = { en: "Yes", hi: "हाँ", bho: "हाँ", bn: "হ্যাঁ", mr: "हो", ta: "ஆமாம்", te: "అవును", kn: "ಹೌದು", gu: "હા", pa: "ਹਾਂ" };
 
 export function useScenario(c: Conversation) {
   const [running, setRunning] = useState<Scenario | null>(null);
@@ -153,13 +156,13 @@ export function useScenario(c: Conversation) {
       else if ("confirm" in a) { if (c.session?.step === "route_confirm") await c.callerSays(c.session.lang === "en" ? "Yes" : "हाँ"); }
       else if ("yesUntil" in a) {
         // Say "yes" until the call reaches the step (the number of confirmations varies with what the data offers).
-        for (let i = 0; i < 6 && c.session && c.session.step !== a.yesUntil && c.active; i++) await c.callerSays(c.session.lang === "en" ? "Yes" : "हाँ");
+        for (let i = 0; i < 6 && c.session && c.session.step !== a.yesUntil && c.active; i++) await c.callerSays(YES[c.session.lang] ?? "हाँ");
       }
       else if ("pickTrain" in a) {
         // Take the train it recommends, whichever way the data offers it (a list, a nearby station, another date), until it asks for people.
         const en = c.session?.lang === "en";
         for (let i = 0; i < 6 && c.session && c.active && !/^(pax_|readback|pax_saved_q)/.test(c.session.step); i++)
-          await c.callerSays(c.session.step === "options" ? (en ? "The first one" : "पहली वाली") : c.session.step === "berth" ? (en ? "Lower" : "नीचे वाली") : c.session.step === "cls" ? (en ? "Sleeper" : "स्लीपर") : (en ? "Yes" : "हाँ"));
+          await c.callerSays(c.session.step === "options" ? (en ? "The first one" : "पहली वाली") : c.session.step === "berth" ? (en ? "Night, any berth" : "रात की, कोई भी बर्थ") : c.session.step === "cls" ? (en ? "Sleeper" : "स्लीपर") : (en ? "Yes" : "हाँ"));
       }
       else if ("pay" in a) await c.pay(a.pay);
       else if ("dl" in a) await c.approveDigilocker();

@@ -22,18 +22,18 @@ export function setMode(m: Mode): void {
   window.history.replaceState(null, "", url);
 }
 
-export interface Health { llm: boolean; llmName?: string; stt: boolean; tts: boolean; checked: boolean }
+export interface Health { llm: boolean; llmName?: string; stt: boolean; tts: boolean; checked: boolean; voiceIssue?: string }
 let health: Health = { llm: false, stt: false, tts: false, checked: false };
 
 export async function checkHealth(): Promise<Health> {
   if (getMode() === "mock") return (health = { llm: false, stt: false, tts: false, checked: true });
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const timer = setTimeout(() => ctrl.abort(), 6000);
     const r = await fetch("/api/health", { signal: ctrl.signal });
     clearTimeout(timer);
     const j = await r.json();
-    health = { llm: !!j.llm, llmName: j.llmName ?? undefined, stt: !!j.sarvam, tts: !!j.sarvam, checked: true };
+    health = { llm: !!j.llm, llmName: j.llmName ?? undefined, stt: !!j.sarvam, tts: !!j.sarvam, checked: true, voiceIssue: j.sarvamReason };
   } catch {
     health = { llm: false, stt: false, tts: false, checked: true };
   }
@@ -42,6 +42,16 @@ export async function checkHealth(): Promise<Health> {
 
 export function getHealth(): Health {
   return health;
+}
+
+// Sarvam stopped working mid-session (credits ran out, network): switch to the browser voice for the rest of it, and say so once.
+const healthListeners = new Set<(h: Health) => void>();
+export function onHealth(l: (h: Health) => void): () => void { healthListeners.add(l); return () => healthListeners.delete(l); }
+export function voiceDown(reason: string): void {
+  if (!health.tts && !health.stt) return;
+  health = { ...health, tts: false, stt: false, voiceIssue: reason };
+  report("Sarvam voice", "fallback", `${reason}; using the browser voice`);
+  healthListeners.forEach((l) => l(health));
 }
 
 export interface ServiceEvent { service: string; source: Source; detail?: string; at: number }

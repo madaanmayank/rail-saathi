@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Experience, { ServiceLog, Transcript } from "@/ui/Phone";
-import { checkHealth, getMode, setMode, type Health, type Mode } from "@/services/mode";
+import { checkHealth, getMode, onHealth, setMode, type Health, type Mode } from "@/services/mode";
 import { isDemoClock, today } from "@/data/calendar";
 import { resetDemo } from "@/store/profiles";
 import { DATA_SOURCE } from "@/engine/rail";
@@ -13,10 +13,11 @@ export default function App() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => { checkHealth().then(setHealth); }, [mode]);
+  useEffect(() => onHealth((h) => setHealth({ ...h })), []);
   const changeMode = (m: Mode) => { setMode(m); setModeState(m); setKey((k) => k + 1); };
   const live = mode !== "mock" && health?.checked && (health.stt || health.llm);
   const liveLabel = mode === "mock" ? "Offline demo · mock services" : live
-    ? `Live · ${health!.stt ? "Sarvam voice" : "browser voice"} · ${health!.llm ? health!.llmName : "rules"}`
+    ? `Live · ${health!.stt ? "Sarvam voice" : `browser voice${health!.voiceIssue && health!.voiceIssue !== "no key" ? ` (Sarvam: ${health!.voiceIssue})` : ""}`} · ${health!.llm ? health!.llmName : "rules"}`
     : "Offline demo · no keys";
 
   const drawer = (c: Conversation) => (

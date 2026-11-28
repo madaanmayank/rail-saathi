@@ -1,7 +1,7 @@
 // Speech in and out. Live: Sarvam through /api/stt and /api/tts. Fallback: the browser's own speech.
 // Last resort: typed input and on-screen text, so the demo never dead-ends.
 import { LANGS, type Lang } from "@/lang/languages";
-import { attempt, getHealth, getMode, report } from "@/services/mode";
+import { attempt, getHealth, getMode, report, voiceDown } from "@/services/mode";
 
 // ---------- text to speech ----------
 let currentAudio: HTMLAudioElement | null = null;
@@ -72,7 +72,7 @@ async function browserSpeak(text: string, lang: Lang, rate: number, gen: number,
 
 async function sarvamSpeak(text: string, lang: Lang, rate: number, gen: number, speaker?: string): Promise<void> {
   const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang: LANGS[lang].bcp, pace: rate, speaker }) });
-  if (!r.ok) throw new Error("tts " + r.status);
+  if (!r.ok) { if (r.status === 402 || r.status === 401 || r.status === 403) voiceDown(r.status === 402 ? "Sarvam has no credits" : "Sarvam key rejected"); throw new Error("tts " + r.status); }
   const { audio } = await r.json();
   if (!audio) throw new Error("tts empty");
   if (gen !== speakGen) return; // superseded while the audio was being made
