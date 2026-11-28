@@ -20,7 +20,7 @@ const CLIPS = [
   ["hero-booking-4", "mr-IN", "आम्ही दोघं, and we want to go from Delhi to Mumbai उद्या."],
   // version "journey": six languages, six different jobs
   ["hero-journey-0", "hi-IN", "हमनी के two लोग बानी, काल Delhi से पटना जाए के बा।"],
-  ["hero-journey-1", "pa-IN", "ਸਾਡੀ ਅੰਮ੍ਰਿਤਸਰ ਵਾਲੀ ticket confirm ਹੋ ਗਈ ਆ ਕਿ ਨਈਂ?"],
+  ["hero-journey-1", "pa-IN", "ਸਾਡੀ ਅੰਮ੍ਰਿਤਸਰ ਦੀ ਟਿਕਟ ਦਾ status ਕੀ ਹੈਗਾ?"],
   ["hero-journey-2", "bn-IN", "আমার Howrah Rajdhani এখন কোথায় আছে?"],
   ["hero-journey-3", "ta-IN", "Chennai ticket-ல Rohit-உடைய ticket-ஐ cancel பண்ணுங்க."],
   ["hero-journey-4", "hi-IN", "मुझे Patna से Delhi वापसी का ticket बुक करना है, बीस तारीख को।"],
