@@ -115,7 +115,7 @@ export class LiveLine {
   }
 
   // Streams one reply and resolves when it has finished playing (or was cut off).
-  speak(text: string, lang: string, pace = 1, speaker = "priya"): Promise<void> {
+  speak(text: string, lang: string, pace = 1, speaker = "neha"): Promise<void> {
     if (this.speaking) this.stopSpeaking();
     const my = ++this.gen;
     const out = this.out!;
@@ -146,7 +146,7 @@ export class LiveLine {
     });
   }
 
-  private ttsSocket(lang: string, pace: number, speaker = "priya"): WebSocket {
+  private ttsSocket(lang: string, pace: number, speaker = "neha"): WebSocket {
     const key = `${lang}|${pace}|${speaker}`;
     if (this.tts && this.tts.readyState <= WebSocket.OPEN && this.ttsLang === key) return this.tts;
     this.tts?.close();

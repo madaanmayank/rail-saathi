@@ -36,7 +36,7 @@ for (const [id, lang, text] of CLIPS) {
   const r = await fetch("https://api.sarvam.ai/text-to-speech", {
     method: "POST",
     headers: { "api-subscription-key": key, "content-type": "application/json" },
-    body: JSON.stringify({ text, target_language_code: lang, model: "bulbul:v3", speaker: "priya", pace: 0.95, output_audio_codec: "mp3", speech_sample_rate: 24000 }),
+    body: JSON.stringify({ text, target_language_code: lang, model: "bulbul:v3", speaker: "neha", pace: 0.95, output_audio_codec: "mp3", speech_sample_rate: 24000 }),
   });
   const j = await r.json();
   if (!r.ok || !j.audios?.[0]) { console.error("FAILED", id, lang, JSON.stringify(j).slice(0, 200)); process.exitCode = 1; continue; }

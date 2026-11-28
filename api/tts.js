@@ -14,7 +14,7 @@ export default async function handler(req, res) {
         text: String(text).slice(0, 1500),
         target_language_code: lang,
         model: process.env.SARVAM_TTS_MODEL || "bulbul:v3",
-        speaker: speaker || process.env.SARVAM_TTS_SPEAKER || "priya",
+        speaker: speaker || process.env.SARVAM_TTS_SPEAKER || "neha",
         pace,
       }),
     });
