@@ -1,4 +1,5 @@
 // Understanding through Claude. Optional: without ANTHROPIC_API_KEY the app uses its rule parser.
+import { limited } from "./_limit.js";
 import Anthropic from "@anthropic-ai/sdk";
 
 const nullable = (schema) => ({ anyOf: [schema, { type: "null" }] });
@@ -86,6 +87,7 @@ async function viaOpenAI(body) {
 
 let client;
 export default async function handler(req, res) {
+  if (limited(req, res)) return;
   const body = req.body || {};
   if (!body.text) return res.status(400).json({ error: "text required" });
   if (!process.env.ANTHROPIC_API_KEY && process.env.OPENAI_API_KEY) {

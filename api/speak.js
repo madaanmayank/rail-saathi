@@ -1,6 +1,7 @@
 // The conversation model. The booking engine decides what is true and what comes next; this turns that
 // into what a warm, quick human agent would actually say on a phone call. Optional: without a key the
 // engine's own wording is used.
+import { limited } from "./_limit.js";
 import Anthropic from "@anthropic-ai/sdk";
 
 const SYSTEM = `# Who you are
@@ -73,6 +74,7 @@ async function viaOpenAI(body) {
 
 let client;
 export default async function handler(req, res) {
+  if (limited(req, res)) return;
   const body = req.body || {};
   if (!body.facts?.length) return res.status(400).json({ error: "facts required" });
   if (!process.env.ANTHROPIC_API_KEY && process.env.OPENAI_API_KEY) {

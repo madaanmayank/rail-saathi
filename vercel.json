@@ -1,0 +1,9 @@
+{
+  "functions": {
+    "api/rail.js": { "includeFiles": "api/_data/**", "maxDuration": 15 },
+    "api/nlu.js": { "maxDuration": 30 },
+    "api/speak.js": { "maxDuration": 30 },
+    "api/stt.js": { "maxDuration": 30 },
+    "api/tts.js": { "maxDuration": 30 }
+  }
+}

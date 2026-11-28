@@ -52,49 +52,64 @@ Simulated: seats, fares, IRCTC booking and account OTP, UPI, DigiLocker-free pas
 
 The welcome page plays pre-recorded clips (spoken once with the Sarvam voice and saved in `public/audio/welcome/`), so it never calls a voice model. Sound is off until the visitor turns it on. To regenerate after changing a sentence: `node scripts/make-welcome-audio.mjs --force --only=hero` (needs `SARVAM_API_KEY` in `.env.local`).
 
-## Run it (no keys needed)
+## Try it
+
+**Run it locally. No keys needed.**
 
 ```bash
+git clone <this repo>
+cd rail-saathi
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173 in Chrome (speech input uses the browser's speech recognition; Chrome or Edge works best).
+Open the address it prints (http://localhost:5173) in Chrome. The page walks you through three steps: a short welcome, **Try it** (book a ticket by voice, in any language), and **More** (status, cancel, move a date, return, outbound calls and tricky situations, using the ticket you just booked). Your booking is saved in your browser, so the next cases know you.
 
-- **Basic phone call** (`#call`): a feature phone on a call. The booking form fills itself on the right as the caller speaks.
-- **Smartphone app** (`#app`): the same conversation with one mic and at most three choices.
-- **Play a demo call**: scripted calls (Hindi, Hinglish, Bengali, a noisy station) that run with no microphone.
-- **No mic?** Type what the caller says in the box.
-- Demo PIN is `1234`. Demo callers: `98350 00001` (returning), `98350 00002` (booking left halfway), `98100 00003` (new, Delhi), `98300 00004` (new, Kolkata), `98400 00005` (new, Chennai).
+Without any keys it runs as an "Offline demo": understanding is rule-based, voice uses the browser's own speech (Chrome or Edge works best, and you can type instead), and the welcome page plays pre-saved audio.
 
 ## Live services (optional)
 
-Everything works on browser speech and local data. Put keys in `.env.local` (or Vercel environment variables) to switch on live services; each one falls back to the mock automatically if it fails or times out.
+Put keys in `.env.local` (copy `.env.example`) locally, or in Vercel environment variables, to switch on the live parts. Each one falls back to the offline version automatically if it fails or is slow.
 
 | Variable | Turns on |
 |---|---|
-| `SARVAM_API_KEY` | Sarvam speech-to-text (auto language detection) and text-to-speech in 22 Indian languages |
-| `ANTHROPIC_API_KEY` | Claude for understanding free-form, mixed-language requests |
+| `ANTHROPIC_API_KEY` | Claude understands each turn (mixed languages, corrections, side questions) and phrases each reply naturally. `NLU_MODEL` and `SPEAK_MODEL` choose the model (default `claude-haiku-5-5`). |
+| `SARVAM_API_KEY` | Sarvam speech-to-text and text-to-speech in Indian languages. Locally this runs as a streaming voice line the caller can interrupt. |
+| `OPENAI_API_KEY` | Optional. Used instead of Claude for understanding if no Anthropic key is set. |
 
-The header has an **Auto / Live / Mock** switch. Add `?mode=mock` to force everything local. The **Behind the scenes** panel marks every step Live, Mock, Snapshot or Fell back.
+The streaming voice line uses a WebSocket relay (`server/relay.mjs`) that runs inside the local dev server. Vercel's serverless functions cannot hold a WebSocket, so a deployed copy falls back to turn-by-turn speech through `/api/stt` and `/api/tts`.
+
+## Deploy on Vercel
+
+1. Push this repo to GitHub and import it at vercel.com. The Vite preset is detected (`npm run build`, output `dist`).
+2. Optional: add `ANTHROPIC_API_KEY` and `SARVAM_API_KEY` under Settings, Environment Variables. Without them the live link runs as the offline demo.
+3. Deploy. `vercel.json` sets function durations and bundles the train data for `api/rail.js`.
+
+The cost-bearing endpoints are rate limited per visitor on Vercel. Set a spend limit on the provider accounts as well.
 
 ## What is real and what is simulated
 
-- **Real:** the timetable (stations, trains, stops and times) from [datameet/railways](https://github.com/datameet/railways), CC0, a 2016 snapshot, so some times will be out of date.
-- **Real when keys are set:** speech in and out (Sarvam), understanding (Claude).
-- **Simulated:** seat availability, fares (estimated from distance and class), IRCTC booking, PNR status, UPI and UPI 123PAY payments, DigiLocker. A live version needs an IRCTC partner licence, DigiLocker requester onboarding and a payment gateway.
+- **Real:** the timetable (stations, trains, stops and times) from [datameet/railways](https://github.com/datameet/railways), CC0, a 2016 snapshot, so some times are out of date. Speech and understanding are real when keys are set.
+- **Simulated:** seat availability, fares (estimated from distance and class), IRCTC booking, the IRCTC account OTP, PNR and running status, UPI and UPI 123PAY payments, WhatsApp messages, and the outbound calls (stored and played in the demo, not placed on a phone line). A live version needs an IRCTC partner arrangement, a payment gateway and a telephony provider.
 - The demo runs on a fixed date (25 Oct 2026) so the Diwali and Chhath rush is upcoming. Add `?today=real` to use today's date.
+- Add `?mode=mock` to force everything offline. **Under the hood** shows each step marked Live, Mock or Snapshot.
 
 ## Languages
 
-Hindi, Bhojpuri, English and Hinglish, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati and Punjabi. The caller is greeted in the language of their number's home region, and the product switches as soon as they speak another language. Translations are drafts and need native-speaker review.
+Hindi, Bhojpuri, English and Hinglish, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati and Punjabi, including mixed sentences and switching mid-call. The first digits of the caller's number pick the starting language (a stand-in for the area code). Translations are drafts and need native-speaker review.
 
 ## How it is built
 
-- `src/engine/rail.ts` – train search, simulated seats, fares, ranking, alternates (another station in the same city, booking to a further station, another date or class), Tatkal.
-- `src/nlu/rules.ts` – rule-based understanding for 10 languages; `api/nlu.js` – Claude, used first when a key is set.
-- `src/dialog/engine.ts` – one conversation engine for the call, the app and WhatsApp.
-- `src/voice/speech.ts` – Sarvam or browser speech, with typed input as the last fallback.
-- `scripts/build-timetable.mjs` – builds `src/data/timetable.json` from the datameet dataset.
+- `src/dialog/engine.ts` the conversation engine: steps, routing, route check, decisions, cancellation, return and outbound calls, customer record.
+- `src/engine/rail.ts` train search, simulated seats, fares, ranking, alternates, Tatkal.
+- `src/nlu/rules.ts` offline understanding; `api/nlu.js` Claude understanding; `api/speak.js` the conversation model that phrases each reply.
+- `src/voice/` browser speech, and the streaming voice line (`live.ts`) with `server/relay.mjs`.
+- `src/ui/` the walkthrough (`Walk.tsx`), the call screen, the booking window and customer record, and the demo cases.
+- `src/store/profiles.ts` callers and their records, kept in the browser's localStorage.
+- `scripts/build-timetable.mjs`, `scripts/build-network.mjs` build the train data from the datameet dataset.
+
+## Welcome page audio
+
+The welcome page plays clips spoken once with the Sarvam voice and saved in `public/audio/welcome/`, so it never calls a voice model. Sound is off until the visitor turns it on. To regenerate after changing a sentence: `node scripts/make-welcome-audio.mjs --force --only=hero` (needs `SARVAM_API_KEY`).
 
 Not affiliated with IRCTC or Indian Railways.

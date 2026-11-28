@@ -1,5 +1,7 @@
 // Text to speech through Sarvam (Bulbul). Optional: without SARVAM_API_KEY the app uses browser speech.
+import { limited } from "./_limit.js";
 export default async function handler(req, res) {
+  if (limited(req, res)) return;
   const key = process.env.SARVAM_API_KEY;
   if (!key) return res.status(503).json({ error: "no key" });
   const { text, lang = "hi-IN", pace = 1, speaker } = req.body || {};

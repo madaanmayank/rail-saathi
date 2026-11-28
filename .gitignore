@@ -4,3 +4,4 @@ raw
 .env
 .env.local
 .vercel
+*.tsbuildinfo

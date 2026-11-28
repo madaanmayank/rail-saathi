@@ -1,4 +1,5 @@
 // Speech to text through Sarvam (Saarika). Auto-detects the language. Optional, like tts.
+import { limited } from "./_limit.js";
 export const config = { api: { bodyParser: false } };
 
 async function readBody(req) {
@@ -9,6 +10,7 @@ async function readBody(req) {
 }
 
 export default async function handler(req, res) {
+  if (limited(req, res)) return;
   const key = process.env.SARVAM_API_KEY;
   if (!key) return res.status(503).json({ error: "no key" });
   try {
