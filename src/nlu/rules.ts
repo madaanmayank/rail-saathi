@@ -182,7 +182,11 @@ function parseDate(rawText: string): string | undefined {
       return iso(addDays(d, before ? -3 : after ? 2 : 0));
     }
   }
-  const m = text.match(/\b(\d{1,2})\s*(?:tarikh|तारीख|তারিখ|तारखेला|ஆம் தேதி|వ తేదీ|ನೇ ತಾರೀಖು|તારીખ|ਤਾਰੀਖ)?\s*([^\s\d]+)?/);
+  // The day is the number sitting right next to a month name or "तारीख" ("24 दिसंबर"), not just the first number in the sentence
+  // ("हम 4 लोगों को ... 24 दिसंबर को" has a 4 that is the number of people).
+  const DATE_RE = /\b(\d{1,2})\s*(?:tarikh|तारीख|তারিখ|तारखेला|ஆம் தேதி|వ తేదీ|ನೇ ತಾರೀಖು|તારીખ|ਤਾਰੀਖ)?\s*([^\s\d]+)?/g;
+  const adjacent = [...text.matchAll(DATE_RE)].find((x) => MONTHS.some(([, names]) => names.some((n) => (x[2] ?? "").startsWith(n))) || /tarikh|तारीख|তারিখ|तारख|தேதி|తేదీ|ತಾರೀಖು|તારીખ|ਤਾਰੀਖ/.test(x[0]));
+  const m = adjacent ?? text.match(/\b(\d{1,2})\s*(?:tarikh|तारीख|তারিখ|तारखेला|ஆம் தேதி|వ తేదీ|ನೇ ತಾರೀಖು|તારીખ|ਤਾਰੀਖ)?\s*([^\s\d]+)?/);
   if (m) {
     const day = +m[1];
     const month = MONTHS.find(([, names]) => names.some((n) => (m[2] ?? "").startsWith(n) || text.includes(n)))?.[0];
