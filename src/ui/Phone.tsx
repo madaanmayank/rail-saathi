@@ -134,30 +134,39 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
 
       {stage === "try" && via === "call" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-          <header className="stage-head">
-            <div><h2>Try it on a call</h2><p>Book a ticket, or check, cancel, track, ask for a refund or a return. Tap <b>Start call</b>, then just talk.</p></div>
-            <div className="head-actions">
-              {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button>
-                : <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch a demo</button>}
-              {region === "any" ? langToggle("Start in") : null}
-            </div>
-          </header>
-          <div className="reg-row" title="The area code of a number picks the language the call starts in. It follows you if you switch.">
-            <span>Call from</span>
-            {REGIONS.map((r) => (
-              <button key={r.id} className={region === r.id ? "on" : ""} disabled={busy} onClick={() => pickRegion(r.id)}>{r.label}<em>{r.note}</em></button>
-            ))}
-          </div>
-          <div className={`try-grid ${showDesk ? "" : "solo"}`}>
+          {sc.running && (
+            <div className="demo-bar"><span><i /> Demo playing: the app and the caller, two voices</span><button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button></div>
+          )}
+          <div className="try-grid">
             <section className="device-col">
               {phone}
               {cue}
-              {!c.session && <p className="fresh">{hasTicket ? <>You already have a record here. <button onClick={startFresh}>Start fresh</button> · </> : null}Prefer to watch? <button onClick={watch}>Play a demo</button> (the app and the caller, two voices)</p>}
             </section>
-            <AnimatePresence>
-              {showDesk && (
-                <motion.section className="desk-col" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
+            <AnimatePresence mode="wait">
+              {showDesk ? (
+                <motion.section key="desk" className="desk-col" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
                   <Desk c={c} />
+                </motion.section>
+              ) : (
+                <motion.section key="pre" className="precall" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+                  <h2>Call Rail Saathi</h2>
+                  <p className="pc-lede">Talk the way you would to a person. Book a ticket, check or cancel one, or track a train, in your own language.</p>
+                  <div className="pc-actions">
+                    <button className="btn-primary big" onClick={callMe} disabled={busy}><IoCall size={18} /> Start call</button>
+                    <button className="btn-ghost big" onClick={watch} disabled={busy}><Play size={14} /> Watch a demo</button>
+                  </div>
+                  <div className="pc-opts">
+                    {region === "any" && langToggle("Language")}
+                    <label className="pc-select"><span>Calling from</span>
+                      <select value={region} disabled={busy} onChange={(e) => pickRegion(e.target.value)}>
+                        {REGIONS.map((r) => <option key={r.id} value={r.id}>{r.label} · starts in {r.note}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  {hasTicket && <p className="pc-note">You already have a ticket on this browser. <button onClick={startFresh}>Start fresh</button></p>}
+                  <button className="pc-more" onClick={() => go("more")}>
+                    <span><b>Looking for cancel, refund, alerts and more?</b><em>Open all use cases</em></span><span aria-hidden>→</span>
+                  </button>
                 </motion.section>
               )}
             </AnimatePresence>
@@ -167,7 +176,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
               <div><b>Ticket booked.</b><span>A record was saved in this browser, so it knows you next time.</span></div>
               <div className="head-actions">
                 <button className="btn-ghost" onClick={() => pickVia("wa")}>Try it on WhatsApp</button>
-                <button className="btn-primary" onClick={() => go("more")}>See what else it can do</button>
+                <button className="btn-primary" onClick={() => go("more")}>Open all use cases</button>
               </div>
             </motion.div>
           )}
@@ -177,7 +186,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && via === "wa" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><h2>Book on WhatsApp</h2><p>Same conversation, one voice note at a time.</p></div>
+            <div><h2>Try it on WhatsApp</h2><p>Send a voice note or tap a reply. Rail Saathi writes first.</p></div>
             {langToggle("Language")}
           </header>
           <WhatsAppStage key={lang} lang={lang} />
@@ -187,7 +196,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "more" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><h2>What else it handles</h2><p>{hasTicket ? "These use the ticket you just booked." : "Book a ticket first, and these use yours."}</p></div>
+            <div><h2>Use cases</h2><p>Pick a situation, then watch it play out or start the call and try it yourself.</p></div>
             {langToggle("Language")}
           </header>
           <div className={`exp-layout ${showDesk ? "" : "solo"}`}>

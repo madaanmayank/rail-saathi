@@ -1275,3 +1275,40 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { .wa-dot { animation: none; } }
 .wa-clock { font-variant-numeric: tabular-nums; color: #3b4a54; font-size: 15px; flex: none; }
 .wa-live { flex: 1; min-width: 0; color: #667781; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== sections: tabs that stay on screen ===== */
+:root { --nav-h: 53px; }
+.stepper { position: sticky; top: var(--nav-h); z-index: 9; margin: 0 0 22px; padding: 10px 0; background: rgba(245, 245, 247, 0.86); backdrop-filter: saturate(180%) blur(18px); justify-content: center; }
+.stepper .tabs { display: inline-flex; padding: 4px; gap: 4px; background: #fff; border-radius: 999px; box-shadow: var(--soft-shadow); }
+.stepper .tab { border: 0; background: transparent; border-radius: 999px; padding: 9px 22px; font-size: 14.5px; font-weight: 600; color: var(--ink-3); cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.stepper .tab:hover { color: var(--ink); }
+.stepper .tab.on { background: var(--ink); color: #fff; }
+@media (max-width: 560px) { .stepper .tab { padding: 8px 14px; font-size: 13.5px; } }
+/* the call / WhatsApp switch sits just under the tabs, and also stays */
+.via-bar { position: sticky; top: calc(var(--nav-h) + 58px); z-index: 8; margin: 0 0 18px; padding: 2px 0; }
+
+/* the call page: phone on the left, what to do on the right */
+.try-grid.solo { grid-template-columns: auto minmax(0, 1fr); justify-items: stretch; }
+.precall { align-self: center; max-width: 520px; display: flex; flex-direction: column; gap: 18px; padding: 8px 0 8px 12px; }
+.precall h2 { margin: 0; font-size: 40px; letter-spacing: -0.03em; line-height: 1.05; }
+.pc-lede { margin: 0; font-size: 18px; line-height: 1.5; color: var(--ink-2); max-width: 44ch; }
+.pc-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.pc-actions .big { padding: 14px 26px; font-size: 16px; gap: 9px; }
+.pc-actions .btn-ghost.big { background: #fff; box-shadow: var(--soft-shadow); }
+.pc-opts { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
+.pc-select { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-size: 13.5px; }
+.pc-select select { border: 0; border-radius: 12px; padding: 9px 12px; background: #fff; box-shadow: var(--soft-shadow); font: inherit; color: var(--ink); max-width: 100%; }
+.pc-note { margin: 0; font-size: 13.5px; color: var(--ink-3); }
+.pc-note button { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
+.pc-more { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 18px; width: 100%; text-align: left; border: 0; background: #fff; border-radius: 20px; padding: 18px 22px; box-shadow: var(--soft-shadow); cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.pc-more:hover { transform: translateY(-2px); box-shadow: var(--lift-shadow); }
+.pc-more b { display: block; font-size: 15.5px; }
+.pc-more em { display: block; font-style: normal; font-size: 13.5px; color: var(--accent); margin-top: 2px; }
+.pc-more span:last-child { font-size: 22px; color: var(--ink-3); }
+@media (max-width: 1000px) { .try-grid.solo { grid-template-columns: 1fr; } .precall { padding-left: 0; } }
+.demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 18px; padding: 10px 14px 10px 18px; border-radius: 999px; background: #fff; box-shadow: var(--soft-shadow); font-size: 14px; color: var(--ink-2); }
+.demo-bar i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; margin-right: 8px; animation: wa-rec 1s ease-in-out infinite; }
+.demo-bar .btn-primary { padding: 8px 18px; font-size: 13.5px; }
+.via-bar { position: static; }
+.try-grid { max-width: 1120px; margin-left: auto; margin-right: auto; }
+.exp2 .stage-head { max-width: 1120px; margin-left: auto; margin-right: auto; }

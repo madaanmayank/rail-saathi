@@ -9,20 +9,20 @@ import { MdVerified, MdMic } from "react-icons/md";
 export type Stage = "intro" | "try" | "more";
 export type Via = "call" | "wa";
 const STEPS: { id: Stage; label: string }[] = [
-  { id: "intro", label: "Welcome" },
-  { id: "try", label: "Try it" },
-  { id: "more", label: "More" },
+  { id: "intro", label: "Overview" },
+  { id: "try", label: "Try it live" },
+  { id: "more", label: "Use cases" },
 ];
 
 export function Stepper({ stage, onGo }: { stage: Stage; onGo: (s: Stage) => void }) {
   const at = STEPS.findIndex((s) => s.id === stage);
   return (
-    <nav className="stepper" aria-label="Walkthrough">
-      {STEPS.map((s, i) => (
-        <button key={s.id} className={`step ${i === at ? "on" : i < at ? "done" : ""}`} onClick={() => onGo(s.id)} aria-current={i === at}>
-          <i>{i < at ? "✓" : i + 1}</i><span>{s.label}</span>
-        </button>
-      ))}
+    <nav className="stepper" aria-label="Sections">
+      <div className="tabs" role="tablist">
+        {STEPS.map((s, i) => (
+          <button key={s.id} role="tab" aria-selected={i === at} className={`tab ${i === at ? "on" : ""}`} onClick={() => onGo(s.id)}>{s.label}</button>
+        ))}
+      </div>
     </nav>
   );
 }
@@ -410,7 +410,7 @@ export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
         </motion.div>
       </section>
 
-      <button className="fab" onClick={() => onNext()}>Try it <span aria-hidden>→</span></button>
+      <button className="fab" onClick={() => onNext()}>Try it live <span aria-hidden>→</span></button>
     </motion.div>
   );
 }
