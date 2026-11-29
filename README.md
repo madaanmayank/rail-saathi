@@ -92,7 +92,7 @@ The cost-bearing endpoints are rate limited per visitor on Vercel. Set a spend l
 
 - **Real:** the timetable (stations, trains, stops and times) from [datameet/railways](https://github.com/datameet/railways), CC0, a 2016 snapshot, so some times are out of date. Speech and understanding are real when keys are set.
 - **Simulated:** seat availability, fares (estimated from distance and class), IRCTC booking, the IRCTC account OTP, PNR and running status, UPI and UPI 123PAY payments, WhatsApp messages, and the outbound calls (stored and played in the demo, not placed on a phone line). A live version needs an IRCTC partner arrangement, a payment gateway and a telephony provider.
-- The demo runs on a fixed date (25 Oct 2026) so the Diwali and Chhath rush is upcoming. Add `?today=real` to use today's date.
+- "Today" is the real date, so "today" and "tomorrow" mean what they say. The sample callers' tickets and calls are written a few days ahead of today. Add `?today=demo` (25 Oct 2026, the festival season) or `?today=2026-12-01` to pin a date.
 - Add `?mode=mock` to force everything offline. **Under the hood** shows each step marked Live, Mock or Snapshot.
 
 ## Languages

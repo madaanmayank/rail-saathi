@@ -14,6 +14,7 @@ import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import Desk, { FeaturePanel } from "./Desk";
 import { YOUR_PHONE, getProfile, resetNumber } from "@/store/profiles";
 import { WhatsAppStage } from "./WaChat";
+import { fillDates } from "@/data/calendar";
 import { suggestions } from "./suggest";
 import type { Via } from "./Walk";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
@@ -64,8 +65,8 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const hasTicket = !!mine?.bookings.length;
   const first = mine?.bookings[0]?.passengers.find((p) => !p.cancelled)?.name.split(" ")[0] ?? "Rohit";
   const phoneOf = (x: Scenario) => (x.id === "first" || (x.personal && hasTicket) ? yourPhone : x.phone);
-  const named = (acts?: Act[]) => acts?.map((a) => ("say" in a ? { ...a, say: a.say.replace("{name}", first) } : a));
-  const playable = (x: Scenario): Scenario => ({ ...x, phone: phoneOf(x), acts: named(x.acts)!, actsEn: named(x.actsEn) });
+  const named = (acts?: Act[], en = false) => acts?.map((a) => ("say" in a ? { ...a, say: fillDates(a.say.replace("{name}", first), en ? "en" : "hi") } : a));
+  const playable = (x: Scenario): Scenario => ({ ...x, phone: phoneOf(x), acts: named(x.acts)!, actsEn: named(x.actsEn, true) });
   const prepare = (x: Scenario) => { if (x.id === "first" && stage !== "try") resetNumber(yourPhone); else if (phoneOf(x) !== yourPhone) resetNumber(x.phone); };
   // "Anywhere" starts in the chosen language (Hindi by default); a regional number starts in that region's own language.
   const lang2 = sel.id === "first" ? (region === "any" ? lang : undefined) : sel.actsEn ? lang : undefined;

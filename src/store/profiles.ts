@@ -1,4 +1,5 @@
 // Users are keyed by phone number. Stored in localStorage so a returning caller is recognised.
+import { DEMO_BASE, addDays, daysBetween, iso, today } from "@/data/calendar";
 import type { Lang } from "@/lang/languages";
 import type { ClassCode, Quota } from "@/engine/rail";
 
@@ -44,7 +45,7 @@ export interface Callback {
   passengers: Passenger[];
 }
 
-const KEY = "railsaathi.profiles.v1";
+const KEY = "railsaathi.profiles.v2";
 
 // The visitor's own number: a booking made here is saved in this browser, so the product knows them on the next call.
 export const YOUR_PHONE = "98765 43210";
@@ -65,7 +66,7 @@ export const DEMO_NUMBERS = [
   { phone: "98400 00005", label: "New caller, Chennai" },
 ];
 
-function seed(): Record<string, Profile> {
+function rawSeed(): Record<string, Profile> {
   return {
     "9835000001": {
       phone: "9835000001", name: "Ramesh", lang: "hi", pin: "1234",
@@ -242,12 +243,38 @@ export function digits(phone: string): string {
   return phone.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
 }
 
+// The sample callers' tickets and calls were written for 25 Oct 2026: move them so they are always a few days ahead of today.
+function seed(): Record<string, Profile> {
+  const out = rawSeed();
+  const offset = daysBetween(new Date(DEMO_BASE + "T00:00:00"), today());
+  if (!offset) return out;
+  const sh = (d: string) => iso(addDays(new Date(d.slice(0, 10) + "T00:00:00"), offset));
+  for (const p of Object.values(out)) {
+    for (const b of p.bookings) b.date = sh(b.date);
+    for (const c of p.callbacks ?? []) { c.due = sh(c.due) + c.due.slice(10); c.outDate = sh(c.outDate); }
+    const slots = (p.pending as { slots?: { date?: string } } | undefined)?.slots;
+    if (slots?.date) slots.date = sh(slots.date);
+  }
+  return out;
+}
+
 function load(): Record<string, Profile> {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const saved = JSON.parse(raw) as Record<string, Profile> & { __day?: string };
+      if (saved.__day === iso(today())) return saved;
+      // A new day: the sample callers get fresh dates; the visitor's own record stays.
+      const fresh = seed();
+      const keep = Object.fromEntries(Object.entries(saved).filter(([k]) => k !== "__day" && !(k in fresh))) as Record<string, Profile>;
+      return { ...fresh, ...keep };
+    }
   } catch { /* storage may be blocked */ }
   return seed();
+}
+
+function persist(): void {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...all(), __day: iso(today()) })); } catch { /* ignore */ }
 }
 
 let cache: Record<string, Profile> | null = null;
@@ -262,7 +289,7 @@ export function getProfile(phone: string): Profile | undefined {
 
 export function saveProfile(p: Profile): void {
   all()[digits(p.phone)] = p;
-  try { localStorage.setItem(KEY, JSON.stringify(all())); } catch { /* ignore */ }
+  persist();
 }
 
 export function ensureProfile(phone: string): Profile {
@@ -273,12 +300,12 @@ export function ensureProfile(phone: string): Profile {
 export function resetNumber(phone: string): void {
   const fresh = seed()[digits(phone)];
   if (fresh) all()[digits(phone)] = fresh; else delete all()[digits(phone)];
-  try { localStorage.setItem(KEY, JSON.stringify(all())); } catch { /* ignore */ }
+  persist();
 }
 
 export function resetDemo(): void {
   cache = seed();
-  try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* ignore */ }
+  persist();
 }
 
 // Mock DigiLocker: returns verified names for the caller's family (demo data only).

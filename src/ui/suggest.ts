@@ -1,13 +1,14 @@
 // Suggested replies under each answer: two or three things the caller could say right now, fitted to the question.
 // They show what a good answer looks like (name, age and gender together; a whole trip in one sentence), and a tap sends it.
 import type { Session } from "@/dialog/engine";
+import { fillDates } from "@/data/calendar";
 
 type L = "hi" | "en";
 const S: Record<string, Record<L, string[]>> = {
-  start: { hi: ["दिल्ली से पटना, 12 नवंबर, हम दो लोग", "मेरा टिकट कन्फर्म हुआ क्या?", "एक टिकट कैंसल करना है", "ट्रेन अभी कहाँ है?"], en: ["Delhi to Patna on 12 November, two of us", "Is my ticket confirmed?", "Cancel one ticket", "Where is my train now?"] },
+  start: { hi: ["दिल्ली से पटना, {d+10}, हम दो लोग", "मेरा टिकट कन्फर्म हुआ क्या?", "एक टिकट कैंसल करना है", "ट्रेन अभी कहाँ है?"], en: ["Delhi to Patna on {d+10}, two of us", "Is my ticket confirmed?", "Cancel one ticket", "Where is my train now?"] },
   to: { hi: ["पटना जाना है", "वाराणसी", "गाँव जाना है, बिहार"], en: ["To Patna", "Varanasi", "Going home to Bihar"] },
   from: { hi: ["दिल्ली से", "आनंद विहार से"], en: ["From Delhi", "From Anand Vihar"] },
-  date: { hi: ["कल", "12 नवंबर", "छठ से पहले"], en: ["Tomorrow", "12 November", "Before Chhath"] },
+  date: { hi: ["कल", "{d+10}", "अगले हफ्ते"], en: ["Tomorrow", "{d+10}", "Next week"] },
   pax: { hi: ["मैं अकेला", "हम दो लोग", "मैं, मेरी पत्नी और माँ"], en: ["Just me", "Two of us", "Me, my wife and my mother"] },
   cls: { hi: ["स्लीपर", "थ्री एसी", "जो सबसे सस्ता हो"], en: ["Sleeper", "Third AC", "The cheapest"] },
   berth: { hi: ["नीचे वाली, रात की ट्रेन", "कोई भी चलेगी", "ऊपर वाली, सुबह की"], en: ["Lower berth, night train", "Anything is fine", "Upper berth, morning"] },
@@ -20,10 +21,10 @@ const S: Record<string, Record<L, string[]>> = {
   relname: { hi: ["कमला देवी, 62", "सुनीता देवी, 34"], en: ["Kamla Devi, 62", "Sunita Devi, 34"] },
   age: { hi: ["45 साल", "62"], en: ["45", "62 years"] },
   gender: { hi: ["पुरुष", "महिला"], en: ["Male", "Female"] },
-  return: { hi: ["20 नवंबर को लौटना है", "पहुँचकर कॉल कर लेना", "अभी नहीं"], en: ["Coming back on 20 November", "Call me after I reach", "Not now"] },
+  return: { hi: ["{d+22} को लौटना है", "पहुँचकर कॉल कर लेना", "अभी नहीं"], en: ["Coming back on {d+22}", "Call me after I reach", "Not now"] },
   after: { hi: ["टिकट कन्फर्म हुआ?", "ट्रेन कहाँ है?", "एक टिकट कैंसल करना है", "वापसी का टिकट बुक करना है"], en: ["Is my ticket confirmed?", "Where is the train?", "Cancel one ticket", "Book the return"] },
   pick: { hi: ["पहला", "दूसरा"], en: ["The first", "The second"] },
-  moveDate: { hi: ["3 नवंबर", "अगले हफ्ते"], en: ["3 November", "Next week"] },
+  moveDate: { hi: ["{d+20}", "अगले हफ्ते"], en: ["{d+20}", "Next week"] },
   cancelWho: { hi: ["सबका", "सिर्फ एक का"], en: ["Everyone", "Just one"] },
 };
 
@@ -32,7 +33,7 @@ export interface Suggestion { text: string; digits?: boolean }
 export function suggestions(s: Session | null): Suggestion[] {
   if (!s) return [];
   const l: L = s.lang === "en" ? "en" : "hi";
-  const say = (k: string) => S[k][l].map((text) => ({ text }));
+  const say = (k: string) => S[k][l].map((text) => ({ text: fillDates(text, l) }));
   const sl = s.slots;
   switch (s.step) {
     case "greet": case "returning_q": case "resume_q":
