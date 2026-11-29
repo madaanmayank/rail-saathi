@@ -338,7 +338,7 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
     const cleaned = raw
       .replace(/\b\d{1,3}\b/g, " ")
       .replace(new RegExp(`(^|\\s)(${ageWords}|साल|वर्ष|उम्र|उमर|saal|sal|baras|years?|yrs?|old|age|male|female|purush|mahila|aurat|aadmi|ladka|ladki|पुरुष|पुरूष|महिला|औरत|आदमी|लड़का|लड़की|ਮਰਦ|ਔਰਤ|ਮੁੰਡਾ|ਕੁੜੀ|ਸਾਲ|পুরুষ|মহিলা|ছেলে|মেয়ে|বছর|मुलगा|मुलगी|स्त्री|ஆண்|பெண்|పురుషుడు|స్త్రీ|ಪುರುಷ|ಮಹಿಳೆ|પુરુષ|સ્ત્રી)(?=\\s|$|,)`, "gi"), " ")
-      .split(/\s+/).filter((w) => !/^(mera|meri|uska|uski|unka|naam|name|is|hai|ji|जी|नाम|है|मेरा|मेरी|उसका|उसकी|उनका|উনার|নাম|আমার|my|his|her|the|of|मैं|में|का|की|के|हूं|हूँ|हैं|वह|वो|यह|ये|साथ|मेरे|main|hoon|hun|ka|ki|am|i)$/i.test(w.replace(/[,।.]/g, ""))).join(" ")
+      .split(/\s+/).filter((w) => !/^(mera|meri|uska|uski|unka|naam|name|is|hai|ji|जी|नाम|है|मेरा|मेरी|उसका|उसकी|उनका|উনার|নাম|আমার|my|his|her|the|of|मैं|में|का|की|के|हूं|हूँ|हैं|वह|वो|यह|ये|साथ|मेरे|main|hoon|hun|ka|ki|am|i|she|he|they|with|woh|wo|vo|yeh|ye|বয়স|সাথে|বয়েস|வயது|வயசு)$/i.test(w.replace(/[,।.]/g, ""))).join(" ")
       .replace(/[,।.]/g, " ").replace(/\s+/g, " ").trim();
     if (cleaned) out.name = cleaned.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   }

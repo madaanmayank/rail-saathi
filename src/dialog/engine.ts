@@ -1485,7 +1485,7 @@ function splitPeople(text: string, lang: Lang): Partial<Passenger>[] {
     const r = parseRules(rel, lang, "name").relations?.[0];
     return `, ${r ? (r.gender === "F" ? "महिला" : "पुरुष") : ""} `;
   });
-  const pieces = text.split(/\s*[,;।]\s*|\s+(?:aur|और|and|ਅਤੇ|ਤੇ|आणि|ও|மற்றும்|మరియు|ಮತ್ತು|અને)\s+/i).map((x) => x.trim()).filter(Boolean);
+  const pieces = text.split(/\s*[,;।]\s*|\s+(?:aur|और|and|ਅਤੇ|ਤੇ|आणि|ও|এবং|மற்றும்|మరియు|ಮತ್ತು|અને)\s+/i).map((x) => x.trim()).filter(Boolean);
   const people: Partial<Passenger>[] = [];
   for (const piece of pieces) {
     const q = parseRules(piece, lang, "name");
