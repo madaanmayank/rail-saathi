@@ -104,10 +104,12 @@ export function recordMode(): boolean {
 async function saveClip(key: string, audio: string, ext = "mp3"): Promise<void> {
   try { await fetch("/__demo-audio", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, audio, ext }) }); if (saved) saved[key] = `${key}.${ext}`; } catch { /* only the dev server can save */ }
 }
+const DEMO_SPEED = 1.12;
 function playFile(url: string, gen: number): Promise<boolean> {
   if (gen !== speakGen) return Promise.resolve(true);
   return new Promise((resolve) => {
     const a = new Audio(url);
+    a.playbackRate = DEMO_SPEED; // saved demo voice plays 12% faster, pitch kept; no re-recording needed
     currentAudio = a;
     speakingResolve = () => resolve(true);
     a.onended = () => { currentAudio = null; speakingResolve = null; resolve(true); };
