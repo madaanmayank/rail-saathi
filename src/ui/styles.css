@@ -1145,3 +1145,12 @@ html, body { overflow-x: clip; }
 .twoways { align-items: stretch; }
 .tw-text { flex: 1; }
 .tw-text button { margin-top: auto; }
+
+/* behind-the-scenes panel: hidden until the call is under way, and clearly marked as prototype-only */
+.try-grid.solo { grid-template-columns: 1fr; justify-items: center; }
+.exp-layout.solo { grid-template-columns: 290px minmax(0, 1fr); }
+@media (max-width: 1060px) { .exp-layout.solo { grid-template-columns: 1fr; } }
+.desk-proto { display: flex; align-items: flex-start; gap: 14px; margin: 0 0 14px; padding: 14px 18px; border-radius: 18px; background: #fff4d6; color: #5c4400; box-shadow: 0 1px 2px rgba(92, 68, 0, 0.08), 0 10px 24px -16px rgba(92, 68, 0, 0.45); }
+.desk-proto p { margin: 0; font-size: 14px; line-height: 1.5; color: #5c4400; }
+.desk-proto b { color: #3d2d00; }
+.proto-tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; background: #3d2d00; color: #ffe9a8; border-radius: 999px; padding: 5px 10px; margin-top: 1px; }

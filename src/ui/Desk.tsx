@@ -74,7 +74,10 @@ export default function Desk({ c }: { c: Conversation }) {
 
   return (
     <div className="desk">
-      <p className="desk-note"><b>Behind the call</b> · what the caller never sees</p>
+      <div className="desk-proto" role="note">
+        <span className="proto-tag">Prototype only</span>
+        <p><b>This panel is for reviewers.</b> It shows what the assistant is doing behind the call. A real caller only hears a phone call: they never see this screen.</p>
+      </div>
       <div className="desk-bar">
         <span className="lights"><i /><i /><i /></span>
         <span className="desk-title">Rail Saathi · Live call</span>

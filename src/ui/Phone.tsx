@@ -1,6 +1,6 @@
 // The demo: product story and steps on the left (English, for judges),
 // an iPhone 17 Pro on the right running the call (caller's language only).
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { useConversation, type Conversation } from "./useConversation";
 import { berthSummary, classLabel, dateLabel, journeyCard, localNames, placeLabel, seatColour, spokenTime, spokenTrain, type Session, type Step } from "@/dialog/engine";
@@ -91,6 +91,8 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {sugg.map((x) => <button key={x.text} onClick={() => void (x.digits ? c.sendDigits(x.text) : c.sendText(x.text))}>{x.digits ? `${x.text} (the SMS code)` : x.text}</button>)}
     </div>
   ) : null;
+  // The prototype's behind-the-scenes panel appears only once the call is under way and the assistant has said something.
+  const showDesk = !!c.session && c.lines.some((l) => l.who === "bot");
   const pickVia = (v: Via) => { sc.stop(); c.reset(); setVia(v); };
   const booked = !!c.session?.crm.some((n) => n.kind === "booking");
 
@@ -145,12 +147,18 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
               <button key={r.id} className={region === r.id ? "on" : ""} disabled={busy} onClick={() => pickRegion(r.id)}>{r.label}<em>{r.note}</em></button>
             ))}
           </div>
-          <div className="try-grid">
+          <div className={`try-grid ${showDesk ? "" : "solo"}`}>
             <section className="device-col">
               {phone}
               {!c.session && <p className="fresh">{hasTicket ? <>You already have a record here. <button onClick={startFresh}>Start fresh</button> · </> : null}Prefer to watch? <button onClick={watch}>Play a demo</button> (the app and the caller, two voices)</p>}
             </section>
-            <section className="desk-col"><Desk c={c} /></section>
+            <AnimatePresence>
+              {showDesk && (
+                <motion.section className="desk-col" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
+                  <Desk c={c} />
+                </motion.section>
+              )}
+            </AnimatePresence>
           </div>
           {booked && (
             <motion.div className="done-bar" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
@@ -180,7 +188,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
             <div><h2>What else it handles</h2><p>{hasTicket ? "These use the ticket you just booked." : "Book a ticket first, and these use yours."}</p></div>
             {langToggle("Language")}
           </header>
-          <div className="exp-layout">
+          <div className={`exp-layout ${showDesk ? "" : "solo"}`}>
             <aside className="cases" aria-label="Cases">
               {(["Your ticket", "We call you", "Tricky situations"] as const).map((g) => (
                 <div key={g} className="case-group">
@@ -214,7 +222,13 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
             <section className="device-col">
               {phone}
             </section>
-            <section className="desk-col"><Desk c={c} /><FeaturePanel c={c} /></section>
+            <AnimatePresence>
+              {showDesk && (
+                <motion.section className="desk-col" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
+                  <Desk c={c} /><FeaturePanel c={c} />
+                </motion.section>
+              )}
+            </AnimatePresence>
           </div>
         </motion.div>
       )}
