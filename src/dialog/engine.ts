@@ -235,7 +235,8 @@ function startInner(s: Session): Turn {
   // First call from this number: no identity check up front. The Aadhaar linked to the number is looked up quietly and
   // confirmed once, just before payment, when it actually matters.
   s.step = "collect";
-  const hello = t(s.lang, "intro");
+  // Demos keep the opening line whose Sarvam voice is saved, so a replay never falls back to the browser voice.
+  const hello = s.demo && DEMO_INTRO[s.lang] ? DEMO_INTRO[s.lang] : t(s.lang, "intro");
   const linked = s.phone.replace(/\D/g, "").padEnd(12, "7").slice(0, 12);
   s.kyc = { ...ekyc(s, linked), last4: linked.slice(-4) };
   report("IRCTC account found for this number", "mock", `${s.kyc.name} (confirmed before payment)`);
@@ -1294,6 +1295,11 @@ export function contextLine(s: Session): string {
   return parts.filter(Boolean).join(". ");
 }
 
+const DEMO_INTRO: Partial<Record<Lang, string>> = {
+  hi: "नमस्ते, मैं रेल साथी हूँ। टिकट बुक करना, स्टेटस, कैंसल या ट्रेन कहाँ है, सब बोलकर पूछिए। जैसे: हम 4 लोगों को दिल्ली से पटना जाना है, 24 दिसंबर को। अब बताइए, आप क्या करना चाहते हैं?",
+  en: "Hi, I'm Rail Saathi. Book a ticket, check status, cancel, or track your train, just by talking. For example: four of us want to go from Delhi to Patna on 24 December. Now tell me, what would you like to do?",
+};
+
 function nextQuestion(s: Session): Turn {
   const sl = s.slots;
   // Both places matter equally: ask for the whole route first, then only for what is still missing. Never assume a starting station.
@@ -1323,6 +1329,7 @@ function nextQuestion(s: Session): Turn {
   // passengers are known (see finishPassengers); anyone can still say a berth or a time at any point.
   sl.berth ??= "any";
   // Time of day is asked once, as an open question; if they already said it (or said any), it is used as it is.
+  if (!sl.time && s.demo) sl.time = "any"; // the saved demo voice has no time question
   if (!sl.time) { s.step = "pref"; return say(s, "ask_pref"); }
   return runSearch(s);
 }
