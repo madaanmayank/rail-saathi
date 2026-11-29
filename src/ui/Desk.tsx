@@ -3,9 +3,10 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Conversation } from "./useConversation";
-import { classLabel, dateLabel, placeLabel, seatColour, type Session, type Step } from "@/dialog/engine";
+import { classLabel, dateLabel, placeLabel, quotaOf, seatColour, type Session, type Step } from "@/dialog/engine";
 import { hhmm, type Option } from "@/engine/rail";
 import { FEATURES, type FeatureId } from "@/dialog/features";
+import { concessionOf, concessionPct, paxFare } from "@/engine/concessions";
 
 const SECTIONS = ["IRCTC account", "Trip", "Train", "Passengers", "Payment", "Ticket"] as const;
 
@@ -19,6 +20,8 @@ export function stageOf(step: Step): number {
 }
 
 const fade = { initial: { opacity: 0, y: 4 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.25 } };
+// A row that was just heard: slides in with a green ring that fades, so a reviewer sees what changed.
+const pop = { initial: { opacity: 0, y: 8, boxShadow: "0 0 0 3px rgba(31, 157, 85, 0.6)" }, animate: { opacity: 1, y: 0, boxShadow: "0 0 0 0px rgba(31, 157, 85, 0)" }, transition: { duration: 1.1, ease: "easeOut" as const } };
 
 function Field({ label, value, live }: { label: string; value?: string | number | null; live?: boolean }) {
   return (
@@ -203,8 +206,9 @@ function renderSection(i: number, s: Session, c: Conversation) {
           <div className="consent"><span>DigiLocker consent sent to the caller's WhatsApp.</span><button onClick={c.approveDigilocker}>Simulate approval</button></div>
         )}
         {s.passengers.map((p, k) => (
-          <motion.div key={p.name + k} className="prow" {...fade}>
+          <motion.div key={p.name + k} className="prow" {...pop}>
             <b>{p.name}</b><span>{p.age} · {p.gender === "F" ? "Female" : "Male"}{p.lower ? " · Lower berth" : ""}</span>
+            {concessionPct(p) > 0 && <motion.span className="disc" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 400, damping: 18, delay: 0.2 }}>{concessionOf(p) === "divyang" ? "Divyangjan" : "Senior"} −{concessionPct(p)}%</motion.span>}
             <span className="src">{p.verified ? "Saved passenger" : "Said on call"}</span>
           </motion.div>
         ))}
@@ -213,7 +217,10 @@ function renderSection(i: number, s: Session, c: Conversation) {
     );
   }
   if (i === 4) {
-    const total = (s.chosen?.fare ?? 0) * Math.max(1, s.passengers.length);
+    const base = s.chosen?.fare ?? 0;
+    const full = base * Math.max(1, s.passengers.length);
+    const total = s.passengers.length ? s.passengers.reduce((sum, p) => sum + paxFare(base, p, quotaOf(s)), 0) : full;
+    const saved = full - total;
     const read = !["readback"].includes(s.step);
     return (
       <>
@@ -222,6 +229,12 @@ function renderSection(i: number, s: Session, c: Conversation) {
           <Field label="Payment" value={s.booking ? "Paid by UPI" : s.step === "paying" ? "Waiting for UPI" : ""} live={s.step === "paying"} />
           <Field label="Amount" value={`₹${total}`} />
         </div>
+        {saved > 0 && (
+          <motion.div className="saving" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+            <b>Concession applied: −₹{saved}</b>
+            <span>{s.passengers.filter((p) => concessionPct(p) > 0).map((p) => `${p.name.split(" ")[0]} ${concessionOf(p) === "divyang" ? "Divyangjan" : "senior"} −${concessionPct(p)}%`).join(" · ")} · full fare ₹{full}</span>
+          </motion.div>
+        )}
         {s.step === "paying" && (
           <div className="consent"><span>{s.device === "feature" ? "UPI 123PAY request on the caller's phone" : "UPI link sent on WhatsApp"} for ₹{total}.</span>
             <button onClick={() => c.pay(true)}>Simulate payment</button><button className="ghost2" onClick={() => c.pay(false)}>Fail it</button></div>

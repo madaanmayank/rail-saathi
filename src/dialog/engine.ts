@@ -1552,7 +1552,7 @@ function total(s: Session): number {
   return s.passengers.reduce((n, p) => n + paxFare(o.fare, p, quotaOf(s)), 0);
 }
 // The quota this booking goes under: ladies quota when it applies, else what the search used (general or Tatkal).
-function quotaOf(s: Session): "GN" | "TQ" | "LD" {
+export function quotaOf(s: Session): "GN" | "TQ" | "LD" {
   const base = s.chosen?.quota ?? "GN";
   return base === "TQ" ? "TQ" : s.passengers.length && ladiesQuota(s.passengers) ? "LD" : base;
 }
