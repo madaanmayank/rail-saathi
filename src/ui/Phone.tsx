@@ -14,6 +14,8 @@ import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import Desk, { FeaturePanel } from "./Desk";
 import { YOUR_PHONE, getProfile, resetNumber } from "@/store/profiles";
 import { WhatsAppStage } from "./WaChat";
+import { suggestions } from "./suggest";
+import type { Via } from "./Walk";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
 const STAGES = [
@@ -49,6 +51,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const c = useConversation("call", "feature");
   const sc = useScenario(c);
   const [stage, setStage] = useState<Stage>("intro");
+  const [via, setVia] = useState<Via | null>(null); // phone call or WhatsApp: asked before the first try, switchable any time
   const [selId, setSelId] = useState("first");
   const [lang, setLang] = useState<"hi" | "en">("hi");
   const [region, setRegion] = useState("any"); // which kind of number the visitor "calls from": its prefix picks the local language
@@ -80,10 +83,15 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const pickRegion = (id: string) => { if (busy) return; c.reset(); setRegion(id); };
   const busy = !!sc.running || (!!c.session && c.active);
 
-  // What to say next, so anyone can play along.
-  const turns = c.lines.filter((l) => l.who === "user").length;
-  const cues = (named(lang === "en" && sel.actsEn ? sel.actsEn : sel.acts) ?? []).flatMap((a) => ("say" in a ? [a.say] : "keys" in a && a.keys === "OTP" ? ["Say any 6 digits (the SMS code)"] : "confirm" in a ? ["Say yes, if the route is right"] : []));
-  const cue = c.session && c.active && !sc.running ? cues[turns] : undefined;
+  // What the caller could say right now, under every answer: a tap says it.
+  const sugg = c.session && c.active && !sc.running && !c.busy ? suggestions(c.session) : [];
+  const cue = sugg.length ? (
+    <div className="suggest" aria-label="You could say">
+      <span>You could say</span>
+      {sugg.map((x) => <button key={x.text} onClick={() => void (x.digits ? c.sendDigits(x.text) : c.sendText(x.text))}>{x.digits ? `${x.text} (the SMS code)` : x.text}</button>)}
+    </div>
+  ) : null;
+  const pickVia = (v: Via) => { sc.stop(); c.reset(); setVia(v); };
   const booked = !!c.session?.crm.some((n) => n.kind === "booking");
 
   const langToggle = (label: string) => (
@@ -99,12 +107,32 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
     <main className="exp2">
       <Stepper stage={stage} onGo={go} />
 
-      {stage === "intro" && <Intro onNext={() => go("try")} />}
+      {stage === "intro" && <Intro onNext={(v?: Via) => { if (v) setVia(v); go("try"); }} />}
 
       {stage === "try" && (
+        <div className="via-bar">
+          <div className="via-seg" role="tablist" aria-label="How to try it">
+            <button role="tab" aria-selected={via === "call"} className={via === "call" ? "on" : ""} onClick={() => pickVia("call")}><PhoneIcon size={16} /> Phone call</button>
+            <button role="tab" aria-selected={via === "wa"} className={via === "wa" ? "on" : ""} onClick={() => pickVia("wa")}><span aria-hidden>💬</span> WhatsApp</button>
+          </div>
+        </div>
+      )}
+
+      {stage === "try" && !via && (
+        <motion.div className="via-pick" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+          <h2>How do you want to try it?</h2>
+          <p>Same assistant, same languages. Pick one, and switch any time from the tabs above.</p>
+          <div className="via-cards">
+            <button onClick={() => pickVia("call")}><span className="ic" aria-hidden>📞</span><b>Phone call</b><em>Talk to it like calling a helpline. Works on any phone, even a keypad phone.</em></button>
+            <button onClick={() => pickVia("wa")}><span className="ic wa" aria-hidden>💬</span><b>WhatsApp</b><em>Send a voice note or a message. It answers one step at a time, with the ticket in the chat.</em></button>
+          </div>
+        </motion.div>
+      )}
+
+      {stage === "try" && via === "call" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><h2>Book a ticket</h2><p>Follow along. It takes a minute.</p></div>
+            <div><h2>Book a ticket on a call</h2><p>Follow along. It takes a minute.</p></div>
             <div className="head-actions">
               {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button>
                 : <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch a demo</button>}
@@ -125,7 +153,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
           <div className="try-grid">
             <section className="device-col">
               {phone}
-              {cue && <div className="cue"><span>You could say</span><b>{cue}</b></div>}
+              {cue}
               {!c.session && <p className="fresh">{hasTicket ? <>You already have a record here. <button onClick={startFresh}>Start fresh</button> · </> : null}Prefer to watch? <button onClick={watch}>Play a demo</button> (the app and the caller, two voices)</p>}
             </section>
             <section className="desk-col"><Desk c={c} /></section>
@@ -134,7 +162,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
             <motion.div className="done-bar" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
               <div><b>Ticket booked.</b><span>A record was saved in this browser, so it knows you next time.</span></div>
               <div className="head-actions">
-                <button className="btn-ghost" onClick={() => go("wa")}>Try it on WhatsApp</button>
+                <button className="btn-ghost" onClick={() => pickVia("wa")}>Try it on WhatsApp</button>
                 <button className="btn-primary" onClick={() => go("more")}>See what else it can do</button>
               </div>
             </motion.div>
@@ -142,7 +170,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
         </motion.div>
       )}
 
-      {stage === "wa" && (
+      {stage === "try" && via === "wa" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
             <div><h2>Book on WhatsApp</h2><p>Same conversation, one voice note at a time.</p></div>
@@ -191,7 +219,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
             </aside>
             <section className="device-col">
               {phone}
-              {cue && <div className="cue"><span>You could say</span><b>{cue}</b></div>}
+              {cue}
             </section>
             <section className="desk-col"><Desk c={c} /><FeaturePanel c={c} /></section>
           </div>

@@ -3,11 +3,11 @@
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 
-export type Stage = "intro" | "try" | "wa" | "more";
+export type Stage = "intro" | "try" | "more";
+export type Via = "call" | "wa";
 const STEPS: { id: Stage; label: string }[] = [
   { id: "intro", label: "Welcome" },
-  { id: "try", label: "Phone call" },
-  { id: "wa", label: "WhatsApp" },
+  { id: "try", label: "Try it" },
   { id: "more", label: "More" },
 ];
 
@@ -280,7 +280,54 @@ function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   );
 }
 
-export function Intro({ onNext }: { onNext: () => void }) {
+// ---- two ways in: a call from any phone (even a keypad phone), or WhatsApp voice notes ----
+function FeaturePhone() {
+  return (
+    <div className="fphone" aria-hidden>
+      <div className="fp-ear" />
+      <div className="fp-screen">
+        <small>On call · 00:42</small>
+        <b>Rail Saathi</b>
+        <span className="fp-say">“पटना जाना है, 12 नवंबर, हम दो लोग”</span>
+        <span className="fp-bot">दिल्ली से पटना। कौन सी क्लास?</span>
+      </div>
+      <div className="fp-nav"><i /><i className="ok" /><i /></div>
+      <div className="fp-keys">{["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"].map((k) => <span key={k}>{k}</span>)}</div>
+    </div>
+  );
+}
+function WaMini() {
+  return (
+    <div className="wamini" aria-hidden>
+      <div className="wm-head"><span>🚆</span><b>Rail Saathi</b><small>WhatsApp</small></div>
+      <div className="wm-body">
+        <div className="wm me"><i className="vn" />नमस्ते</div>
+        <div className="wm"><i className="vn" />नमस्ते, मैं रेल साथी हूँ। बताइए, कहाँ जाना है?</div>
+        <div className="wm me"><i className="vn" />दिल्ली से पटना, 12 नवंबर, हम दो लोग</div>
+        <div className="wm"><i className="vn" />कौन सी क्लास? स्लीपर, थ्री एसी या टू एसी?</div>
+        <div className="wm-chips"><span>स्लीपर</span><span>थ्री एसी</span><span>सबसे सस्ता</span></div>
+      </div>
+    </div>
+  );
+}
+function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
+  return (
+    <div className="twoways">
+      <div className="tw">
+        <FeaturePhone />
+        <div className="tw-text"><b>A phone call</b><span>Any phone, even a ₹1,000 keypad phone. Speak, and it books. UPI 123PAY for payment.</span>
+          <button className="btn-primary" onClick={() => onPick("call")}>Try the call</button></div>
+      </div>
+      <div className="tw">
+        <WaMini />
+        <div className="tw-text"><b>WhatsApp</b><span>Voice notes or text, one step at a time. The ticket arrives in the same chat.</span>
+          <button className="btn-primary wa" onClick={() => onPick("wa")}>Try WhatsApp</button></div>
+      </div>
+    </div>
+  );
+}
+
+export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
   const [sound, setSound] = useState(false); // sound is off until the visitor turns it on
   useEffect(() => { if (!sound) stopClip(); }, [sound]);
   useEffect(() => () => stopClip(), []);
@@ -289,10 +336,15 @@ export function Intro({ onNext }: { onNext: () => void }) {
       <section className="wsec hero">
         <div className="hero-glow" aria-hidden />
         <p className="eyebrow">Rail Saathi · built for India Runs on Voice</p>
-        <h1>Indian Railways,<br />on a phone call.</h1>
+        <h1>Indian Railways,<br />on a call or WhatsApp.</h1>
         <p className="lede">Just say where you want to go.</p>
         <HeroCall sound={sound} onToggle={() => setSound((v) => !v)} />
         <span className="scroll-cue" aria-hidden><i /></span>
+      </section>
+
+      <section className="wsec ways-sec">
+        <motion.h2 className="journey-h" {...reveal}>Call it, or<br />WhatsApp it.</motion.h2>
+        <TwoWays onPick={onNext} />
       </section>
 
       <section className="wsec journey-sec">
@@ -307,7 +359,7 @@ export function Intro({ onNext }: { onNext: () => void }) {
         </motion.div>
       </section>
 
-      <button className="fab" onClick={onNext}>Try it <span aria-hidden>→</span></button>
+      <button className="fab" onClick={() => onNext()}>Try it <span aria-hidden>→</span></button>
     </motion.div>
   );
 }

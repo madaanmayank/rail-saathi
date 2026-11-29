@@ -10,6 +10,7 @@ import { hhmm } from "@/engine/rail";
 import { resetNumber } from "@/store/profiles";
 import { Mic, Play, Send } from "./icons";
 import type { Lang } from "@/lang/languages";
+import { suggestions } from "./suggest";
 
 // A number of its own, so a WhatsApp booking never mixes with the phone call demo.
 export const WA_PHONE = "98111 22334";
@@ -113,7 +114,8 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
 
   const st = STARTERS[lang];
   const b = s?.step === "booked" || s?.step === "return_q" ? s.booking : undefined;
-  const chips = !s ? [st.hello] : s.step === "collect" && !s.slots.to ? st.examples.slice(0, 1) : [];
+  // Suggested replies under every answer: what a good answer looks like here, one tap to send. (Payment and the OTP have their own cards.)
+  const chips = !s ? [st.hello] : c.busy || s.step === "id_otp" || s.step === "paying" ? [] : suggestions(s).map((x) => x.text);
 
   return (
     <div className="wa-stage">
