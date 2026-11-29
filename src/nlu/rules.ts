@@ -308,12 +308,13 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
   }
 
   if (/wheel ?chair|व्हील ?चेयर|व्हीलचेयर|चल नहीं (पाते|पाती|सकते|सकती)|chal nahi (pate|pati|sakte|sakti)|হুইলচেয়ার|ਵ੍ਹੀਲਚੇਅਰ/i.test(text)) { out.assist = true; out.lower = true; }
-  if (/divyang|दिव्यांग|viklang|विकलांग|handicap|disabled|disability|दिव्यांगजन|অক্ষম|ਦਿਵਿਆਂਗ/i.test(text)) { out.divyang = true; out.lower = true; }
+  if (/divyang|दिव्यांग|viklang|विकलांग|handicap|disabled|disability|दिव्यांगजन|blind|visually impaired|दृष्टिहीन|नेत्रहीन|अंधे|अंधा|\bdeaf\b|অক্ষম|ਦਿਵਿਆਂਗ/i.test(text)) { out.divyang = true; out.lower = true; }
   if (has(text, ["neeche", "niche", "lower", "नीचे", "निचली", "नीचे वाली", "নিচে", "নিচের", "खालची", "खाली", "கீழ்", "కింద", "ಕೆಳಗಿನ", "ಕೆಳಗೆ", "નીચે", "ਹੇਠ", "ਥੱਲੇ"])) out.lower = true;
 
   if (has(text, ["3ac", "3 ac", "third ac", "thri ac", "three ac", "3a", "थर्ड एसी", "3 टियर", "थ्री एसी"])) out.cls = "3A";
   else if (has(text, ["2ac", "2 ac", "second ac", "two ac", "सेकंड एसी", "टू एसी"])) out.cls = "2A";
   else if (has(text, ["first ac", "1ac", "1 ac", "फर्स्ट एसी"])) out.cls = "1A";
+  else if (has(text, ["second sitting", "2s", "sitting", "सेकंड सिटिंग", "सेकेंड सिटिंग", "सेकण्ड सिटिंग", "सिटिंग", "बैठने वाली", "बैठकर"])) out.cls = "2S";
   else if (has(text, ["chair car", "चेयर कार"])) out.cls = "CC";
   else if (has(text, ["sleeper", "slipar", "स्लीपर", "স্লিপার", "ஸ்லீப்பர்", "స్లీపర్", "ಸ್ಲೀಪರ್", "સ્લીપર", "ਸਲੀਪਰ"])) out.cls = "SL";
   else if (has(text, ["ac", "एसी", "এসি", "ஏசி", "ఏసీ", "ಎಸಿ", "એસી", "ਏਸੀ"])) out.cls = "3A";

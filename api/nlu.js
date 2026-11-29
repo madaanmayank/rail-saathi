@@ -20,7 +20,7 @@ const SCHEMA = {
     date: nullable({ type: "string" }),
     pax: nullable({ type: "integer" }),
     lower: nullable({ type: "boolean" }),
-    cls: nullable({ type: "string", enum: ["SL", "3A", "2A", "1A", "CC"] }),
+    cls: nullable({ type: "string", enum: ["SL", "3A", "2A", "1A", "CC", "2S"] }),
     time: nullable({ type: "string", enum: ["morning", "afternoon", "evening", "night", "any"] }),
     kind: nullable({ type: "string", enum: ["any", "rajdhani", "fast"] }),
     choice: nullable({ type: "integer" }),
@@ -38,7 +38,7 @@ You get the conversation so far, the step the call is on, and what the caller ju
 Fill the fields with only what the caller actually said in this turn (use the conversation to resolve "wahi", "same", "doosri wali"). Use null for anything not said; never guess.
 - "from"/"to": the place name in plain English spelling (e.g. "Patna", "Rohtak", "New Delhi", "Anand Vihar"), as the caller meant it. Fix obvious speech-to-text slips of Indian place names.
 - "near": when the place the caller wants to go to (or start from) is NOT itself a railway station town (a hill town, a region like Kashmir or Ladakh, a village, a tourist spot), set "near" to the 2-3 nearest major railway stations people actually use, nearest first, in plain English spelling (Kashmir -> ["Jammu Tawi"], Shimla -> ["Kalka","Chandigarh"], Pahalgam -> ["Jammu Tawi","Pathankot"]), "near_place" to the place as the caller said it, and "near_slot" to "to" or "from". Leave "to"/"from" null in that case. Use an empty array, empty string and "none" when the place is a station town (Delhi, Patna, Rohtak).
-- "cls": the class they want (SL sleeper, 3A third AC, 2A second AC, 1A first AC, CC chair car); "AC" alone means 3A. "berth": LB lower, MB middle, UB upper, SL side lower, SU side upper, "any" if they say any/whatever, else "none".
+- "cls": the class they want (SL sleeper, 3A third AC, 2A second AC, 1A first AC, CC chair car, 2S second sitting); "AC" alone means 3A. "berth": LB lower, MB middle, UB upper, SL side lower, SU side upper, "any" if they say any/whatever, else "none".
 - "date": YYYY-MM-DD resolved against today; "before a festival" means about 3 days before it (Diwali 2026-11-08, Chhath 2026-11-15).
 - "pax": number of travellers. "lower": true for a lower berth or an elderly parent. "choice": which option they picked (1-based).
 - "name"/"age"/"gender": a passenger's details when the step asks for them.

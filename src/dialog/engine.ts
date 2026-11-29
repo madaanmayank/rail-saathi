@@ -148,7 +148,7 @@ export function statusDetail(o: Option, lang: Lang): string {
   if (a.status === "WL") return t(lang, "st_wl", { n: a.count, p: Math.round(a.chance * 100) });
   return t(lang, "st_regret");
 }
-const CLASS_LABEL: Record<ClassCode, string> = { SL: "Sleeper", "3A": "3AC", "2A": "2AC", "1A": "1AC", CC: "Chair Car" };
+const CLASS_LABEL: Record<ClassCode, string> = { SL: "Sleeper", "3A": "3AC", "2A": "2AC", "1A": "1AC", CC: "Chair Car", "2S": "Second Sitting" };
 export function classLabel(c: ClassCode): string { return CLASS_LABEL[c]; }
 // Times and train names said the way a person would say them.
 export function spokenTime(min: number, lang: Lang): string {
@@ -1314,12 +1314,10 @@ function nextQuestion(s: Session): Turn {
   if (s.assist && !s.assistSaid) { s.assistSaid = true; return join(say(s, "assist_ok"), nextQuestion(s)); }
   if (!sl.cls) { s.step = "cls"; return say(s, "ask_class"); }
   if (sl.lower && !sl.berth) sl.berth = "LB"; // an elderly parent or a stated need: lower berth, no need to ask
-  // Berth and time of day: one simple question, asked once. Whatever the answer, the search runs next; nothing is asked again.
-  if (!s.prefAsked && (!sl.berth || !sl.time)) {
-    s.prefAsked = true; s.step = "berth";
-    const key = sl.cls === "CC" || sl.berth ? "ask_time_only" : sl.time ? "ask_berth" : "ask_berth_time";
-    return say(s, key);
-  }
+  // No berth or time question: most callers don't care. Seniors get a lower berth and Divyangjan travellers are looked after once the
+  // passengers are known (see finishPassengers); anyone can still say a berth or a time at any point.
+  sl.berth ??= "any";
+  sl.time ??= "any";
   return runSearch(s);
 }
 
@@ -1577,8 +1575,8 @@ function concessionNotes(s: Session): Turn {
 }
 
 const CLASS_WORDS: Record<string, Record<ClassCode, string>> = {
-  hi: { SL: "स्लीपर", "3A": "थ्री एसी", "2A": "टू एसी", "1A": "फर्स्ट एसी", CC: "चेयर कार" },
-  en: { SL: "Sleeper", "3A": "Third AC", "2A": "Second AC", "1A": "First AC", CC: "Chair Car" },
+  hi: { SL: "स्लीपर", "3A": "थ्री एसी", "2A": "टू एसी", "1A": "फर्स्ट एसी", CC: "चेयर कार", "2S": "सेकंड सिटिंग" },
+  en: { SL: "Sleeper", "3A": "Third AC", "2A": "Second AC", "1A": "First AC", CC: "Chair Car", "2S": "Second Sitting" },
 };
 const BERTH_WORDS: Record<string, Record<string, string>> = {
   hi: { LB: "नीचे वाली बर्थ", MB: "बीच वाली बर्थ", UB: "ऊपर वाली बर्थ", SL: "साइड लोअर बर्थ", SU: "साइड अपर बर्थ", any: "बर्थ जो मिल जाए" },
@@ -1739,7 +1737,7 @@ function refundFor(b: Booking, count: number): number {
   const h = hoursToDeparture(b);
   const live = b.passengers.filter((p) => !p.cancelled);
   const unit = live.length ? live.reduce((n, p) => n + (p.fare ?? b.farePer), 0) / live.length : b.farePer; // concession passengers paid less
-  const flat: Record<ClassCode, number> = { SL: 60, "3A": 180, "2A": 200, "1A": 240, CC: 180 };
+  const flat: Record<ClassCode, number> = { SL: 60, "3A": 180, "2A": 200, "1A": 240, CC: 180, "2S": 60 };
   const anyConfirmed = b.passengers.some((p) => p.status === "CNF");
   let per: number;
   if (!anyConfirmed) per = unit - 20;

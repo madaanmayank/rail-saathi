@@ -39,7 +39,7 @@ function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   if (typeof p.lower === "boolean") out.lower = p.lower || rules.lower;
   if (rules.assist || rules.divyang) out.lower = true;
   if (["LB", "MB", "UB", "SL", "SU", "any"].includes(p.berth)) out.berth = p.berth; else if (rules.berth) out.berth = rules.berth;
-  if (p.cls && ["SL", "3A", "2A", "1A", "CC"].includes(p.cls)) out.cls = p.cls;
+  if (p.cls && ["SL", "3A", "2A", "1A", "CC", "2S"].includes(p.cls)) out.cls = p.cls;
   if (p.time && ["morning", "afternoon", "evening", "night", "any"].includes(p.time)) out.time = p.time;
   if (p.kind && ["any", "rajdhani", "fast"].includes(p.kind)) out.kind = p.kind;
   if (p.name) out.name = p.name;

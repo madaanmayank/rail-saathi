@@ -6,7 +6,7 @@ import { groupCodes } from "@/data/stations";
 import { report } from "@/services/mode";
 import { addDays, festivalNear, iso } from "@/data/calendar";
 
-export type ClassCode = "SL" | "3A" | "2A" | "1A" | "CC";
+export type ClassCode = "SL" | "3A" | "2A" | "1A" | "CC" | "2S"; // 2S = Second Sitting
 export type Quota = "GN" | "TQ" | "LD"; // general, Tatkal, ladies
 export type TimeOfDay = "morning" | "afternoon" | "evening" | "night";
 export type TrainKind = "any" | "rajdhani" | "fast";
@@ -15,7 +15,12 @@ interface Stop { code: string; arr: number | null; dep: number | null; day: numb
 export interface Train { number: string; name: string; type: string; classes: ClassCode[]; stops: Stop[] }
 export interface Station { code: string; name: string; lon: number; lat: number }
 
-const TRAINS: Train[] = [...(timetable as { trains: Train[] }).trains];
+// The 2016 data has no Second Sitting flag. Ordinary day-running Express, Mail and Superfast trains with a Sleeper, and Jan Shatabdi, carry 2S (simulated).
+function withSecondSitting(t: Train): Train {
+  const has = /^(Exp|Mail|SF|JShtb)$/.test(t.type) && (t.classes.includes("SL") || t.type === "JShtb");
+  return has && !t.classes.includes("2S") ? { ...t, classes: [...t.classes, "2S"] } : t;
+}
+const TRAINS: Train[] = (timetable as { trains: Train[] }).trains.map(withSecondSitting);
 const CURATED = new Set((timetable as { stations: Station[] }).stations.map((s) => s.code));
 export const STATIONS = (timetable as { stations: Station[] }).stations;
 export const DATA_SOURCE = (timetable as { source: string }).source;
@@ -93,9 +98,9 @@ export function availability(train: Train, from: string, to: string, dateIso: st
 }
 
 // ---------- fares (estimated, not official) ----------
-const PER_KM: Record<ClassCode, number> = { SL: 0.48, "3A": 1.32, "2A": 1.9, "1A": 3.2, CC: 1.0 };
-const FIXED: Record<ClassCode, number> = { SL: 40, "3A": 70, "2A": 85, "1A": 100, CC: 55 };
-const TATKAL: Partial<Record<ClassCode, [number, number]>> = { SL: [100, 200], "3A": [300, 400], "2A": [400, 500], CC: [125, 225] };
+const PER_KM: Record<ClassCode, number> = { SL: 0.48, "3A": 1.32, "2A": 1.9, "1A": 3.2, CC: 1.0, "2S": 0.3 };
+const FIXED: Record<ClassCode, number> = { SL: 40, "3A": 70, "2A": 85, "1A": 100, CC: 55, "2S": 15 };
+const TATKAL: Partial<Record<ClassCode, [number, number]>> = { SL: [100, 200], "3A": [300, 400], "2A": [400, 500], CC: [125, 225], "2S": [10, 15] };
 
 export function fare(train: Train, km: number, cls: ClassCode, quota: Quota = "GN"): number {
   const premium = /Raj|Drnt|Shtb/.test(train.type) ? 1.35 : 1;

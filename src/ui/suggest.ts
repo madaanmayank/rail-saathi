@@ -10,7 +10,7 @@ const S: Record<string, Record<L, string[]>> = {
   from: { hi: ["दिल्ली से", "आनंद विहार से"], en: ["From Delhi", "From Anand Vihar"] },
   date: { hi: ["कल", "{d+10}", "अगले हफ्ते"], en: ["Tomorrow", "{d+10}", "Next week"] },
   pax: { hi: ["मैं अकेला", "हम दो लोग", "मैं, मेरी पत्नी और माँ"], en: ["Just me", "Two of us", "Me, my wife and my mother"] },
-  cls: { hi: ["स्लीपर", "थ्री एसी", "जो सबसे सस्ता हो"], en: ["Sleeper", "Third AC", "The cheapest"] },
+  cls: { hi: ["स्लीपर", "थ्री एसी", "चेयर कार", "सेकंड सिटिंग"], en: ["Sleeper", "Third AC", "Chair Car", "Second Sitting"] },
   berth: { hi: ["नीचे वाली, रात की ट्रेन", "कोई भी चलेगी", "ऊपर वाली, सुबह की"], en: ["Lower berth, night train", "Anything is fine", "Upper berth, morning"] },
   options: { hi: ["हाँ, वही ले लो", "सबसे सस्ता वाला", "दूसरी वाली"], en: ["Yes, take that one", "The cheapest one", "The second one"] },
   yesno: { hi: ["हाँ", "नहीं"], en: ["Yes", "No"] },
