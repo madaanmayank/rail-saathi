@@ -1322,7 +1322,8 @@ function nextQuestion(s: Session): Turn {
   // No berth or time question: most callers don't care. Seniors get a lower berth and Divyangjan travellers are looked after once the
   // passengers are known (see finishPassengers); anyone can still say a berth or a time at any point.
   sl.berth ??= "any";
-  sl.time ??= "any";
+  // Time of day is asked once, as an open question; if they already said it (or said any), it is used as it is.
+  if (!sl.time) { s.step = "pref"; return say(s, "ask_pref"); }
   return runSearch(s);
 }
 

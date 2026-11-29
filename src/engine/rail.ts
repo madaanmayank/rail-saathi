@@ -204,7 +204,7 @@ export function search(input: SearchInput): Option[] {
     if (!cands.length) continue;
     const o = build(t, f.code, cands[0].code, input.date, cls, quota);
     if (!o) continue;
-    if (input.time && input.time !== "any" && bucket(o.depMin) !== input.time && !(input.time === "evening" && bucket(o.depMin) === "night")) continue;
+    if (input.time && input.time !== "any" && bucket(o.depMin) !== input.time) continue;
     out.push(o);
   }
   return rank(out);
