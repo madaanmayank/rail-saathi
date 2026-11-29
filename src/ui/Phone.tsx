@@ -355,20 +355,19 @@ function CallApp({ c, scenario, onStart, hint }: { c: Conversation; scenario: Sc
         </div>
       )}
       {c.micError && inCall && !keys && <div className="mic-off">{T.micOff}</div>}
-      {typing && inCall && <TypeLine placeholder={T.typeHere} send={T.send} onSend={(t) => c.sendText(t)} onClose={() => setTyping(false)} />}
 
       <footer className="call-controls">
         {inCall ? (
           <>
-            <div className="ctrl-row">
-              <CtrlBtn label={T.keypad} active={keys} onClick={() => setKeys(!keys)}><Keypad size={22} /></CtrlBtn>
-              <button className={`speak ${c.listening ? "on" : ""}`} onClick={() => (c.listening ? c.stopListening() : c.startListening())} aria-label={T.talk}>
-                <Mic size={30} />
-              </button>
-              <CtrlBtn label={T.keyboard} active={typing} onClick={() => setTyping(!typing)}><span className="aa">Aa</span></CtrlBtn>
-            </div>
             <div className="state-line">{state || T.talk}</div>
-            <button className="end" onClick={() => c.end()} aria-label={T.hangup}><PhoneIcon size={18} /><span>{T.hangup}</span></button>
+            <div className="call-bar">
+              <CtrlBtn label={c.listening ? "Mute" : "Unmute"} active={!c.listening} onClick={() => (c.listening ? c.stopListening() : c.startListening())}><Mic size={22} /></CtrlBtn>
+              <CtrlBtn label={T.keypad} active={keys} onClick={() => setKeys(!keys)}><Keypad size={22} /></CtrlBtn>
+              <button className="ctrl end-ctrl" onClick={() => c.end()} aria-label={T.hangup}>
+                <span className="ctrl-circle"><PhoneIcon size={22} /></span>
+                <span className="ctrl-label">{T.hangup}</span>
+              </button>
+            </div>
           </>
         ) : (
           <div className="ctrl-row">
