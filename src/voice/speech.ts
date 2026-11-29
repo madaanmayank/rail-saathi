@@ -258,3 +258,83 @@ export function setNoise(on: boolean): void {
   src.connect(gain).connect(noiseCtx.destination);
   src.start();
 }
+
+
+// ---------- a voice note: records until the user sends it, then understands the whole thing ----------
+export interface Note { stop: () => Promise<string>; cancel: () => void }
+
+export function recordNote(lang: Lang, h: { onInterim?: (t: string) => void; onError?: (m: string) => void }): Note | null {
+  stopListening();
+  if (getHealth().stt && getMode() !== "mock" && "MediaRecorder" in window) return sarvamNote(lang, h);
+  if (!browserSttSupported()) { h.onError?.("no-stt"); return null; }
+  return browserNote(lang, h);
+}
+
+// Browser speech recognition, kept running through pauses; the text is handed over only when the user sends the note.
+function browserNote(lang: Lang, h: { onInterim?: (t: string) => void; onError?: (m: string) => void }): Note {
+  const SR = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+  const rec = new SR();
+  rec.lang = LANGS[lang].bcp;
+  rec.interimResults = true;
+  rec.continuous = true;
+  let text = "", interim = "", ending = false;
+  let done: ((t: string) => void) | null = null;
+  rec.onresult = (e: any) => {
+    interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) text += (text ? " " : "") + r[0].transcript.trim();
+      else interim += r[0].transcript;
+    }
+    h.onInterim?.((text + " " + interim).trim());
+  };
+  rec.onerror = (e: any) => { if (e.error !== "no-speech" && e.error !== "aborted") h.onError?.(e.error ?? "speech error"); };
+  // Chrome ends recognition on its own after a pause or a while: keep going until the user sends.
+  rec.onend = () => {
+    if (!ending) { try { rec.start(); } catch { /* already running */ } return; }
+    done?.((text + " " + interim).trim());
+  };
+  try { rec.start(); } catch (e) { h.onError?.(String(e)); }
+  return {
+    stop: () => new Promise((res) => { ending = true; done = res; rec.stop(); setTimeout(() => res((text + " " + interim).trim()), 1500); }),
+    cancel: () => { ending = true; done = () => {}; rec.abort(); },
+  };
+}
+
+// Sarvam: record the audio, and send the whole file for transcription when the user sends the note.
+function sarvamNote(lang: Lang, h: { onInterim?: (t: string) => void; onError?: (m: string) => void }): Note {
+  let recorder: MediaRecorder | null = null;
+  let stream: MediaStream | null = null;
+  let cancelled = false;
+  const chunks: Blob[] = [];
+  const ready = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((s) => {
+    if (cancelled) { s.getTracks().forEach((t) => t.stop()); return; }
+    stream = s;
+    recorder = new MediaRecorder(s);
+    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    recorder.start();
+  }).catch((e) => h.onError?.(String(e)));
+  const release = () => stream?.getTracks().forEach((t) => t.stop());
+  return {
+    stop: async () => {
+      await ready;
+      if (!recorder) return "";
+      const stopped = new Promise<void>((r) => { recorder!.onstop = () => r(); });
+      if (recorder.state === "recording") recorder.stop();
+      await stopped; release();
+      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      if (blob.size < 2000) return "";
+      try {
+        const r = await fetch(`/api/stt?lang=${LANGS[lang].bcp}`, { method: "POST", headers: { "content-type": blob.type }, body: blob });
+        if (!r.ok) throw new Error("stt " + r.status);
+        const j = await r.json();
+        report("Speech to text", "live", `Sarvam, heard ${j.language_code ?? "?"}`);
+        return String(j.transcript ?? "").trim();
+      } catch (err) {
+        report("Speech to text", "fallback", String((err as Error).message));
+        return "";
+      }
+    },
+    cancel: () => { cancelled = true; if (recorder?.state === "recording") recorder.stop(); release(); },
+  };
+}

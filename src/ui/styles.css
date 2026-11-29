@@ -1265,3 +1265,13 @@ html, body { overflow-x: clip; }
 .via-pick .tw-stage { height: 390px; }
 .via-pick .tw .fphone { transform: scale(1.0); }
 .via-pick .tw .wamini { transform: scale(0.9); }
+
+/* recording a voice note, WhatsApp style */
+.wa-rec { flex: 1; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 999px; padding: 4px 16px 4px 6px; min-width: 0; }
+.wa-bin { border: 0; background: transparent; color: #667781; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.wa-phone .wa-rec .wa-bin { background: transparent; color: #667781; }
+.wa-dot { width: 9px; height: 9px; border-radius: 50%; background: #e5484d; flex: none; animation: wa-rec 1s ease-in-out infinite; }
+@keyframes wa-rec { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .wa-dot { animation: none; } }
+.wa-clock { font-variant-numeric: tabular-nums; color: #3b4a54; font-size: 15px; flex: none; }
+.wa-live { flex: 1; min-width: 0; color: #667781; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

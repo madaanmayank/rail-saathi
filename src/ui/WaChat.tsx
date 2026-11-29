@@ -4,12 +4,12 @@
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { useConversation } from "./useConversation";
-import { listen, speak, stopListening, stopSpeaking } from "@/voice/speech";
+import { recordNote, speak, stopListening, stopSpeaking, type Note } from "@/voice/speech";
 import { classLabel, dateLabel, placeLabel } from "@/dialog/engine";
 import { hhmm } from "@/engine/rail";
 import { resetNumber } from "@/store/profiles";
 import { BsWhatsapp, BsCheck2All, BsEmojiSmile, BsPaperclip, BsCamera, BsThreeDotsVertical, BsPlayFill, BsPauseFill, BsVolumeUpFill, BsVolumeMuteFill } from "react-icons/bs";
-import { IoCall, IoVideocam, IoArrowBack, IoSend } from "react-icons/io5";
+import { IoCall, IoVideocam, IoArrowBack, IoSend, IoTrashOutline } from "react-icons/io5";
 import { MdVerified, MdMic } from "react-icons/md";
 import type { Lang } from "@/lang/languages";
 import { useSuggestions } from "./suggest";
@@ -36,6 +36,9 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   const [v, setV] = useState("");
   const [rec, setRec] = useState(false);
   const [heard, setHeard] = useState("");
+  const [recSecs, setRecSecs] = useState(0); // length of the voice note being recorded
+  const [sending, setSending] = useState(false); // the note was sent and is being turned into words
+  const note = useRef<Note | null>(null);
   const [voiceOn, setVoiceOn] = useState(true);
   const [first, setFirst] = useState<{ text: string; voice: boolean } | null>(null);
   const [booting, setBooting] = useState(false); // Rail Saathi is "recording" its first voice note
@@ -105,17 +108,23 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
     void c.sendText(next, 0.9);
   }, [c.busy, c.lines.length]);
 
-  const record = () => {
-    if (rec) { stopListening(); setRec(false); return; }
+  // Like WhatsApp: tap the mic to start, speak as long as you like (pauses are fine), tap send to send the whole note, or the bin to throw it away.
+  useEffect(() => { if (!rec) return; setRecSecs(0); const t = setInterval(() => setRecSecs((x) => x + 1), 1000); return () => clearInterval(t); }, [rec]);
+  const startNote = () => {
     stopSpeaking(); setPlaying(null);
-    setRec(true); setHeard("");
-    listen((s?.lang ?? lang) as Lang, {
-      onInterim: (t) => setHeard(t),
-      onFinal: (t) => { setRec(false); setHeard(""); void send(t, true); },
-      onEnd: () => setRec(false),
-      onError: () => setRec(false),
-    });
+    const n = recordNote((s?.lang ?? lang) as Lang, { onInterim: (t) => setHeard(t), onError: () => { setRec(false); note.current = null; } });
+    if (!n) return;
+    note.current = n; setHeard(""); setRec(true);
   };
+  const sendNote = async () => {
+    const n = note.current; if (!n) return;
+    note.current = null; setSending(true);
+    const text = await n.stop();
+    setRec(false); setHeard(""); setSending(false);
+    if (text) void send(text, true);
+  };
+  const cancelNote = () => { note.current?.cancel(); note.current = null; setRec(false); setHeard(""); };
+  useEffect(() => () => { note.current?.cancel(); }, []);
 
   // The chat opens with Rail Saathi writing first: a short pause, then the intro as a voice note.
   const startChat = async () => {
@@ -192,10 +201,20 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
         </div>
         {chips.length > 0 && <div className="wa-chips">{chips.map((x) => <button key={x} onClick={() => void send(x, false)}>{x}</button>)}</div>}
         <form className="wa-input" onSubmit={(e) => { e.preventDefault(); const t = v; setV(""); void send(t, false); }}>
-          <div className="wa-pill"><span className="wa-in-ic"><BsEmojiSmile size={20} /></span><input value={rec ? heard || (lang === "en" ? "Listening… tap the mic to stop" : "सुन रही हूँ… रोकने के लिए माइक दबाएँ") : v} onChange={(e) => setV(e.target.value)} disabled={rec}
-            placeholder={lang === "en" ? "Message, or tap the mic for a voice note" : "लिखिए, या वॉइस नोट के लिए माइक दबाइए"} aria-label="WhatsApp message" /><span className="wa-in-ic"><BsPaperclip size={19} /><BsCamera size={19} /></span></div>
-          {v.trim() ? <button type="submit" aria-label="Send"><IoSend size={18} /></button>
-            : <button type="button" className={rec ? "rec" : ""} onClick={record} aria-label={rec ? "Stop recording" : "Record a voice note"}><MdMic size={22} /></button>}
+          {rec || sending ? (
+            <div className="wa-rec">
+              <button type="button" className="wa-bin" onClick={cancelNote} disabled={sending} aria-label="Discard voice note"><IoTrashOutline size={20} /></button>
+              <span className="wa-dot" aria-hidden />
+              <span className="wa-clock">{Math.floor(recSecs / 60)}:{String(recSecs % 60).padStart(2, "0")}</span>
+              <span className="wa-live">{sending ? (lang === "en" ? "Sending…" : "भेज रही हूँ…") : heard || (lang === "en" ? "Recording… tap send when you are done" : "रिकॉर्ड हो रहा है… बोलकर पूरा करें, फिर भेजें")}</span>
+            </div>
+          ) : (
+            <div className="wa-pill"><span className="wa-in-ic"><BsEmojiSmile size={20} /></span><input value={v} onChange={(e) => setV(e.target.value)}
+              placeholder={lang === "en" ? "Message, or tap the mic for a voice note" : "लिखिए, या वॉइस नोट के लिए माइक दबाइए"} aria-label="WhatsApp message" /><span className="wa-in-ic"><BsPaperclip size={19} /><BsCamera size={19} /></span></div>
+          )}
+          {rec || sending ? <button type="button" onClick={() => void sendNote()} disabled={sending} aria-label="Send voice note"><IoSend size={18} /></button>
+            : v.trim() ? <button type="submit" aria-label="Send"><IoSend size={18} /></button>
+            : <button type="button" onClick={startNote} aria-label="Record a voice note"><MdMic size={22} /></button>}
         </form>
       </div>
       <aside className="wa-side">
