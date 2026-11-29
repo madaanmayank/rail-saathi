@@ -59,13 +59,13 @@ function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   return out;
 }
 
-export async function understand(text: string, lang: Lang, ctx: TurnContext, today: string): Promise<Parsed> {
+export async function understand(text: string, lang: Lang, ctx: TurnContext, today: string, offline = false): Promise<Parsed> {
   const rules = parse(text, lang, ctx.expecting);
   // Spoken OTP digits are exact; no need to wait for the model.
   if (ctx.expecting === "otp" && rules.digits && rules.digits.length >= 6) return rules;
   // Passenger details (name, age, gender) read cleanly by rules: no need to wait for the model.
   if (["pax_name", "pax_age", "pax_gender"].includes(ctx.step) && (rules.age || rules.gender || (rules.name && ctx.step === "pax_name"))) return rules;
-  const live = getHealth().llm
+  const live = !offline && getHealth().llm
     ? async () => {
         const r = await fetch("/api/nlu", {
           method: "POST",

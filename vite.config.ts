@@ -18,6 +18,24 @@ function localApi(): Plugin {
         }
       }
       if (server.httpServer) attachRelay(server.httpServer);
+      // Dev only: record mode (?record=1) posts each spoken line here, and it is saved under public/audio/demo with a manifest.
+      server.middlewares.use("/__demo-audio", async (req, res) => {
+        if (req.method !== "POST") { res.statusCode = 405; return res.end(); }
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c as Buffer);
+        try {
+          const { key, audio, ext = "mp3" } = JSON.parse(Buffer.concat(chunks).toString());
+          if (!/^[0-9a-f]{16}$/.test(key) || !/^(mp3|wav)$/.test(ext) || typeof audio !== "string") throw new Error("bad clip");
+          const dir = path.resolve("public/audio/demo");
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(path.join(dir, `${key}.${ext}`), Buffer.from(audio, "base64"));
+          const mf = path.join(dir, "manifest.json");
+          const m = fs.existsSync(mf) ? JSON.parse(fs.readFileSync(mf, "utf8")) : {};
+          m[key] = `${key}.${ext}`;
+          fs.writeFileSync(mf, JSON.stringify(m, null, 0));
+          res.statusCode = 200; res.end("ok");
+        } catch (e) { res.statusCode = 400; res.end(String(e)); }
+      });
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith("/api/")) return next();
         const name = req.url.slice(5).split("?")[0];

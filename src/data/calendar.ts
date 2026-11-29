@@ -18,7 +18,13 @@ function readTodayParam(): string | null {
 
 export const DEMO_BASE = "2026-10-25"; // the date the sample callers' tickets were written for
 
+// Scripted demos run on one fixed day, like a recording, so every run says the same words (and the saved voice can be reused).
+export const DEMO_DAY = "2026-11-29";
+let clockOverride: string | null = null;
+export function pinClock(day: string | null): void { clockOverride = day; }
+
 export function today(): Date {
+  if (clockOverride) return new Date(clockOverride + "T00:00:00");
   const p = readTodayParam();
   if (p === "demo") return new Date(DEMO_BASE + "T00:00:00");
   if (p && /^\d{4}-\d{2}-\d{2}$/.test(p)) return new Date(p + "T00:00:00");

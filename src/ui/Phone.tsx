@@ -16,7 +16,7 @@ import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import Desk, { FeaturePanel } from "./Desk";
 import { YOUR_PHONE, getProfile, resetNumber } from "@/store/profiles";
 import { WhatsAppStage } from "./WaChat";
-import { fillDates } from "@/data/calendar";
+import { DEMO_DAY, fillDates, pinClock } from "@/data/calendar";
 import { useSuggestions } from "./suggest";
 import type { Via } from "./Walk";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
@@ -67,8 +67,11 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const hasTicket = !!mine?.bookings.length;
   const first = mine?.bookings[0]?.passengers.find((p) => !p.cancelled)?.name.split(" ")[0] ?? "Rohit";
   const phoneOf = (x: Scenario) => (x.id === "first" || (x.personal && hasTicket) ? yourPhone : x.phone);
+  // A scripted demo never touches the visitor's own record: it plays on its own sample caller.
+  const demoPhoneOf = (x: Scenario) => (x.id === "first" ? "98765 00001" : x.phone);
   const named = (acts?: Act[], en = false) => acts?.map((a) => ("say" in a ? { ...a, say: fillDates(a.say.replace("{name}", first), en ? "en" : "hi") } : a));
-  const playable = (x: Scenario): Scenario => ({ ...x, phone: phoneOf(x), acts: named(x.acts)!, actsEn: named(x.actsEn, true) });
+  const demoActs = (acts: Act[] | undefined, en: boolean) => acts?.map((a) => ("say" in a ? { ...a, say: fillDates(a.say.replace("{name}", "Rohit"), en ? "en" : "hi") } : a));
+  const playable = (x: Scenario): Scenario => ({ ...x, phone: demoPhoneOf(x), acts: demoActs(x.acts, false)!, actsEn: demoActs(x.actsEn, true) });
   const prepare = (x: Scenario) => { if (x.id === "first" && stage !== "try") resetNumber(yourPhone); else if (phoneOf(x) !== yourPhone) resetNumber(x.phone); };
   // "Anywhere" starts in the chosen language (Hindi by default); a regional number starts in that region's own language.
   const lang2 = sel.id === "first" ? (region === "any" ? lang : undefined) : sel.actsEn ? lang : undefined;
@@ -81,13 +84,13 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   };
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
   const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback, opening: sel.opening, sample: sel.id === "first" }); };
-  const watch = () => { if (sel.id === "first") { sc.stop(); c.reset(); resetNumber(yourPhone); } else prepare(sel); void sc.play(playable(sel), lang); };
+  const watch = () => { sc.stop(); c.reset(); pinClock(DEMO_DAY); void sc.play(playable(sel), lang); };
   const startFresh = () => { sc.stop(); c.reset(); resetNumber(yourPhone); setSelId("first"); setStage("try"); };
   const pickRegion = (id: string) => { if (busy) return; c.reset(); setRegion(id); };
   const busy = !!sc.running || (!!c.session && c.active);
 
   // What the caller could say right now, under every answer: a tap says it.
-  const claudeSugg = useSuggestions(c, !sc.running);
+  const claudeSugg = useSuggestions(c, !sc.running && !c.session?.demo);
   const sugg = c.session && c.active && !sc.running && !c.busy ? claudeSugg : [];
   const cue = sugg.length ? (
     <div className="suggest" aria-label="You could say">

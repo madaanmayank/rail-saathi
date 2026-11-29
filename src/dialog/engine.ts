@@ -83,6 +83,7 @@ export interface Session {
   // What the call is about, when the screen knows it (a demo case): picks a greeting that fits instead of one line for every call.
   opening?: Opening;
   prefAsked?: boolean; // the berth / time question was asked once on this trip
+  demo?: boolean; // a scripted demo: no live model calls, fixed ticket numbers, so every run says the same words
   sample?: boolean; // open demo: a caller with no ticket who asks about one gets a sample ticket to try it on
   assist?: boolean; // a traveller needs a wheelchair / help at the station
   divyang?: boolean; // the caller asked for the Divyangjan concession: we still need to know for whom
@@ -360,7 +361,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   const text = input.text ?? "";
   // A bare "hello" / "नमस्ते" in the opening steps just gets the question again (no model call, no "didn't catch that").
   if (GREETING_RE.test(text.trim()) && ["collect", "greet"].includes(s.step) && !s.slots.to && !s.slots.from) return nextQuestion(s);
-  const p = await understand(text, s.lang, { step: s.step, expecting: expecting(s), context: contextLine(s), history: s.log.slice(0, -1) }, iso(today()));
+  const p = await understand(text, s.lang, { step: s.step, expecting: expecting(s), context: contextLine(s), history: s.log.slice(0, -1) }, iso(today()), s.demo);
   s.lastParsed = p;
   // Open demo: anyone may try status, cancel, refund, move or return, even before booking. With no ticket, make a sample one.
   if (s.sample && ["collect", "greet", "returning_q", "booked", "ended", "return_q"].includes(s.step) && !s.slots.to
@@ -492,6 +493,7 @@ function toAsciiDigits(text: string): string {
 
 async function naturalise(s: Session, turn: Turn, userText: string): Promise<string[]> {
   // Hindi and English have complete scripts. Every other language has gaps, so the model also says it in the caller's own language.
+  if (s.demo) return turn.say; // scripted demos use the engine's own wording, so they never change
   const foreign = s.lang !== "hi" && s.lang !== "en";
   const fixed = FIXED_WORDING.includes(s.step);
   const mode = fixed ? (foreign ? "translate" : null) : turn.end && !foreign ? null : "speak";
@@ -1635,6 +1637,14 @@ function allocate(o: Option, pax: Passenger[], want?: string): BookedPassenger[]
   });
 }
 
+// A real ticket number is random; in a scripted demo it is derived from the call, so it is the same every run.
+function newPnr(s: Session, i = 0): string {
+  if (!s.demo) return pnr();
+  let h = 2166136261;
+  for (const ch of `${s.phone}|${s.chosen?.train.number}|${s.chosen?.date}|${s.profile.bookings.length}|${i}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return String(2_000_000_000 + (h % 7_000_000_000));
+}
+
 export function paymentDone(s: Session, ok: boolean): Turn {
   if (s.step !== "paying") return { say: [] };
   if (!ok) { report("Payment failed", "mock", "New link sent"); crm(s, "payment", "UPI payment failed, new request sent, seat held"); return say(s, "pay_failed"); }
@@ -1644,8 +1654,8 @@ export function paymentDone(s: Session, ok: boolean): Turn {
   // One IRCTC ticket holds at most 6 people: a bigger group gets more tickets on the same train.
   const chunks: BookedPassenger[][] = [];
   for (let i = 0; i < all.length; i += 6) chunks.push(all.slice(i, i + 6));
-  const tickets: Booking[] = chunks.map((passengers) => ({
-    pnr: pnr(), trainNumber: o.train.number, trainName: o.train.name, date: o.date, from: o.from, to: o.to, bookFrom: o.bookFrom, bookTo: o.bookTo,
+  const tickets: Booking[] = chunks.map((passengers, i) => ({
+    pnr: newPnr(s, i), trainNumber: o.train.number, trainName: o.train.name, date: o.date, from: o.from, to: o.to, bookFrom: o.bookFrom, bookTo: o.bookTo,
     depMin: o.depMin, arrMin: o.arrMin, cls: o.cls, quota: q, farePer: o.fare, total: passengers.reduce((n, p) => n + (p.fare ?? o.fare), 0), passengers, createdAt: Date.now(),
   }));
   const b = tickets[0];

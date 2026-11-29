@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Conversation } from "./useConversation";
 import type { Opening } from "@/dialog/engine";
+import { DEMO_DAY, pinClock } from "@/data/calendar";
+import { resetNumber } from "@/store/profiles";
 
 export type Act = { say: string; conf?: number } | { keys: string } | { pay: boolean } | { dl: true } | { wa: string } | { noise: boolean } | { wait: number } | { yesUntil: string } | { confirm: true } | { pickTrain: true };
 export type CaseGroup = "Start here" | "Your ticket" | "We call you" | "Tricky situations";
@@ -219,10 +221,10 @@ export function useScenario(c: Conversation) {
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
-    if (running && (!c.session || !c.active)) { if (c.session) setRunning(null); return; } // the call was hung up or replaced: the script stops with it
+    if (running && (!c.session || !c.active)) { if (c.session) endDemo(running); return; } // the call was hung up or replaced: the script stops with it
     if (!running || !c.session) return;
     if (c.speaking || c.busy || c.callerTalking) return;
-    if (idx.current >= running.acts.length) { setRunning(null); c.setNoisy(false); return; }
+    if (idx.current >= running.acts.length) { endDemo(running); return; }
     timer.current = window.setTimeout(async () => {
       const a = running.acts[idx.current++];
       if ("say" in a) await c.callerSays(a.say, a.conf ?? 0.92);
@@ -249,7 +251,15 @@ export function useScenario(c: Conversation) {
   });
   const [, setTick] = useState(0);
 
+  // A demo runs on a fixed day and on its own sample caller, and leaves nothing behind.
+  const endDemo = (sc: Scenario | null) => {
+    setRunning(null); c.setNoisy(false); pinClock(null);
+    if (sc) resetNumber(sc.phone);
+  };
+
   const play = async (sc: Scenario, lang: "hi" | "en" = "hi") => {
+    pinClock(DEMO_DAY);
+    resetNumber(sc.phone);
     c.setHandsFree(false);
     c.stopListening();
     idx.current = 0;
@@ -257,6 +267,6 @@ export function useScenario(c: Conversation) {
     await c.begin(sc.phone, { demo: true, lang: english ? "en" : undefined, callback: sc.callback, opening: sc.opening });
     setRunning(english ? { ...sc, acts: sc.actsEn! } : sc);
   };
-  const stop = () => { setRunning(null); c.setNoisy(false); };
+  const stop = () => endDemo(running);
   return { running, play, stop };
 }

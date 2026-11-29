@@ -302,6 +302,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     const s = newSession(phone, device, opts?.lang);
     s.opening = opts?.opening;
     s.sample = opts?.sample;
+    s.demo = !!opts?.demo;
     sRef.current = s;
     alive.current = true;
     setSession(s);
@@ -311,13 +312,8 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     nudged.current = false;
     line?.close(); line = null;
     demoRef.current = !!opts?.demo;
-    if (opts?.demo) {
-      // Demo: no microphone. The caller's lines are spoken by a second voice so both sides are heard.
-      if (getHealth().tts && getMode() !== "mock" && typeof AudioContext !== "undefined") {
-        const l = new LiveLine({ onSpeechStart: () => {}, onPartial: () => {}, onFinal: () => {}, onError: () => {} });
-        try { await l.openOutput(); line = l; } catch { l.close(); }
-      }
-    } else if (channel === "call") await openLine(s.lang);
+    // A demo has no microphone and does not stream: both voices (the assistant and the caller) are played from saved files when we have them.
+    if (!opts?.demo && channel === "call") await openLine(s.lang);
     await sayTurn(await startAsync(s, opts?.callback));
   }, [device, channel]);
 

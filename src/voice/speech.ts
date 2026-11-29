@@ -80,14 +80,48 @@ async function browserSpeak(text: string, lang: Lang, rate: number, gen: number,
   });
 }
 
+// ---------- saved voice ----------
+// A line that has been spoken before is played from a file in public/audio/demo, never from the server. Scripted demos repeat the
+// same words every run, so after one recording pass they cost nothing. Record mode (?record=1, dev server only) saves new lines.
+let saved: Record<string, string> | null = null;
+let savedLoad: Promise<void> | null = null;
+function loadSaved(): Promise<void> {
+  savedLoad ??= fetch("/audio/demo/manifest.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((m) => { saved = m; });
+  return savedLoad;
+}
+export function audioKey(text: string, lang: Lang, speaker: string | undefined, rate: number): string {
+  const str = `${lang}|${speaker ?? "default"}|${rate.toFixed(2)}|${text}`;
+  let a = 2166136261, b = 5381;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = (Math.imul(b, 33) ^ c) >>> 0; }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+export function recordMode(): boolean {
+  try { return new URLSearchParams(window.location.search).get("record") === "1" || localStorage.getItem("railsaathi.record") === "1"; } catch { return false; }
+}
+async function saveClip(key: string, audio: string, ext = "mp3"): Promise<void> {
+  try { await fetch("/__demo-audio", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, audio, ext }) }); if (saved) saved[key] = `${key}.${ext}`; } catch { /* only the dev server can save */ }
+}
+function playFile(url: string, gen: number): Promise<boolean> {
+  if (gen !== speakGen) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const a = new Audio(url);
+    currentAudio = a;
+    speakingResolve = () => resolve(true);
+    a.onended = () => { currentAudio = null; speakingResolve = null; resolve(true); };
+    a.onerror = () => { currentAudio = null; speakingResolve = null; resolve(false); };
+    a.play().catch(() => resolve(false));
+  });
+}
+
 async function sarvamSpeak(text: string, lang: Lang, rate: number, gen: number, speaker?: string): Promise<void> {
   const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang: LANGS[lang].bcp, pace: rate, speaker }) });
   if (!r.ok) { if (r.status === 402 || r.status === 401 || r.status === 403) voiceDown(r.status === 402 ? "Sarvam has no credits" : "Sarvam key rejected"); throw new Error("tts " + r.status); }
   const { audio } = await r.json();
   if (!audio) throw new Error("tts empty");
+  if (recordMode()) void saveClip(audioKey(text, lang, speaker, rate), audio);
   if (gen !== speakGen) return; // superseded while the audio was being made
   return new Promise((resolve) => {
-    const a = new Audio(`data:audio/wav;base64,${audio}`);
+    const a = new Audio(`data:audio/mpeg;base64,${audio}`);
     currentAudio = a;
     speakingResolve = resolve;
     a.onended = () => { currentAudio = null; speakingResolve = null; resolve(); };
@@ -101,6 +135,18 @@ export async function speak(text: string, lang: Lang, opts: { muted?: boolean; r
   const rate = opts.rate ?? 1;
   stopSpeaking(); // never two voices at once
   const gen = speakGen;
+  await loadSaved();
+  const key = audioKey(text, lang, opts.speaker, rate);
+  if (recordMode()) {
+    // Record mode: make sure the line is saved (fetch it once if not), and move on at once without playing it.
+    if (!saved?.[key] && getHealth().tts) { try { await sarvamSpeak(text, lang, rate, -1, opts.speaker); } catch { /* try the next line */ } }
+    return;
+  }
+  const file = saved?.[key];
+  if (file) {
+    report("Voice output", "snapshot", "saved recording");
+    if (await playFile(`/audio/demo/${file}`, gen)) return;
+  }
   let liveFailed = false;
   await attempt(
     "Voice output",
