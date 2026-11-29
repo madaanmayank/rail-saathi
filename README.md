@@ -114,6 +114,16 @@ Hindi, Bhojpuri, English and Hinglish, Bengali, Marathi, Tamil, Telugu, Kannada,
 
 The app's WhatsApp step runs the same engine turn by turn. A live number needs: a WhatsApp Business account (Meta Cloud API, or a provider such as Twilio or Gupshup), a verified sender number and display name, a webhook (a small server or a Vercel function) that receives each message, downloads voice notes and sends them to Sarvam speech-to-text, keeps each sender's session (a small store such as Redis or Postgres, keyed by phone number), runs `handle()` and replies with text plus a voice note from Sarvam text-to-speech (uploaded as audio media), and approved message templates for messages we start (reminders, chart ready). Payments would use a UPI payment link or WhatsApp Pay; the ticket goes as a PDF or image.
 
+## Saved demo voice (no credits spent on replays)
+
+Scripted demos ("Watch a demo") run offline on a fixed day with fixed ticket numbers, so every run says exactly the same words. Every line that has been spoken once is saved as a small file in `public/audio/demo/` (with a `manifest.json`), and the app plays it from there: a replay makes no voice call and no model call. A line with no saved file falls back to Sarvam, then to the browser voice.
+
+To record new lines after you change a demo script or any wording: run the dev server (`npm run dev`, with `SARVAM_API_KEY` in `.env.local`), open `http://localhost:5173/?record=1`, and play the demos. In record mode the voice is not played, each new line is fetched once and saved, and the demo runs on at once. Then shrink the files (needs ffmpeg) and commit them:
+
+```bash
+node scripts/pack-demo-audio.mjs
+```
+
 ## Welcome page audio
 
 The welcome page plays clips spoken once with the Sarvam voice and saved in `public/audio/welcome/`, so it never calls a voice model. Sound is off until the visitor turns it on. To regenerate after changing a sentence: `node scripts/make-welcome-audio.mjs --force --only=hero` (needs `SARVAM_API_KEY`).
