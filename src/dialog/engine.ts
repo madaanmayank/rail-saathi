@@ -1480,6 +1480,11 @@ export function digilockerApproved(s: Session): Turn {
 // "Rahul 30 male, Priya 28 female and Aman 5": cut at commas and "and", then glue pieces with no name (just "30", "male") onto the person before.
 function splitPeople(text: string, lang: Lang): Partial<Passenger>[] {
   text = toAsciiDigits(text); // "রাহুল দাস, ৩৪" -> "রাহুল দাস, 34", so the age is not taken for a second person
+  // "mere saath meri maa hain, jinka naam Sunita hai": the relation only tells us the gender; the name is what follows.
+  text = text.replace(/(?:मेरे साथ|mere saath|with me)\s+(.*?)\s*(?:जिनका|जिसका|जिनकी|जिसकी|jinka|jiska|jinki|jiski|whose)\s+(?:नाम|naam|name)\s*/i, (_m, rel: string) => {
+    const r = parseRules(rel, lang, "name").relations?.[0];
+    return `, ${r ? (r.gender === "F" ? "महिला" : "पुरुष") : ""} `;
+  });
   const pieces = text.split(/\s*[,;।]\s*|\s+(?:aur|और|and|ਅਤੇ|ਤੇ|आणि|ও|மற்றும்|మరియు|ಮತ್ತು|અને)\s+/i).map((x) => x.trim()).filter(Boolean);
   const people: Partial<Passenger>[] = [];
   for (const piece of pieces) {
