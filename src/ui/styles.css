@@ -1254,3 +1254,14 @@ html, body { overflow-x: clip; }
 /* suggested replies sit outside the phone: a real caller never sees them */
 .device-col .suggest { max-width: 380px; margin: 14px 0 0; justify-content: center; }
 .device-col .suggest > span { width: 100%; text-align: center; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); }
+.via-pick { max-width: 1040px; }
+.via-pick .twoways { margin-top: 8px; text-align: left; }
+.via-seg button svg { flex: none; }
+.via-seg button.on svg { color: #fff; }
+.via-seg button:not(.on):nth-child(2) svg { color: #25d366; }
+.via-pick .tw-stage { height: 330px; }
+.via-pick .tw .fphone, .via-pick .tw .wamini { transform: scale(1.05); }
+.via-pick .tw-text { padding: 20px 28px 24px; }
+.via-pick .tw-stage { height: 390px; }
+.via-pick .tw .fphone { transform: scale(1.0); }
+.via-pick .tw .wamini { transform: scale(0.9); }

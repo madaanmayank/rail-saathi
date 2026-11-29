@@ -8,7 +8,9 @@ import { hhmm, type Option } from "@/engine/rail";
 import { LANGS, type Lang } from "@/lang/languages";
 import { ui } from "@/lang/ui";
 import { SCENARIOS, useScenario, type Act, type Scenario } from "./Scenario";
-import { Intro, Stepper, type Stage } from "./Walk";
+import { Intro, Stepper, TwoWays, type Stage } from "./Walk";
+import { BsWhatsapp } from "react-icons/bs";
+import { IoCall } from "react-icons/io5";
 import { setNoise } from "@/voice/speech";
 import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import Desk, { FeaturePanel } from "./Desk";
@@ -115,8 +117,8 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && (
         <div className="via-bar">
           <div className="via-seg" role="tablist" aria-label="How to try it">
-            <button role="tab" aria-selected={via === "call"} className={via === "call" ? "on" : ""} onClick={() => pickVia("call")}><PhoneIcon size={16} /> Phone call</button>
-            <button role="tab" aria-selected={via === "wa"} className={via === "wa" ? "on" : ""} onClick={() => pickVia("wa")}><span aria-hidden>💬</span> WhatsApp</button>
+            <button role="tab" aria-selected={via === "call"} className={via === "call" ? "on" : ""} onClick={() => pickVia("call")}><IoCall size={17} /> Phone call</button>
+            <button role="tab" aria-selected={via === "wa"} className={via === "wa" ? "on" : ""} onClick={() => pickVia("wa")}><BsWhatsapp size={16} /> WhatsApp</button>
           </div>
         </div>
       )}
@@ -124,11 +126,8 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && !via && (
         <motion.div className="via-pick" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <h2>How do you want to try it?</h2>
-          <p>Same assistant, same languages. Pick one, and switch any time from the tabs above.</p>
-          <div className="via-cards">
-            <button onClick={() => pickVia("call")}><span className="ic" aria-hidden>📞</span><b>Phone call</b><em>Talk to it like calling a helpline. Works on any phone, even a keypad phone.</em></button>
-            <button onClick={() => pickVia("wa")}><span className="ic wa" aria-hidden>💬</span><b>WhatsApp</b><em>Send a voice note or a message. It answers one step at a time, with the ticket in the chat.</em></button>
-          </div>
+          <p>Pick one. You can switch any time from the tabs above.</p>
+          <TwoWays onPick={pickVia} />
         </motion.div>
       )}
 

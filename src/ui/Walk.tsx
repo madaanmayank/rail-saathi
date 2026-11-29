@@ -352,7 +352,7 @@ function WaMini() {
     </div>
   );
 }
-function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
+export function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
   return (
     <div className="twoways">
       <div className="tw call">
