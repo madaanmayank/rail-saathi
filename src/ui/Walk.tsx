@@ -317,13 +317,13 @@ function WaMini() {
 function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
   return (
     <div className="twoways">
-      <div className="tw">
-        <FeaturePhone />
+      <div className="tw call">
+        <div className="tw-stage"><FeaturePhone /></div>
         <div className="tw-text"><b>A phone call</b><span>Any phone, even a ₹1,000 keypad phone. Speak, and it books. UPI 123PAY for payment.</span>
           <button className="btn-primary" onClick={() => onPick("call")}>Try the call</button></div>
       </div>
-      <div className="tw">
-        <WaMini />
+      <div className="tw wa">
+        <div className="tw-stage"><WaMini /></div>
         <div className="tw-text"><b>WhatsApp</b><span>Voice notes or text, one step at a time. The ticket arrives in the same chat.</span>
           <button className="btn-primary wa" onClick={() => onPick("wa")}>Try WhatsApp</button></div>
       </div>

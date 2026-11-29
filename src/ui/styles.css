@@ -1088,3 +1088,60 @@ html, body { overflow-x: clip; }
 .cover-group h4 { margin: 9px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); text-align: right; }
 .cover-group .cover-list { justify-content: flex-start; }
 @media (max-width: 640px) { .cover-group { grid-template-columns: 1fr; gap: 6px; } .cover-group h4 { text-align: left; } }
+
+/* ===== Premium, airy pass: more room, softer depth, quiet colour ===== */
+:root { --soft-shadow: 0 1px 2px rgba(16, 18, 27, 0.04), 0 12px 32px -12px rgba(16, 18, 27, 0.14); --lift-shadow: 0 2px 4px rgba(16, 18, 27, 0.05), 0 24px 48px -18px rgba(16, 18, 27, 0.24); }
+
+/* two ways in: a tinted stage for each device, generous padding, text underneath */
+.twoways { gap: 32px; max-width: 1040px; margin-top: 40px; }
+.tw { flex-direction: column; align-items: stretch; gap: 0; padding: 0; border: 0; border-radius: 30px; overflow: hidden; background: var(--surface); box-shadow: var(--soft-shadow); transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.tw:hover { transform: translateY(-3px); box-shadow: var(--lift-shadow); }
+.tw-stage { display: grid; place-items: center; padding: 44px 24px 40px; min-height: 330px; }
+.tw.call .tw-stage { background: radial-gradient(120% 90% at 50% 0%, #eef0fb 0%, #e3e7f6 60%, #dfe3f3 100%); }
+.tw.wa .tw-stage { background: radial-gradient(120% 90% at 50% 0%, #effaf1 0%, #def3e3 60%, #d6efdc 100%); }
+.tw .fphone { transform: scale(1.32); transform-origin: center; }
+.tw .wamini { transform: scale(1.32); transform-origin: center; box-shadow: 0 20px 40px -20px rgba(7, 94, 84, 0.35); border: 0; }
+.tw-text { padding: 26px 30px 30px; gap: 10px; }
+.tw-text b { font-size: 21px; letter-spacing: -0.015em; }
+.tw-text span { font-size: 15px; line-height: 1.55; max-width: 38ch; }
+.tw-text button { margin-top: 10px; padding: 12px 22px; }
+
+/* coverage: chips with air, no borders, soft depth */
+.cover-groups { gap: 30px; max-width: 940px; }
+.cover-group { grid-template-columns: 150px 1fr; gap: 22px; }
+.cover-group h4 { margin-top: 11px; font-weight: 600; letter-spacing: 0.08em; }
+.cover-list { gap: 10px !important; }
+.cover-list li { padding: 10px 16px !important; border: 0 !important; background: var(--surface) !important; box-shadow: var(--soft-shadow); }
+.cover-list li i.live { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+.cover-count { font-size: 15px; color: var(--ink-3); margin: 0 0 8px; }
+.cover-count b { color: var(--ink); font-size: 17px; }
+
+/* chooser: bigger, calmer cards with tinted icon tiles */
+.via-pick { max-width: 860px; margin: 28px auto 72px; }
+.via-pick h2 { font-size: clamp(30px, 4vw, 40px); letter-spacing: -0.03em; margin-bottom: 10px; }
+.via-pick > p { font-size: 16px; margin-bottom: 36px; }
+.via-cards { gap: 24px; }
+.via-cards button { border: 0; border-radius: 26px; padding: 34px 32px; gap: 12px; box-shadow: var(--soft-shadow); }
+.via-cards button:hover { transform: translateY(-3px); box-shadow: var(--lift-shadow); }
+.via-cards .ic { width: 60px; height: 60px; border-radius: 18px; font-size: 28px; background: linear-gradient(160deg, #eef0fb, #dfe3f3); }
+.via-cards .ic.wa { background: linear-gradient(160deg, #effaf1, #d6efdc); }
+.via-cards b { font-size: 21px; letter-spacing: -0.015em; }
+.via-cards em { font-size: 15px; line-height: 1.55; }
+
+/* the call / WhatsApp switch: a glassy pill */
+.via-bar { margin: 4px 0 28px; }
+.via-seg { background: rgba(255, 255, 255, 0.75); backdrop-filter: blur(14px); border: 0; box-shadow: var(--soft-shadow); padding: 5px; }
+.via-seg button { padding: 11px 26px; }
+
+/* try pages: more breathing room */
+.stage-head { margin-bottom: 30px; }
+.reg-row { margin-bottom: 26px; }
+.try-grid { gap: 36px; }
+.wa-phone { border: 0; box-shadow: var(--lift-shadow); }
+.suggest { gap: 7px; margin-top: 12px; }
+.suggest button { border: 0; box-shadow: 0 1px 2px rgba(16, 18, 27, 0.06), 0 4px 12px -6px rgba(16, 18, 27, 0.2); padding: 7px 13px; }
+.tw-stage { height: 450px; min-height: 0; padding: 0; overflow: hidden; }
+.tw .fphone, .tw .wamini { transform: scale(1.22); }
+.twoways { align-items: stretch; }
+.tw-text { flex: 1; }
+.tw-text button { margin-top: auto; }
