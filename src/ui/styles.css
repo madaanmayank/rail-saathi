@@ -1250,3 +1250,7 @@ html, body { overflow-x: clip; }
 .wa-phone .wa-x { width: 32px; height: 32px; padding: 0; border-radius: 50%; display: grid; place-items: center; margin: 0; background: rgba(255, 255, 255, 0.16); }
 .tw-text .tw-badge { color: #3a4fd1; max-width: none; }
 .tw-text .tw-badge.wapp { color: #128c4a; }
+
+/* suggested replies sit outside the phone: a real caller never sees them */
+.device-col .suggest { max-width: 380px; margin: 14px 0 0; justify-content: center; }
+.device-col .suggest > span { width: 100%; text-align: center; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); }

@@ -87,7 +87,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const sugg = c.session && c.active && !sc.running && !c.busy ? suggestions(c.session) : [];
   const cue = sugg.length ? (
     <div className="suggest" aria-label="You could say">
-      <span>{c.micError ? "Mic is off here: tap an answer, or type" : "Tap to answer"}</span>
+      <span>Prototype help · ideas for what to say, tap to say it</span>
       {sugg.map((x) => <button key={x.text} onClick={() => void (x.digits ? c.sendDigits(x.text) : c.sendText(x.text))}>{x.digits ? `${x.text} (the SMS code)` : x.text}</button>)}
     </div>
   ) : null;
@@ -103,7 +103,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       </div>
     </div>
   );
-  const phone = <IPhone><CallApp c={c} scenario={sel} onStart={callMe} hint={stage === "try"} chips={cue} /></IPhone>;
+  const phone = <IPhone><CallApp c={c} scenario={sel} onStart={callMe} hint={stage === "try"} /></IPhone>;
 
   return (
     <main className="exp2">
@@ -150,6 +150,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
           <div className={`try-grid ${showDesk ? "" : "solo"}`}>
             <section className="device-col">
               {phone}
+              {cue}
               {!c.session && <p className="fresh">{hasTicket ? <>You already have a record here. <button onClick={startFresh}>Start fresh</button> · </> : null}Prefer to watch? <button onClick={watch}>Play a demo</button> (the app and the caller, two voices)</p>}
             </section>
             <AnimatePresence>
@@ -221,6 +222,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
             </aside>
             <section className="device-col">
               {phone}
+              {cue}
             </section>
             <AnimatePresence>
               {showDesk && (
@@ -262,7 +264,7 @@ function IPhone({ children }: { children: React.ReactNode }) {
 }
 
 // ---------------- the call app ----------------
-function CallApp({ c, scenario, onStart, hint, chips }: { c: Conversation; scenario: Scenario; onStart: () => void; hint?: boolean; chips?: React.ReactNode }) {
+function CallApp({ c, scenario, onStart, hint }: { c: Conversation; scenario: Scenario; onStart: () => void; hint?: boolean }) {
   const s = c.session;
   const lang: Lang = s?.lang ?? "hi";
   const T = ui(lang);
@@ -339,8 +341,7 @@ function CallApp({ c, scenario, onStart, hint, chips }: { c: Conversation; scena
           </div>
         </div>
       )}
-      {inCall && !keys && chips}
-      {c.micError && inCall && !keys && !chips && <div className="mic-off">{T.micOff}</div>}
+      {c.micError && inCall && !keys && <div className="mic-off">{T.micOff}</div>}
       {typing && inCall && <TypeLine placeholder={T.typeHere} send={T.send} onSend={(t) => c.sendText(t)} onClose={() => setTyping(false)} />}
 
       <footer className="call-controls">
