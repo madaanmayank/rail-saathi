@@ -1,5 +1,6 @@
 // The booking window: the form an agent would fill, filling itself as the caller talks.
 // English throughout (this side is for the viewer); the phone stays in the caller's language.
+import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Conversation } from "./useConversation";
 import { classLabel, dateLabel, placeLabel, seatColour, type Session, type Step } from "@/dialog/engine";
@@ -21,12 +22,15 @@ const fade = { initial: { opacity: 0, y: 4 }, animate: { opacity: 1, y: 0 }, tra
 
 function Field({ label, value, live }: { label: string; value?: string | number | null; live?: boolean }) {
   return (
-    <div className={`field ${value ? "set" : ""} ${live && !value ? "live" : ""}`}>
+    // Re-mounts when the value changes, so a field that was just heard flashes once.
+    <motion.div key={value ? `v-${value}` : "empty"} className={`field ${value ? "set" : ""} ${live && !value ? "live" : ""}`}
+      initial={value ? { boxShadow: "0 0 0 3px rgba(31, 157, 85, 0.55)", scale: 1.04 } : false}
+      animate={{ boxShadow: "0 0 0 0px rgba(31, 157, 85, 0)", scale: 1 }} transition={{ duration: 0.9, ease: "easeOut" }}>
       <span>{label}</span>
       <AnimatePresence mode="popLayout">
         {value ? <motion.b key={String(value)} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }}>{value}</motion.b> : <i>{live ? "listening…" : "—"}</i>}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }
 
@@ -72,6 +76,22 @@ export default function Desk({ c }: { c: Conversation }) {
   const ended = s && ["ended", "handoff"].includes(s.step);
   const state = (i: number) => (!s ? "todo" : i === 0 ? (idStep ? "now" : idDone ? "done" : "todo") : i < now || (i === 5 && s.booking) ? "done" : i === now && !ended ? "now" : i === now ? "done" : "todo");
 
+  // Keep the step being filled in view: as the call moves on (trip, trains, passengers, payment), the panel scrolls to it.
+  const body = useRef<HTMLDivElement>(null);
+  const filled = s ? [s.slots.from, s.slots.to, s.slots.date, s.slots.pax, s.slots.cls, s.options?.length, s.passengers.length, s.booking?.pnr].join("|") : "";
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const t = window.setTimeout(() => {
+      const secs = el.querySelectorAll<HTMLElement>(".sec.now, .sec.done");
+      const target = el.querySelector<HTMLElement>(".sec.now") ?? secs[secs.length - 1];
+      if (!target) return;
+      const top = target.offsetTop - 12; // .desk-body is position: relative
+      el.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [now, filled]);
+
   return (
     <div className="desk">
       <div className="desk-proto" role="note">
@@ -90,7 +110,7 @@ export default function Desk({ c }: { c: Conversation }) {
           </motion.div>
         </AnimatePresence>
       )}
-      <div className="desk-body">
+      <div className="desk-body" ref={body}>
         {!s && (
           <div className="desk-empty">
             <b>No forms. The caller just talks.</b>
