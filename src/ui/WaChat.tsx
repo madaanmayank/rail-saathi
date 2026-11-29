@@ -8,7 +8,9 @@ import { listen, speak, stopListening, stopSpeaking } from "@/voice/speech";
 import { classLabel, dateLabel, placeLabel } from "@/dialog/engine";
 import { hhmm } from "@/engine/rail";
 import { resetNumber } from "@/store/profiles";
-import { Mic, Play, Send } from "./icons";
+import { BsWhatsapp, BsCheck2All, BsEmojiSmile, BsPaperclip, BsCamera, BsThreeDotsVertical, BsPlayFill, BsPauseFill, BsVolumeUpFill, BsVolumeMuteFill } from "react-icons/bs";
+import { IoCall, IoVideocam, IoArrowBack, IoSend } from "react-icons/io5";
+import { MdVerified, MdMic } from "react-icons/md";
 import type { Lang } from "@/lang/languages";
 import { suggestions } from "./suggest";
 
@@ -23,6 +25,9 @@ const STARTERS: Record<"hi" | "en", { hello: string; examples: string[] }> = {
 };
 
 const GREETING = /^(hi+|hello|hey|hlo|namaste|namaskar|नमस्ते|नमस्कार|हेलो|हैलो|हाय|राम राम|ram ram|pranam|प्रणाम|সত্|নমস্কার|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|सत श्री अकाल|sat sri akal|வணக்கம்)[\s!.,।]*$/i;
+
+const WAVE = [5, 9, 14, 8, 12, 17, 10, 6, 13, 16, 9, 7, 12, 15, 8, 5, 10, 13, 7, 4, 9, 12];
+const clock = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: false });
 
 function secs(text: string) { return Math.max(2, Math.min(29, Math.round(text.length / 14))); }
 
@@ -121,9 +126,11 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
     <div className="wa-stage">
       <div className="wa-phone">
         <div className="wa-head">
-          <span className="wa-ava" aria-hidden>🚆</span>
-          <div><b>Rail Saathi</b><small>{c.busy ? (lang === "en" ? "recording a voice note…" : "वॉइस नोट रिकॉर्ड कर रही है…") : "WhatsApp · +91 98111 22334"}</small></div>
-          <button className="wa-x" onClick={() => setVoiceOn((x) => !x)} aria-pressed={voiceOn}>{voiceOn ? "Auto-play on" : "Auto-play off"}</button>
+          <IoArrowBack size={20} />
+          <span className="wa-ava" aria-hidden><BsWhatsapp size={18} /></span>
+          <div><b>Rail Saathi <MdVerified size={14} className="wa-vf" /></b><small>{c.busy ? (lang === "en" ? "recording a voice note…" : "वॉइस नोट रिकॉर्ड कर रही है…") : "online"}</small></div>
+          <button className="wa-x" onClick={() => setVoiceOn((x) => !x)} aria-pressed={voiceOn} title={voiceOn ? "Auto-play on: each reply plays by itself" : "Auto-play off"} aria-label="Auto-play replies">{voiceOn ? <BsVolumeUpFill size={16} /> : <BsVolumeMuteFill size={16} />}</button>
+          <IoVideocam size={20} /><IoCall size={18} /><BsThreeDotsVertical size={16} />
         </div>
         <div className="wa" ref={ref}>
           <div className="wa-day">{lang === "en" ? "Messages are simulated. Nothing is sent." : "यह संदेश नकली हैं, कुछ भेजा नहीं जाता।"}</div>
@@ -132,12 +139,15 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
             <motion.div key={m.id} className={`wa-msg ${m.who === "user" ? "me" : ""}`} {...pop}>
               {m.voice ? (
                 <>
-                  <button className={`wa-note ${playing === m.id ? "on" : ""}`} onClick={() => play(m.id, m.text)} aria-label="Play voice note">
-                    <Play size={13} /><span className="bars" /><em>0:{String(secs(m.text)).padStart(2, "0")}</em>
+                  <button className={`wa-note ${playing === m.id ? "on" : ""} ${m.who === "user" ? "mine" : ""}`} onClick={() => play(m.id, m.text)} aria-label="Play voice note">
+                    <span className="wa-pl">{playing === m.id ? <BsPauseFill size={16} /> : <BsPlayFill size={16} />}</span>
+                    <span className="wa-wv">{WAVE.map((h, i) => <i key={i} style={{ height: h }} />)}</span>
+                    <em>0:{String(secs(m.text)).padStart(2, "0")}</em>
                   </button>
                   <div className="wa-tx">{m.text}</div>
                 </>
               ) : m.text}
+              <span className="wa-time">{clock} {m.who === "user" && <BsCheck2All size={14} className="wa-ticks" />}</span>
             </motion.div>
           ))}
           {s?.step === "id_otp" && s.sms && (
@@ -169,10 +179,10 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
         </div>
         {chips.length > 0 && <div className="wa-chips">{chips.map((x) => <button key={x} onClick={() => void send(x, false)}>{x}</button>)}</div>}
         <form className="wa-input" onSubmit={(e) => { e.preventDefault(); const t = v; setV(""); void send(t, false); }}>
-          <input value={rec ? heard || (lang === "en" ? "Listening… tap the mic to stop" : "सुन रही हूँ… रोकने के लिए माइक दबाएँ") : v} onChange={(e) => setV(e.target.value)} disabled={rec}
-            placeholder={lang === "en" ? "Message, or tap the mic for a voice note" : "लिखिए, या वॉइस नोट के लिए माइक दबाइए"} aria-label="WhatsApp message" />
-          {v.trim() ? <button type="submit" aria-label="Send"><Send size={16} /></button>
-            : <button type="button" className={rec ? "rec" : ""} onClick={record} aria-label={rec ? "Stop recording" : "Record a voice note"}><Mic size={16} /></button>}
+          <div className="wa-pill"><span className="wa-in-ic"><BsEmojiSmile size={20} /></span><input value={rec ? heard || (lang === "en" ? "Listening… tap the mic to stop" : "सुन रही हूँ… रोकने के लिए माइक दबाएँ") : v} onChange={(e) => setV(e.target.value)} disabled={rec}
+            placeholder={lang === "en" ? "Message, or tap the mic for a voice note" : "लिखिए, या वॉइस नोट के लिए माइक दबाइए"} aria-label="WhatsApp message" /><span className="wa-in-ic"><BsPaperclip size={19} /><BsCamera size={19} /></span></div>
+          {v.trim() ? <button type="submit" aria-label="Send"><IoSend size={18} /></button>
+            : <button type="button" className={rec ? "rec" : ""} onClick={record} aria-label={rec ? "Stop recording" : "Record a voice note"}><MdMic size={22} /></button>}
         </form>
       </div>
       <aside className="wa-side">

@@ -1045,7 +1045,7 @@ html, body { overflow-x: clip; }
 .tw-text b { font-size: 19px; }
 .tw-text span { color: var(--ink-3); font-size: 14px; line-height: 1.45; }
 .tw-text button { align-self: flex-start; margin-top: 6px; }
-.btn-primary.wa { background: #00a884; }
+.btn-wapp { background: #00a884; }
 .fphone { flex: none; width: 118px; padding: 10px 10px 12px; border-radius: 26px 26px 30px 30px; background: linear-gradient(#2b2f38, #1c1f25); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 18px 30px -18px rgba(0,0,0,0.6); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .fp-ear { width: 30px; height: 4px; border-radius: 4px; background: #444a55; }
 .fp-screen { width: 100%; height: 104px; border-radius: 6px; background: #b8d6c0; color: #18301f; padding: 6px; display: flex; flex-direction: column; gap: 2px; font-size: 8.5px; line-height: 1.25; overflow: hidden; }
@@ -1098,7 +1098,7 @@ html, body { overflow-x: clip; }
 .tw:hover { transform: translateY(-3px); box-shadow: var(--lift-shadow); }
 .tw-stage { display: grid; place-items: center; padding: 44px 24px 40px; min-height: 330px; }
 .tw.call .tw-stage { background: radial-gradient(120% 90% at 50% 0%, #eef0fb 0%, #e3e7f6 60%, #dfe3f3 100%); }
-.tw.wa .tw-stage { background: radial-gradient(120% 90% at 50% 0%, #effaf1 0%, #def3e3 60%, #d6efdc 100%); }
+.tw.wapp .tw-stage { background: radial-gradient(120% 90% at 50% 0%, #effaf1 0%, #def3e3 60%, #d6efdc 100%); }
 .tw .fphone { transform: scale(1.32); transform-origin: center; }
 .tw .wamini { transform: scale(1.32); transform-origin: center; box-shadow: 0 20px 40px -20px rgba(7, 94, 84, 0.35); border: 0; }
 .tw-text { padding: 26px 30px 30px; gap: 10px; }
@@ -1154,3 +1154,99 @@ html, body { overflow-x: clip; }
 .desk-proto p { margin: 0; font-size: 14px; line-height: 1.5; color: #5c4400; }
 .desk-proto b { color: #3d2d00; }
 .proto-tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; background: #3d2d00; color: #ffe9a8; border-radius: 999px; padding: 5px 10px; margin-top: 1px; }
+
+/* ===== second fold: call or WhatsApp ===== */
+.ways-sub { margin: 14px 0 0; color: var(--ink-3); font-size: 18px; max-width: 560px; }
+.tw-badge { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: #e4e7fa; color: #3a4fd1; margin-bottom: 4px; }
+.tw-badge.wapp { background: #d9f6e3; color: #128c4a; }
+.tw-text .btn-primary { gap: 9px; }
+.btn-wapp { background: #25d366; color: #05381f; font-weight: 600; }
+.fp-screen small { display: flex; align-items: center; gap: 3px; }
+
+/* a WhatsApp chat that looks like WhatsApp */
+.wamini { width: 190px; border: 0; background: #ece5dd; border-radius: 22px; font-size: 9.5px; display: flex; flex-direction: column; box-shadow: 0 24px 44px -22px rgba(7, 94, 84, 0.55); }
+.wm-head { background: #008069; color: #fff; padding: 8px 8px 8px 6px; gap: 6px; }
+.wm-ava { width: 20px; height: 20px; border-radius: 50%; background: #25d366; display: grid; place-items: center; flex: none; }
+.wm-who { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
+.wm-who b { font-size: 10px; display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.wm-who small { font-size: 8px; opacity: 0.85; margin: 0; }
+.wm-vf { color: #9be3c0; }
+.wm-body { padding: 8px 7px 6px; gap: 5px; background-color: #ece5dd; background-image: radial-gradient(rgba(0, 0, 0, 0.045) 1px, transparent 1.2px); background-size: 9px 9px; }
+.wm-day { align-self: center; background: #fff; color: #667781; font-size: 7.5px; letter-spacing: 0.06em; padding: 2px 8px; border-radius: 6px; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08); }
+.wb { align-self: flex-start; background: #fff; border-radius: 0 9px 9px 9px; padding: 5px 6px 3px; max-width: 92%; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1); position: relative; }
+.wb.me { align-self: flex-end; background: #d9fdd3; border-radius: 9px 0 9px 9px; }
+.wb-note { display: flex; align-items: center; gap: 5px; }
+.wb-play { width: 18px; height: 18px; border-radius: 50%; background: #8696a0; color: #fff; display: grid; place-items: center; flex: none; }
+.wb.me .wb-play { background: #25d366; }
+.wb-wave { display: flex; align-items: center; gap: 1.5px; height: 18px; flex: 1; }
+.wb-wave i { width: 1.5px; border-radius: 2px; background: #9aa6ad; }
+.wb.me .wb-wave i { background: #5fa77a; }
+.wb-dur { font-size: 7.5px; color: #667781; }
+.wb-tx { margin: 3px 0 0; font-size: 9px; line-height: 1.3; color: #1f2c34; font-family: 'Noto Sans Devanagari', 'Inter', Arial, sans-serif; }
+.wb-meta { display: flex; justify-content: flex-end; align-items: center; gap: 2px; font-size: 7px; color: #667781; margin-top: 1px; }
+.wb-ticks { color: #53bdeb; }
+.wm-chips { gap: 4px; justify-content: flex-start; }
+.wm-chips span { background: #fff; color: #128c4a; border-radius: 999px; padding: 3px 8px; font-size: 8.5px; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1); }
+.wm-input { display: flex; align-items: center; gap: 5px; padding: 6px; background: #ece5dd; }
+.wm-field { flex: 1; display: flex; align-items: center; gap: 5px; background: #fff; border-radius: 999px; padding: 6px 8px; color: #8696a0; font-size: 8.5px; }
+.wm-field i { flex: 1; font-style: normal; }
+.wm-mic { width: 26px; height: 26px; border-radius: 50%; background: #00a884; color: #fff; display: grid; place-items: center; }
+
+/* use cases as a journey */
+.cover-sec .wsec-core { max-width: 1100px; }
+.jr { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; width: 100%; margin: 28px 0 8px; }
+.jr::before { content: ""; position: absolute; left: 10%; right: 10%; top: 39px; height: 2px; background: linear-gradient(90deg, #d5d8e8 0 100%); z-index: 0; }
+.jr-node { position: relative; z-index: 1; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 4px 6px; cursor: pointer; color: var(--ink-3); }
+.jr-ic { width: 78px; height: 78px; border-radius: 26px; display: grid; place-items: center; background: #fff; color: #6a6f87; box-shadow: var(--soft-shadow); transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease; }
+.jr-node:hover .jr-ic { transform: translateY(-2px); }
+.jr-node.on .jr-ic { background: var(--ink); color: #fff; box-shadow: var(--lift-shadow); transform: translateY(-3px); }
+.jr-node.past .jr-ic { color: var(--accent); }
+.jr-node b { font-size: 16px; color: var(--ink); font-weight: 600; letter-spacing: -0.01em; }
+.jr-node small { font-size: 12.5px; }
+.jr-panel { list-style: none; margin: 26px 0 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; text-align: left; }
+.jr-panel li { display: flex; gap: 14px; align-items: flex-start; background: var(--surface); border-radius: 20px; padding: 18px 20px; box-shadow: var(--soft-shadow); }
+.jr-panel li i { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+.jr-panel li i.next { background: #c3c6d4; box-shadow: 0 0 0 4px #eceef5; }
+.jr-panel li b { display: block; font-size: 16px; font-weight: 600; }
+.jr-panel li span { display: block; margin-top: 3px; font-size: 14px; color: var(--ink-3); line-height: 1.45; }
+.jr-panel li em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--ink-3); border: 1px dashed #c9cbd8; border-radius: 999px; padding: 2px 8px; }
+@media (max-width: 760px) { .jr { grid-template-columns: repeat(5, minmax(76px, 1fr)); overflow-x: auto; padding-bottom: 6px; } .jr::before { display: none; } .jr-ic { width: 60px; height: 60px; border-radius: 20px; } .jr-node b { font-size: 13px; } .jr-node small { display: none; } .jr-panel { grid-template-columns: 1fr; } }
+
+/* the real chat window, closer to WhatsApp */
+.wa-phone { background: #ece5dd; }
+.wa-phone .wa-head { background: #008069; padding: 12px 14px; gap: 12px; }
+.wa-phone .wa-head b { display: flex; align-items: center; gap: 5px; }
+.wa-vf { color: #a6e8c8; }
+.wa-phone .wa-ava { width: 38px; height: 38px; background: #25d366; color: #fff; }
+.wa-phone .wa-x { margin-left: auto; margin-right: 4px; }
+.wa-phone .wa { background-color: #ece5dd; background-image: radial-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 1.3px); background-size: 14px 14px; padding: 12px; gap: 6px; }
+.wa-phone .wa-day { background: #fff; color: #667781; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08); border-radius: 8px; }
+.wa-phone .wa-msg { position: relative; padding: 7px 10px 18px; border-radius: 0 12px 12px 12px; max-width: 82%; min-width: 120px; }
+.wa-phone .wa-msg.me { border-radius: 12px 0 12px 12px; background: #d9fdd3; }
+.wa-note { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 2px 0 4px; width: 100%; min-width: 210px; cursor: pointer; color: #667781; }
+.wa-pl { width: 34px; height: 34px; flex: none; border-radius: 50%; background: #8696a0; color: #fff; display: grid; place-items: center; }
+.wa-note.mine .wa-pl { background: #25d366; }
+.wa-wv { display: flex; align-items: center; gap: 2px; height: 26px; flex: 1; }
+.wa-wv i { width: 2.5px; border-radius: 2px; background: #a2adb4; }
+.wa-note.mine .wa-wv i { background: #66b987; }
+.wa-note.on .wa-wv i { animation: wa-bar 0.9s ease-in-out infinite alternate; }
+.wa-note.on .wa-wv i:nth-child(odd) { animation-delay: 0.18s; }
+@keyframes wa-bar { to { transform: scaleY(0.45); } }
+@media (prefers-reduced-motion: reduce) { .wa-note.on .wa-wv i { animation: none; } }
+.wa-note em { font-style: normal; font-size: 11.5px; color: #667781; }
+.wa-time { position: absolute; right: 9px; bottom: 3px; display: flex; align-items: center; gap: 3px; font-size: 11px; color: #667781; }
+.wa-ticks { color: #53bdeb; }
+.wa-phone .wa-chips { background: #ece5dd; padding: 4px 10px 8px; gap: 7px; }
+.wa-phone .wa-chips button { color: #128c4a; font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
+.wa-phone .wa-input { background: #ece5dd; padding: 6px 8px 12px; gap: 6px; align-items: center; }
+.wa-phone .wa-input input { background: #fff; border-radius: 999px; padding: 11px 14px; font-size: 14.5px; }
+.wa-in-ic { display: flex; gap: 12px; color: #667781; align-items: center; margin: 0 2px; }
+.wa-input button { background: #00a884; }
+.wa-input button.rec { background: #e5484d; }
+.wa-pill { flex: 1; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 999px; padding: 0 14px 0 12px; min-width: 0; }
+.wa-phone .wa-pill input { background: transparent; border-radius: 0; padding: 11px 0; flex: 1; border: 0; outline: 0; min-width: 0; }
+.wa-phone .wa-head > div { flex: 1; min-width: 0; }
+.wa-phone .wa-head b { white-space: nowrap; }
+.wa-phone .wa-x { width: 32px; height: 32px; padding: 0; border-radius: 50%; display: grid; place-items: center; margin: 0; background: rgba(255, 255, 255, 0.16); }
+.tw-text .tw-badge { color: #3a4fd1; max-width: none; }
+.tw-text .tw-badge.wapp { color: #128c4a; }
