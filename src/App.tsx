@@ -4,6 +4,8 @@ import { checkHealth, getMode, onHealth, setMode, type Health, type Mode } from 
 import { isDemoClock, today } from "@/data/calendar";
 import { resetDemo } from "@/store/profiles";
 import { DATA_SOURCE } from "@/engine/rail";
+// The pitch deck. Set VITE_DECK_URL to a public link before deploying.
+const DECK_URL = (import.meta.env.VITE_DECK_URL as string | undefined) || "https://claude.ai/artifact/KoSXeZ3bzdwds776uthJBJ";
 import type { Conversation } from "@/ui/useConversation";
 
 export default function App() {
@@ -68,6 +70,7 @@ export default function App() {
             {mode !== "mock" && !health.tts && health.voiceIssue && health.voiceIssue !== "no key" ? <em>Sarvam: {health.voiceIssue}</em> : null}
           </button>
         )}
+        <a className="text-btn" href={DECK_URL} target="_blank" rel="noreferrer">Pitch deck</a>
         <button className="text-btn" onClick={() => setOpen(true)}>Under the hood</button>
       </header>
       <Experience key={key} drawer={drawer} liveLabel={liveLabel} />
