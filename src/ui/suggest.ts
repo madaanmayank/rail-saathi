@@ -1,7 +1,10 @@
 // Suggested replies under each answer: two or three things the caller could say right now, fitted to the question.
 // They show what a good answer looks like (name, age and gender together; a whole trip in one sentence), and a tap sends it.
-import type { Session } from "@/dialog/engine";
-import { fillDates } from "@/data/calendar";
+import { useEffect, useRef, useState } from "react";
+import { contextLine, expecting, type Session } from "@/dialog/engine";
+import { fillDates, today, iso } from "@/data/calendar";
+import { getHealth, getMode } from "@/services/mode";
+import type { Conversation } from "./useConversation";
 
 type L = "hi" | "en";
 const S: Record<string, Record<L, string[]>> = {
@@ -39,6 +42,7 @@ export function suggestions(s: Session | null): Suggestion[] {
     case "greet": case "returning_q": case "resume_q":
       return s.step === "greet" && !s.profile.name ? say("start") : [...S.yesno[l], ...S.after[l].slice(0, 1)].map((text) => ({ text }));
     case "collect": case "change":
+      if (s.task === "service" && !sl.to && !sl.from) return say("after");
       return !sl.to && !sl.from ? say("start") : !sl.to ? say("to") : !sl.from ? say("from") : !sl.date ? say("date") : say("pax");
     case "cls": return say("cls");
     case "berth": return say("berth");
@@ -58,4 +62,47 @@ export function suggestions(s: Session | null): Suggestion[] {
     case "booked": case "ended": return say("after");
     default: return [];
   }
+}
+
+// ---- Claude writes the suggestions from what the assistant just said; the fixed set above is the offline fallback ----
+// Steps where a suggestion would be wrong or pointless: the caller types a code, pays on their phone, or the call is over.
+const NONE = new Set(["id_otp", "id_pin1", "id_pin2", "pin", "paying", "digilocker_wait", "ended", "handoff", "id_aadhaar"]);
+
+function lastBotText(c: Conversation): string {
+  const out: string[] = [];
+  for (let i = c.lines.length - 1; i >= 0 && c.lines[i].who === "bot"; i--) out.unshift(c.lines[i].text);
+  return out.join(" ");
+}
+
+export function useSuggestions(c: Conversation, enabled = true): Suggestion[] {
+  const s = c.session;
+  const lastBot = lastBotText(c);
+  const key = `${s?.phone}|${s?.step}|${lastBot}`;
+  const [res, setRes] = useState<{ key: string; list: Suggestion[] | "fallback" } | null>(null);
+  const seq = useRef(0);
+  const llm = getHealth().llm && getMode() !== "mock";
+
+  useEffect(() => {
+    if (!enabled || !s || !lastBot || c.busy || NONE.has(s.step) || !llm) return;
+    const mine = ++seq.current;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
+    fetch("/api/suggest", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal: ctrl.signal,
+      body: JSON.stringify({ lang: s.lang, step: s.step, expecting: expecting(s), lastBot, context: contextLine(s), history: s.log.slice(-6), today: iso(today()) }),
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((j) => { if (mine === seq.current) setRes({ key, list: (j.suggestions as string[]).map((text) => ({ text })) }); })
+      .catch(() => { if (mine === seq.current) setRes({ key, list: "fallback" }); })
+      .finally(() => clearTimeout(timer));
+    return () => { seq.current++; clearTimeout(timer); ctrl.abort(); }; // a newer message (or leaving) makes this answer stale
+  }, [key, enabled, llm]);
+
+  if (!enabled || !s || !lastBot) return [];
+  if (NONE.has(s.step)) return s.step === "id_otp" ? suggestions(s) : [];
+  if (!llm) return suggestions(s);
+  if (res?.key === key) return res.list === "fallback" ? suggestions(s) : res.list; // an empty list means: nothing useful here
+  return []; // still asking Claude: show nothing rather than the wrong thing
 }

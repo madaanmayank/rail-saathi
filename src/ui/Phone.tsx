@@ -17,7 +17,7 @@ import Desk, { FeaturePanel } from "./Desk";
 import { YOUR_PHONE, getProfile, resetNumber } from "@/store/profiles";
 import { WhatsAppStage } from "./WaChat";
 import { fillDates } from "@/data/calendar";
-import { suggestions } from "./suggest";
+import { useSuggestions } from "./suggest";
 import type { Via } from "./Walk";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
@@ -87,7 +87,8 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const busy = !!sc.running || (!!c.session && c.active);
 
   // What the caller could say right now, under every answer: a tap says it.
-  const sugg = c.session && c.active && !sc.running && !c.busy ? suggestions(c.session) : [];
+  const claudeSugg = useSuggestions(c, !sc.running);
+  const sugg = c.session && c.active && !sc.running && !c.busy ? claudeSugg : [];
   const cue = sugg.length ? (
     <div className="suggest" aria-label="You could say">
       <span>Prototype help · ideas for what to say, tap to say it</span>

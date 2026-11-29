@@ -104,6 +104,7 @@ Hindi, Bhojpuri, English and Hinglish, Bengali, Marathi, Tamil, Telugu, Kannada,
 - `src/dialog/engine.ts` the conversation engine: steps, routing, route check, decisions, cancellation, return and outbound calls, customer record.
 - `src/engine/rail.ts` train search, simulated seats, fares, ranking, alternates, Tatkal.
 - `src/nlu/rules.ts` offline understanding; `api/nlu.js` Claude understanding; `api/speak.js` the conversation model that phrases each reply.
+- `api/suggest.js` Claude writes the tappable suggested replies from what the assistant just said (an empty list means none are shown); `src/ui/suggest.ts` holds the offline fallback.
 - `src/voice/` browser speech, and the streaming voice line (`live.ts`) with `server/relay.mjs`.
 - `src/ui/` the walkthrough (`Walk.tsx`), the call screen, the booking window and customer record, and the demo cases.
 - `src/store/profiles.ts` callers and their records, kept in the browser's localStorage.

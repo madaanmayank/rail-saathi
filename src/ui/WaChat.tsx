@@ -12,7 +12,7 @@ import { BsWhatsapp, BsCheck2All, BsEmojiSmile, BsPaperclip, BsCamera, BsThreeDo
 import { IoCall, IoVideocam, IoArrowBack, IoSend } from "react-icons/io5";
 import { MdVerified, MdMic } from "react-icons/md";
 import type { Lang } from "@/lang/languages";
-import { suggestions } from "./suggest";
+import { useSuggestions } from "./suggest";
 
 // A number of its own, so a WhatsApp booking never mixes with the phone call demo.
 export const WA_PHONE = "98111 22334";
@@ -133,7 +133,8 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   const st = STARTERS[lang];
   const b = s?.step === "booked" || s?.step === "return_q" ? s.booking : undefined;
   // Suggested replies under every answer: what a good answer looks like here, one tap to send. (Payment and the OTP have their own cards.)
-  const chips = !s || !items.length || booting ? [] : c.busy || s.step === "id_otp" || s.step === "paying" ? [] : suggestions(s).map((x) => x.text);
+  const suggested = useSuggestions(c);
+  const chips = !s || !items.length || booting || c.busy || s.step === "id_otp" || s.step === "paying" ? [] : suggested.map((x) => x.text);
 
   return (
     <div className="wa-stage">

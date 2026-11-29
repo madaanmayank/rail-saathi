@@ -306,7 +306,7 @@ function join(...turns: Turn[]): Turn {
   return { say: turns.flatMap((x) => x.say), end: turns.some((x) => x.end) };
 }
 
-function expecting(s: Session): string {
+export function expecting(s: Session): string {
   switch (s.step) {
     case "collect": return !s.slots.to ? "to" : !s.slots.from ? "from" : !s.slots.date ? "date" : "pax";
     case "confirm_place": case "options": return "choice";
@@ -1284,7 +1284,7 @@ function keypad(s: Session, d: string, channel: Channel): Turn | Promise<Turn> {
 }
 
 // One line about where the booking stands, so the model can read "wahi wali" or "pichhli train".
-function contextLine(s: Session): string {
+export function contextLine(s: Session): string {
   const parts = [describeSlots(s.slots)];
   if (s.options.length) parts.push("Trains offered: " + s.options.map((o, i) => `${i + 1}. ${o.train.name} ${hhmm(o.depMin)} Rs ${o.fare}`).join("; "));
   if (s.chosen) parts.push("Chosen: " + s.chosen.train.name);
