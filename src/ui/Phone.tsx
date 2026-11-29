@@ -77,7 +77,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
     setStage(to);
   };
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
-  const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback, opening: sel.opening }); };
+  const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback, opening: sel.opening, sample: sel.id === "first" }); };
   const watch = () => { if (sel.id === "first") { sc.stop(); c.reset(); resetNumber(yourPhone); } else prepare(sel); void sc.play(playable(sel), lang); };
   const startFresh = () => { sc.stop(); c.reset(); resetNumber(yourPhone); setSelId("first"); setStage("try"); };
   const pickRegion = (id: string) => { if (busy) return; c.reset(); setRegion(id); };
@@ -134,7 +134,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && via === "call" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><h2>Book a ticket on a call</h2><p>Tap <b>Start call</b>, then just talk.</p></div>
+            <div><h2>Try it on a call</h2><p>Book a ticket, or check, cancel, track, ask for a refund or a return. Tap <b>Start call</b>, then just talk.</p></div>
             <div className="head-actions">
               {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button>
                 : <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch a demo</button>}
@@ -386,8 +386,8 @@ function Idle({ scenario, onCall, hint }: { scenario: Scenario; onCall: () => vo
       </div>
       <div className="idle-case">
         <span>{scenario.id === "first" ? "You" : "Case"}</span>
-        <b>{scenario.title}</b>
-        <small>{scenario.callback ? "Rail Saathi calls them" : scenario.id === "first" ? "Your record is saved in this browser" : scenario.lang}</small>
+        <b>{scenario.id === "first" ? "Talk to Rail Saathi" : scenario.title}</b>
+        <small>{scenario.callback ? "Rail Saathi calls them" : scenario.id === "first" ? "Book, check, cancel or track" : scenario.lang}</small>
       </div>
       <button className={`big-call ${hint ? "pulse" : ""}`} onClick={onCall}><PhoneIcon size={22} /> {scenario.callback ? "Receive call" : "Start call"}</button>
     </div>

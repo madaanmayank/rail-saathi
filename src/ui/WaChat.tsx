@@ -82,7 +82,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
       starting.current = true;
       setFirst({ text, voice });
       resetNumber(WA_PHONE);
-      await c.begin(WA_PHONE, { lang });
+      await c.begin(WA_PHONE, { lang, sample: true });
       // "Hello" just opens the chat. Anything more ("Delhi to Patna, two of us") is also the first answer.
       if (!GREETING.test(text.trim())) await c.sendText(text, 0.9);
       starting.current = false;

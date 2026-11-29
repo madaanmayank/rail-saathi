@@ -227,13 +227,21 @@ function renderSection(i: number, s: Session, c: Conversation) {
 // For status, train location and cancel: the ticket as the record holds it, updated as the caller asks.
 function ServiceView({ s }: { s: Session }) {
   const b = s.booking ?? s.profile.bookings.find((x) => x.passengers.some((p) => !p.cancelled)) ?? s.profile.bookings[0];
-  const last = [...s.crm].reverse().find((n) => ["status", "location", "cancel", "refund", "waitlist", "delay"].includes(n.kind));
-  const label = ({ cancel: "Cancellation", location: "Train location", refund: "Refund status", waitlist: "Waitlist confirmed", delay: "Train delay alert" } as Record<string, string>)[last?.kind ?? ""] ?? "Ticket status";
+  const last = [...s.crm].reverse().find((n) => ["status", "location", "cancel", "refund", "waitlist", "delay", "complaint", "platform", "chart", "sample"].includes(n.kind));
+  const label = ({ cancel: "Cancellation", location: "Train location", refund: "Refund status", waitlist: "Waitlist confirmed", delay: "Train delay alert", complaint: "Complaint noted", platform: "Platform changed", chart: "Chart prepared", sample: "Ticket status" } as Record<string, string>)[last?.kind ?? ""] ?? "Ticket status";
+  if (last?.kind === "complaint") {
+    return (
+      <motion.section className="sec now" {...fade}>
+        <header><span className="num">✓</span><b>Complaint noted</b><span className="sec-state">Sent to Rail Madad</span></header>
+        <div className="sec-body"><div className="ticketrow"><div><span>Passed to</span><b>Rail Madad (139)</b></div><div><span>Caller was told</span><b>It is written down and sent; they can also call 139</b></div></div></div>
+      </motion.section>
+    );
+  }
   if (!b) return <div className="desk-empty"><b>No ticket on this number.</b><span>Nothing to look up.</span></div>;
   return (
     <motion.section className="sec now" {...fade}>
       <header>
-        <span className="num">✓</span><b>{label}</b><span className="sec-state">{last ? "Record updated" : "Looking up"}</span>
+        <span className="num">✓</span><b>{label}</b><span className="sec-state">{b.sample ? "Demo ticket" : last ? "Record updated" : "Looking up"}</span>
       </header>
       <div className="sec-body">
         <div className="ticketrow">

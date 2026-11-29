@@ -18,7 +18,7 @@ export type Step =
   | "greet" | "resume_q" | "returning_q" | "collect" | "confirm_place" | "pref" | "options" | "alt" | "tatkal_q"
   | "pax_saved_q" | "digilocker_q" | "digilocker_wait" | "pax_name" | "pax_age" | "pax_gender" | "readback" | "change"
   | "pin" | "paying" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard"
-  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm" | "return_q" | "route_confirm" | "move_date" | "rebook_q" | "divyang_who";
+  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm" | "return_q" | "route_confirm" | "move_date" | "rebook_q" | "divyang_who" | "cancel_who";
 
 export interface Slots { from?: string; to?: string; date?: string; pax?: number; lower?: boolean; cls?: ClassCode; berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; time?: TimeOfDay | "any"; kind?: TrainKind }
 
@@ -83,6 +83,7 @@ export interface Session {
   // What the call is about, when the screen knows it (a demo case): picks a greeting that fits instead of one line for every call.
   opening?: Opening;
   prefAsked?: boolean; // the berth / time question was asked once on this trip
+  sample?: boolean; // open demo: a caller with no ticket who asks about one gets a sample ticket to try it on
   assist?: boolean; // a traveller needs a wheelchair / help at the station
   divyang?: boolean; // the caller asked for the Divyangjan concession: we still need to know for whom
   assistSaid?: boolean;
@@ -245,6 +246,25 @@ const REGION_CITIES: Record<string, string[]> = {
   up: ["lucknow", "gorakhpur", "varanasi"],
   bengal: ["kolkata", "kolkata", "kolkata"],
 };
+// A sample ticket for the open demo: a visitor with nothing on record can still try status, cancel, refund, move and return.
+function ensureSample(s: Session) {
+  if (s.profile.bookings.some((b) => b.passengers.some((p) => !p.cancelled))) return;
+  const date = iso(addDays(today(), 12));
+  const b = {
+    pnr: pnr(), trainNumber: "12394", trainName: "Sampoorna Kranti Express", date, from: "NDLS", to: "PNBE", bookFrom: "NDLS", bookTo: "PNBE",
+    depMin: 17 * 60 + 15, arrMin: 8 * 60 + 5, cls: "SL", quota: "GN", farePer: 830, total: 1660, createdAt: Date.now(), sample: true,
+    passengers: [
+      { name: "Anita Rao", age: 38, gender: "F", status: "CNF", coach: "S3", berth: 25, berthType: "LB" },
+      { name: "Dev Rao", age: 9, gender: "M", status: "CNF", coach: "S3", berth: 26, berthType: "MB" },
+    ],
+  } as unknown as Booking;
+  s.profile.bookings.unshift(b);
+  s.profile.lastRoute ??= { from: "delhi", to: "patna" };
+  saveProfile(s.profile);
+  crm(s, "sample", "Sample ticket created for this demo (Delhi to Patna, Anita and Dev Rao)");
+  feat(s, "remember", "No ticket on this number yet, so a sample one was made to try status, cancel, refund, move and return on.");
+}
+
 function homeCities(s: Session): string[] {
   const r = s.region.toLowerCase();
   if (r.includes("bihar")) return REGION_CITIES.bihar;
@@ -292,7 +312,7 @@ function expecting(s: Session): string {
     case "confirm_place": case "options": return "choice";
     case "alt": return "alt";
     case "pref": return "pref";
-    case "pax_name": case "divyang_who": return "name";
+    case "pax_name": case "divyang_who": case "cancel_who": return "name";
     case "pax_age": return "age";
     case "pax_gender": return "gender";
     case "pin": case "id_pin1": case "id_pin2": return "pin";
@@ -339,6 +359,9 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   const text = input.text ?? "";
   const p = await understand(text, s.lang, { step: s.step, expecting: expecting(s), context: contextLine(s), history: s.log.slice(0, -1) }, iso(today()));
   s.lastParsed = p;
+  // Open demo: anyone may try status, cancel, refund, move or return, even before booking. With no ticket, make a sample one.
+  if (s.sample && ["collect", "greet", "returning_q", "booked", "ended", "return_q"].includes(s.step) && !s.slots.to
+    && (["status", "cancel", "where"].includes(p.intent) || /refund|रिफंड|reschedule|postpone|prepone|(तारीख|date).*(बदल|change|move)|वापसी|लौट|\breturn\b/i.test(text))) ensureSample(s);
   // Claude hears the language even when the speech recogniser wrote it in the wrong script (Punjabi as Devanagari). Follow it.
   // But Roman-typed Kannada or Tamil is not English: when our own word lists already named an Indian language, keep it.
   const romanIndian = p.lang === "en" && !["hi", "en"].includes(detected);
@@ -374,6 +397,18 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
     crm(s, "complaint", `Complaint noted and sent to Rail Madad (139): "${text.slice(0, 80)}"`);
     feat(s, "service", "Complaint written down and passed to Rail Madad (139).");
     return join(say(s, "complaint_ack"), say(s, "next_complaint"));
+  }
+  // "Book the return": with a ticket on record and no trip under way, offer the way back for that ticket.
+  if (channel !== "wa" && /वापसी|लौट|\breturn\b|wapas|वापस/i.test(text) && !p.date && ["collect", "greet", "returning_q", "ended", "booked"].includes(s.step) && !s.slots.to && !p.to) {
+    const b = s.profile.bookings.find((x) => x.passengers.some((q) => !q.cancelled));
+    if (b) {
+      const live = b.passengers.filter((q) => !q.cancelled);
+      s.outbound = b; s.outSlots = { from: b.from, to: b.to, pax: live.length, cls: b.cls, berth: "any" };
+      s.passengers = live.map((q) => ({ name: q.name, age: q.age, gender: q.gender, verified: true, lower: q.lower })) as Passenger[];
+      s.returnDone = false; s.returnAsked = true; s.step = "return_q";
+      feat(s, "return", "Asked to book the way back for a ticket on record: same people and class, only the date is needed.");
+      return say(s, "ask_return_date");
+    }
   }
   // "Move my ticket to another date": needs a ticket, and no booking already under way.
   if (channel !== "wa" && /(तारीख|date|dinank|दिन).*(बदल|badal|change|move|shift|आगे|पीछे)|(टिकट|ticket).*(आगे|पीछे|move|shift|postpone|prepone|reschedule)|reschedule|postpone|prepone/i.test(text) && ["collect", "returning_q", "booked", "return_q", "ended", "greet"].includes(s.step) && !s.slots.to) {
@@ -431,7 +466,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
     const t = waService(s, p, text);
     feat(s, "service", p.intent === "status" ? "Read out the ticket status by PNR, no app needed." : p.intent === "cancel" ? "Cancelled by voice, with the refund said upfront." : "Told where the train is.");
     // The follow-up fits what was just answered: after the status, the train; after the train, a good journey.
-    return s.step === "wa_cancel_q" || s.step === "booked" && p.intent === "cancel" ? t : join(t, say(s, p.intent === "status" ? "next_status" : p.intent === "where" ? "next_where" : "anything_else"));
+    return s.step === "wa_cancel_q" || s.step === "cancel_who" || s.step === "booked" && p.intent === "cancel" ? t : join(t, say(s, p.intent === "status" ? "next_status" : p.intent === "where" ? "next_where" : "anything_else"));
   }
   // Make sure trains for the route are loaded before any search this turn might run.
   const from = p.from ?? s.slots.from, to = p.to ?? s.slots.to;
@@ -750,6 +785,7 @@ export function reprompt(s: Session): Turn {
     case "pax_age": return say(s, "pax_age", { name: s.draft?.name ?? "" });
     case "pax_gender": return say(s, "pax_gender", { name: s.draft?.name ?? "" });
     case "readback": return readback(s);
+    case "cancel_who": return say(s, "wa_which", { names: (s.booking?.passengers ?? []).filter((x) => !x.cancelled).map((x) => x.name.split(" ")[0]).join(", ") });
     case "divyang_who": return say(s, "divyang_who", { names: s.passengers.map((x) => x.name.split(" ")[0]).join(", ") });
     case "pin": return say(s, "pin_ask");
     case "confirm_place": return say(s, "which_station", { a: placeLabel(s.placeCandidates?.[0], s.lang), b: placeLabel(s.placeCandidates?.[1], s.lang) });
@@ -1110,6 +1146,18 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
       if (!p.gender) return null;
       return addPassenger(s, p.gender);
     }
+    case "cancel_who": {
+      // Answer to "whose ticket should I cancel?": a name, or everyone.
+      if (p.intent === "no" || p.intent === "stop") { s.step = "booked"; return say(s, "ok"); }
+      const lower = (s.lastUser ?? "").toLowerCase();
+      const bk = s.booking;
+      if (!bk) { s.step = "booked"; return null; }
+      const liveNames = bk.passengers.filter((x) => !x.cancelled);
+      const named = liveNames.filter((x) => mentions(lower, x.name));
+      const everyone = /\b(sab|sabka|sabhi|all|everyone|poora|pura|whole)\b|सब|पूरा|সবার|সব|सर्व/.test(lower);
+      if (!named.length && !everyone) return null;
+      return waService(s, { ...p, intent: "cancel" }, everyone && !named.length ? "cancel all" : s.lastUser ?? "");
+    }
     case "divyang_who": {
       const lower = (s.lastUser ?? "").toLowerCase();
       const named = s.passengers.filter((x) => mentions(lower, x.name));
@@ -1164,7 +1212,10 @@ function mentions(text: string, name: string): boolean {
   const sk = skeleton(first);
   return sk.length >= 3 && lu.split(/[\s,।]+/).some((w) => w.length >= 2 && skeleton(w) === sk);
 }
-function devFirst(name: string): string { return DEV[name.split(" ")[0].toLowerCase()] ?? "@@"; }
+function devFirst(name: string): string {
+  const first = name.split(" ")[0];
+  return DEV[first.toLowerCase()] ?? (toDevanagari(first) || "@@"); // any name the caller may say in Devanagari
+}
 const REL_HI: Record<string, string> = { maa: "माँ", papa: "पापा", wife: "पत्नी", husband: "पति", bhai: "भाई", behen: "बहन", beta: "बेटे", beti: "बेटी", bachcha: "बच्चे", dadi: "दादी", dada: "दादा", dost: "दोस्त" };
 
 function sendOtp(s: Session, resend: boolean): Turn {
@@ -1725,7 +1776,8 @@ function waService(s: Session, p: Parsed, text: string): Turn {
   const named = live.filter((x) => mentions(lower, x.name));
   const everyone = /\b(sab|sabka|sabhi|all|everyone|poora|pura|whole)\b|सब|पूरा|সবার|সব|सर्व/.test(lower) || live.length === 1;
   if (!named.length && !everyone) {
-    s.step = "booked";
+    s.task = "service";
+    s.step = "cancel_who";
     return say(s, "wa_which", { names: live.map((x) => x.name.split(" ")[0]).join(", ") });
   }
   const targets = named.length ? named : live;

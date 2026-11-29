@@ -295,12 +295,13 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     await sayTurn(turn);
   }, [channel]);
 
-  const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en"; callback?: boolean; opening?: Opening }) => {
+  const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en"; callback?: boolean; opening?: Opening; sample?: boolean }) => {
     callSeq.current++;
     heard.current = ""; pendingText.current = ""; if (settleTimer.current) clearTimeout(settleTimer.current);
     stopSpeaking();
     const s = newSession(phone, device, opts?.lang);
     s.opening = opts?.opening;
+    s.sample = opts?.sample;
     sRef.current = s;
     alive.current = true;
     setSession(s);

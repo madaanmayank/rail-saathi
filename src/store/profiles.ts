@@ -21,6 +21,7 @@ export interface Booking {
   total: number;
   passengers: BookedPassenger[];
   createdAt: number;
+  sample?: boolean; // a demo ticket made so a visitor can try status, cancel, refund and return
   refund?: number; // total refunded so far, and when it started
   refundAt?: number;
 }

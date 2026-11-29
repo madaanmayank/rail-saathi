@@ -4,7 +4,7 @@ import type { Session } from "@/dialog/engine";
 
 type L = "hi" | "en";
 const S: Record<string, Record<L, string[]>> = {
-  start: { hi: ["दिल्ली से पटना, 12 नवंबर, हम दो लोग", "मेरा टिकट कन्फर्म हुआ क्या?", "ट्रेन अभी कहाँ है?"], en: ["Delhi to Patna on 12 November, two of us", "Is my ticket confirmed?", "Where is my train now?"] },
+  start: { hi: ["दिल्ली से पटना, 12 नवंबर, हम दो लोग", "मेरा टिकट कन्फर्म हुआ क्या?", "एक टिकट कैंसल करना है", "ट्रेन अभी कहाँ है?"], en: ["Delhi to Patna on 12 November, two of us", "Is my ticket confirmed?", "Cancel one ticket", "Where is my train now?"] },
   to: { hi: ["पटना जाना है", "वाराणसी", "गाँव जाना है, बिहार"], en: ["To Patna", "Varanasi", "Going home to Bihar"] },
   from: { hi: ["दिल्ली से", "आनंद विहार से"], en: ["From Delhi", "From Anand Vihar"] },
   date: { hi: ["कल", "12 नवंबर", "छठ से पहले"], en: ["Tomorrow", "12 November", "Before Chhath"] },
@@ -21,7 +21,7 @@ const S: Record<string, Record<L, string[]>> = {
   age: { hi: ["45 साल", "62"], en: ["45", "62 years"] },
   gender: { hi: ["पुरुष", "महिला"], en: ["Male", "Female"] },
   return: { hi: ["20 नवंबर को लौटना है", "पहुँचकर कॉल कर लेना", "अभी नहीं"], en: ["Coming back on 20 November", "Call me after I reach", "Not now"] },
-  after: { hi: ["टिकट कन्फर्म हुआ?", "ट्रेन कहाँ है?", "एक टिकट कैंसल करना है"], en: ["Is my ticket confirmed?", "Where is the train?", "Cancel one ticket"] },
+  after: { hi: ["टिकट कन्फर्म हुआ?", "ट्रेन कहाँ है?", "एक टिकट कैंसल करना है", "वापसी का टिकट बुक करना है"], en: ["Is my ticket confirmed?", "Where is the train?", "Cancel one ticket", "Book the return"] },
   pick: { hi: ["पहला", "दूसरा"], en: ["The first", "The second"] },
   moveDate: { hi: ["3 नवंबर", "अगले हफ्ते"], en: ["3 November", "Next week"] },
   cancelWho: { hi: ["सबका", "सिर्फ एक का"], en: ["Everyone", "Just one"] },
