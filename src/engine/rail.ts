@@ -7,7 +7,7 @@ import { report } from "@/services/mode";
 import { addDays, festivalNear, iso } from "@/data/calendar";
 
 export type ClassCode = "SL" | "3A" | "2A" | "1A" | "CC";
-export type Quota = "GN" | "TQ";
+export type Quota = "GN" | "TQ" | "LD"; // general, Tatkal, ladies
 export type TimeOfDay = "morning" | "afternoon" | "evening" | "night";
 export type TrainKind = "any" | "rajdhani" | "fast";
 

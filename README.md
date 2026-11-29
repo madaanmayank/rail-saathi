@@ -36,6 +36,7 @@ Live in this prototype (simulated data where noted), grouped by stage of the jou
 - Payment fails: seat held, a new request is sent
 - Groups above six: two tickets on the same train, said upfront
 - Wheelchair help: lower berth, wheelchair and porter at the station
+- Concessions and quotas: senior citizen and Divyangjan fare concessions (saving said in words), ladies quota, lower-berth quota for seniors and women 45+; rates live in `src/engine/concessions.ts` and are simulated placeholders to confirm before launch
 - Complaints: noted and passed to Rail Madad (139)
 - Hand over to a person with the conversation so far
 
@@ -48,7 +49,6 @@ Live in this prototype (simulated data where noted), grouped by stage of the jou
 - The same conversation on WhatsApp, one voice note or text at a time: hello, intro, trip in one voice note, then one question per reply; OTP by SMS, UPI request, ticket card (simulated in the app's WhatsApp step)
 
 **Next (not built yet)**
-- Concessions and quotas (ladies, Divyangjan)
 - A real WhatsApp number (see below)
 
 Simulated: seats, fares, IRCTC booking and account OTP, UPI, DigiLocker-free passenger entry, outbound calls (stored and played in the demo, not placed on a phone line).

@@ -11,13 +11,14 @@ import { parse as parseRules, type Parsed } from "@/nlu/rules";
 import { digilockerPeople, ensureProfile, saveProfile, type Booking, type BookedPassenger, type Passenger, type Profile } from "@/store/profiles";
 import { attempt, getHealth, getMode, report } from "@/services/mode";
 import { useFeature as feat, type FeatureId } from "./features";
+import { concessionOf, concessionPct, ladiesQuota, lowerBerthEligible, paxFare } from "@/engine/concessions";
 
 export type Channel = "call" | "app" | "wa";
 export type Step =
   | "greet" | "resume_q" | "returning_q" | "collect" | "confirm_place" | "pref" | "options" | "alt" | "tatkal_q"
   | "pax_saved_q" | "digilocker_q" | "digilocker_wait" | "pax_name" | "pax_age" | "pax_gender" | "readback" | "change"
   | "pin" | "paying" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard"
-  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm" | "return_q" | "route_confirm" | "move_date" | "rebook_q";
+  | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm" | "return_q" | "route_confirm" | "move_date" | "rebook_q" | "divyang_who";
 
 export interface Slots { from?: string; to?: string; date?: string; pax?: number; lower?: boolean; cls?: ClassCode; berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; time?: TimeOfDay | "any"; kind?: TrainKind }
 
@@ -83,6 +84,7 @@ export interface Session {
   opening?: Opening;
   prefAsked?: boolean; // the berth / time question was asked once on this trip
   assist?: boolean; // a traveller needs a wheelchair / help at the station
+  divyang?: boolean; // the caller asked for the Divyangjan concession: we still need to know for whom
   assistSaid?: boolean;
   groupSaid?: boolean; // told that more than 6 people means two tickets
 }
@@ -290,7 +292,7 @@ function expecting(s: Session): string {
     case "confirm_place": case "options": return "choice";
     case "alt": return "alt";
     case "pref": return "pref";
-    case "pax_name": return "name";
+    case "pax_name": case "divyang_who": return "name";
     case "pax_age": return "age";
     case "pax_gender": return "gender";
     case "pin": case "id_pin1": case "id_pin2": return "pin";
@@ -748,6 +750,7 @@ export function reprompt(s: Session): Turn {
     case "pax_age": return say(s, "pax_age", { name: s.draft?.name ?? "" });
     case "pax_gender": return say(s, "pax_gender", { name: s.draft?.name ?? "" });
     case "readback": return readback(s);
+    case "divyang_who": return say(s, "divyang_who", { names: s.passengers.map((x) => x.name.split(" ")[0]).join(", ") });
     case "pin": return say(s, "pin_ask");
     case "confirm_place": return say(s, "which_station", { a: placeLabel(s.placeCandidates?.[0], s.lang), b: placeLabel(s.placeCandidates?.[1], s.lang) });
     case "digilocker_q": return say(s, "digilocker_offer");
@@ -771,6 +774,10 @@ function mergeSlots(s: Session, p: Parsed) {
     s.assist = true; s.slots.lower = true;
     feat(s, "assist", "Someone needs a wheelchair: lower berth, and a wheelchair with a porter booked at the boarding station.");
     crm(s, "assist", "Wheelchair and porter needed at the boarding station; lower berth");
+  }
+  if (p.divyang && !s.divyang) {
+    s.divyang = true; s.slots.lower = true;
+    feat(s, "concession", "Divyangjan concession asked for: applied to the right passenger, lower berth, certificate reminder at boarding.");
   }
   if (p.from || p.to || p.date || p.pax) report("Understood", p.source === "llm" ? "live" : "mock", describeSlots(s.slots));
   if ([p.from, p.to, p.date, p.pax].filter(Boolean).length >= 3) feat(s, "understand", `Took the whole trip from one sentence: ${describeSlots(s.slots)}.`);
@@ -1102,6 +1109,14 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
     case "pax_gender": {
       if (!p.gender) return null;
       return addPassenger(s, p.gender);
+    }
+    case "divyang_who": {
+      const lower = (s.lastUser ?? "").toLowerCase();
+      const named = s.passengers.filter((x) => mentions(lower, x.name));
+      const everyone = /\b(sab|sabhi|all|everyone|both|dono)\b|सब|सभी|दोनों|সবাই/.test(lower);
+      if (!named.length && !everyone) return null;
+      for (const x of named.length ? named : s.passengers) x.divyang = true;
+      return readback(s);
     }
     case "readback": {
       if (p.intent === "yes") {
@@ -1446,6 +1461,12 @@ function finishPassengers(s: Session): Turn {
     const oldest = [...s.passengers].sort((a, b) => b.age - a.age)[0];
     oldest.lower = true;
   }
+  for (const p of s.passengers) if (lowerBerthEligible(p)) p.lower = true; // seniors and women 45+: lower berth quota
+  // Divyangjan concession: one traveller is obvious; with several, ask whose.
+  if (s.divyang && !s.passengers.some((p) => p.divyang)) {
+    if (s.passengers.length === 1) s.passengers[0].divyang = true;
+    else { s.step = "divyang_who"; return say(s, "divyang_who", { names: s.passengers.map((x) => x.name.split(" ")[0]).join(", ") }); }
+  }
   return readback(s);
 }
 
@@ -1458,7 +1479,50 @@ function addPassenger(s: Session, gender: "M" | "F"): Turn {
 }
 
 function total(s: Session): number {
-  return (s.chosen?.fare ?? 0) * Math.max(1, s.passengers.length);
+  const o = s.chosen;
+  if (!o) return 0;
+  if (!s.passengers.length) return o.fare;
+  return s.passengers.reduce((n, p) => n + paxFare(o.fare, p, quotaOf(s)), 0);
+}
+// The quota this booking goes under: ladies quota when it applies, else what the search used (general or Tatkal).
+function quotaOf(s: Session): "GN" | "TQ" | "LD" {
+  const base = s.chosen?.quota ?? "GN";
+  return base === "TQ" ? "TQ" : s.passengers.length && ladiesQuota(s.passengers) ? "LD" : base;
+}
+const KIND_WORDS: Record<"hi" | "en", Record<"senior" | "divyang", string>> = {
+  hi: { senior: "सीनियर सिटिज़न", divyang: "दिव्यांग" },
+  en: { senior: "senior citizen", divyang: "Divyangjan" },
+};
+// Said before the read-back: who got which concession and what it saved, then any quota in use.
+function concessionNotes(s: Session): Turn {
+  const o = s.chosen;
+  if (!o) return { say: [] };
+  const q = quotaOf(s);
+  const k = s.lang === "en" ? "en" : "hi";
+  const turns: Turn[] = [];
+  // One line per kind and rate: a senior man (40%) and a senior woman (50%) are said separately.
+  const groups = new Map<string, { kind: "senior" | "divyang"; who: typeof s.passengers }>();
+  for (const p of s.passengers) {
+    const kind = concessionOf(p);
+    if (!kind) continue;
+    const key = `${kind}-${concessionPct(p)}`;
+    if (!groups.has(key)) groups.set(key, { kind, who: [] });
+    groups.get(key)!.who.push(p);
+  }
+  for (const { kind, who } of groups.values()) {
+    if (q === "TQ") continue;
+    const saved = who.reduce((n, p) => n + (o.fare - paxFare(o.fare, p, q)), 0);
+    if (!saved) continue;
+    const pct = concessionPct(who[0]);
+    feat(s, "concession", `${KIND_WORDS.en[kind]} concession, ${pct}% off for ${who.map((p) => p.name.split(" ")[0]).join(", ")}: saved ₹${saved}.`);
+    crm(s, "concession", `${KIND_WORDS.en[kind]} concession applied to ${who.map((p) => p.name.split(" ")[0]).join(", ")}, saved ₹${saved}`);
+    turns.push(say(s, "concession_line", { who: who.map((p) => p.name.split(" ")[0]).join(", "), kind: KIND_WORDS[k][kind], pct, saved }));
+    if (kind === "divyang") turns.push(say(s, "concession_id"));
+  }
+  if (q === "LD") { feat(s, "quota", "Ladies quota: a woman travelling with women and children."); turns.push(say(s, "quota_ladies")); }
+  const seniors = s.passengers.filter((p) => lowerBerthEligible(p));
+  if (seniors.length) { feat(s, "quota", "Lower berth quota for seniors and women 45+."); turns.push(say(s, "quota_senior", { who: seniors.map((p) => p.name.split(" ")[0]).join(", ") })); }
+  return turns.length ? join(...turns) : { say: [] };
 }
 
 const CLASS_WORDS: Record<string, Record<ClassCode, string>> = {
@@ -1482,7 +1546,7 @@ function readback(s: Session): Turn {
   const wasReady = s.step === "readback";
   s.step = "readback";
   const lowerWanted = s.slots.lower || s.passengers.some((p) => p.lower);
-  return join(wasReady ? { say: [] } : say(s, "ready"), say(s, "readback", {
+  return join(wasReady ? { say: [] } : say(s, "ready"), concessionNotes(s), say(s, "readback", {
     train: spokenTrain(o, s.lang),
     date: dateLabel(o.date, s.lang),
     from: placeLabel(o.from, s.lang),
@@ -1523,16 +1587,16 @@ export function paymentDone(s: Session, ok: boolean): Turn {
   if (s.step !== "paying") return { say: [] };
   if (!ok) { report("Payment failed", "mock", "New link sent"); crm(s, "payment", "UPI payment failed, new request sent, seat held"); return say(s, "pay_failed"); }
   const o = s.chosen!;
-  const all = allocate(o, s.passengers, s.slots.berth);
+  const q = quotaOf(s);
+  const all = allocate(o, s.passengers, s.slots.berth).map((p) => ({ ...p, fare: paxFare(o.fare, p, q) }));
   // One IRCTC ticket holds at most 6 people: a bigger group gets more tickets on the same train.
   const chunks: BookedPassenger[][] = [];
   for (let i = 0; i < all.length; i += 6) chunks.push(all.slice(i, i + 6));
   const tickets: Booking[] = chunks.map((passengers) => ({
     pnr: pnr(), trainNumber: o.train.number, trainName: o.train.name, date: o.date, from: o.from, to: o.to, bookFrom: o.bookFrom, bookTo: o.bookTo,
-    depMin: o.depMin, arrMin: o.arrMin, cls: o.cls, quota: o.quota, farePer: o.fare, total: o.fare * passengers.length, passengers, createdAt: Date.now(),
+    depMin: o.depMin, arrMin: o.arrMin, cls: o.cls, quota: q, farePer: o.fare, total: passengers.reduce((n, p) => n + (p.fare ?? o.fare), 0), passengers, createdAt: Date.now(),
   }));
   const b = tickets[0];
-  b.total = tickets.length > 1 ? b.total : total(s);
   s.booking = b;
   const prof = s.profile;
   for (const x of [...tickets].reverse()) prof.bookings.unshift(x);
@@ -1622,13 +1686,15 @@ function hoursToDeparture(b: Booking): number {
 
 function refundFor(b: Booking, count: number): number {
   const h = hoursToDeparture(b);
+  const live = b.passengers.filter((p) => !p.cancelled);
+  const unit = live.length ? live.reduce((n, p) => n + (p.fare ?? b.farePer), 0) / live.length : b.farePer; // concession passengers paid less
   const flat: Record<ClassCode, number> = { SL: 60, "3A": 180, "2A": 200, "1A": 240, CC: 180 };
   const anyConfirmed = b.passengers.some((p) => p.status === "CNF");
   let per: number;
-  if (!anyConfirmed) per = b.farePer - 20;
-  else if (h > 72) per = b.farePer - flat[b.cls];
-  else if (h > 24) per = b.farePer * 0.75;
-  else if (h > 8) per = b.farePer * 0.5;
+  if (!anyConfirmed) per = unit - 20;
+  else if (h > 72) per = unit - flat[b.cls];
+  else if (h > 24) per = unit * 0.75;
+  else if (h > 8) per = unit * 0.5;
   else per = 0;
   return Math.max(0, Math.round(per * count));
 }

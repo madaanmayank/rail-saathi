@@ -2,8 +2,8 @@
 import type { Lang } from "@/lang/languages";
 import type { ClassCode, Quota } from "@/engine/rail";
 
-export interface Passenger { name: string; age: number; gender: "M" | "F"; verified?: boolean; lower?: boolean }
-export interface BookedPassenger extends Passenger { coach: string; berth: number; berthType: string; status: string; cancelled?: boolean }
+export interface Passenger { name: string; age: number; gender: "M" | "F"; verified?: boolean; lower?: boolean; divyang?: boolean }
+export interface BookedPassenger extends Passenger { coach: string; berth: number; berthType: string; status: string; cancelled?: boolean; fare?: number }
 export interface Booking {
   pnr: string;
   trainNumber: string;

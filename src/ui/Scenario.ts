@@ -132,6 +132,42 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: "senior", group: "Tricky situations", title: "Senior couple", lang: "Hindi", phone: "98100 00009", channel: "call",
+    blurb: "Senior concession on the fare, and the lower berth quota, said in plain words.",
+    acts: [
+      { say: "दिल्ली से वाराणसी 20 नवंबर को जाना है, हम दो लोग" }, { confirm: true }, { say: "थ्री एसी" }, { pickTrain: true },
+      { say: "मोहन लाल, 66, पुरुष" }, { say: "गीता देवी, 62, महिला" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+    ],
+    actsEn: [
+      { say: "We want to go from Delhi to Varanasi on 20 November, two of us" }, { confirm: true }, { say: "Third AC" }, { pickTrain: true },
+      { say: "Mohan Lal, 66, male" }, { say: "Geeta Devi, 62, female" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+    ],
+  },
+  {
+    id: "divyang", group: "Tricky situations", title: "Divyangjan concession", lang: "Hindi", phone: "98100 00010", channel: "call",
+    blurb: "Asks for the concession, says whose it is, and is reminded about the certificate.",
+    acts: [
+      { say: "मुझे और मेरे बेटे को दिल्ली से पटना जाना है 15 नवंबर को, बेटा दिव्यांग है, हम दो लोग" }, { confirm: true }, { say: "स्लीपर" }, { pickTrain: true },
+      { say: "अमित कुमार, 20, पुरुष" }, { say: "अमित" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+    ],
+    actsEn: [
+      { say: "My son and I want to go from Delhi to Patna on 15 November, he is Divyangjan, two of us" }, { confirm: true }, { say: "Sleeper" }, { pickTrain: true },
+      { say: "Amit Kumar, 20, male" }, { say: "Amit" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+    ],
+  },
+  {
+    id: "ladies", group: "Tricky situations", title: "Mother and daughters", lang: "Hindi", phone: "98100 00011", channel: "call",
+    blurb: "Only women and children: booked under the ladies quota.",
+    acts: [
+      { say: "दिल्ली से जयपुर 22 नवंबर को जाना है, हम तीन लोग" }, { confirm: true }, { say: "स्लीपर" }, { pickTrain: true },
+      { say: "सुनीता शर्मा 34 महिला, रिया 10 महिला, पिया 8 महिला" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+    ],
+    actsEn: [
+      { say: "Delhi to Jaipur on 22 November, three of us" }, { confirm: true }, { say: "Sleeper" }, { pickTrain: true },
+      { say: "Sunita Sharma 34 female, Riya 10 female, Piya 8 female" }, { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 }, { pay: true },
+    ],
+  },
+  {
     id: "complaint", opening: "open", group: "Tricky situations", title: "Complaint", lang: "Hindi", phone: "98350 00001", channel: "call",
     blurb: "Noted and passed to Rail Madad.",
     acts: [{ say: "ट्रेन में बहुत गंदगी थी, मुझे शिकायत करनी है" }],

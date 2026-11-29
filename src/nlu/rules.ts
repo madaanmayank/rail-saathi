@@ -30,6 +30,7 @@ export interface Parsed {
   region?: string; // a state or "home" said instead of a city
   relations?: { rel: string; gender: "M" | "F"; senior: boolean; child: boolean }[];
   assist?: boolean; // someone needs a wheelchair or help at the station
+  divyang?: boolean; // someone is Divyangjan (asks for the concession and a lower berth)
   self?: boolean; // caller included themselves ("main", "hum")
   digits?: string; // a long number said aloud (Aadhaar)
   berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; // berth preference
@@ -298,7 +299,8 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
     else for (const [n, list] of [...TENS].reverse()) if (list.some((w) => text.split(" ").includes(w))) { out.age = n; break; }
   }
 
-  if (/wheel ?chair|व्हील ?चेयर|व्हीलचेयर|divyang|दिव्यांग|viklang|विकलांग|handicap|disabled|चल नहीं (पाते|पाती|सकते|सकती)|chal nahi (pate|pati|sakte|sakti)|হুইলচেয়ার|ਵ੍ਹੀਲਚੇਅਰ/i.test(text)) { out.assist = true; out.lower = true; }
+  if (/wheel ?chair|व्हील ?चेयर|व्हीलचेयर|चल नहीं (पाते|पाती|सकते|सकती)|chal nahi (pate|pati|sakte|sakti)|হুইলচেয়ার|ਵ੍ਹੀਲਚੇਅਰ/i.test(text)) { out.assist = true; out.lower = true; }
+  if (/divyang|दिव्यांग|viklang|विकलांग|handicap|disabled|disability|दिव्यांगजन|অক্ষম|ਦਿਵਿਆਂਗ/i.test(text)) { out.divyang = true; out.lower = true; }
   if (has(text, ["neeche", "niche", "lower", "नीचे", "निचली", "नीचे वाली", "নিচে", "নিচের", "खालची", "खाली", "கீழ்", "కింద", "ಕೆಳಗಿನ", "ಕೆಳಗೆ", "નીચે", "ਹੇਠ", "ਥੱਲੇ"])) out.lower = true;
 
   if (has(text, ["3ac", "3 ac", "third ac", "thri ac", "three ac", "3a", "थर्ड एसी", "3 टियर", "थ्री एसी"])) out.cls = "3A";

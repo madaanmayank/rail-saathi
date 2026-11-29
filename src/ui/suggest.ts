@@ -48,6 +48,7 @@ export function suggestions(s: Session | null): Suggestion[] {
     case "pax_name": return s.draft?.gender ? say("relname") : say("name");
     case "pax_age": return say("age");
     case "pax_gender": return say("gender");
+    case "divyang_who": return s.passengers.map((p) => ({ text: p.name.split(" ")[0] }));
     case "id_otp": return s.otp ? [{ text: s.otp, digits: true }] : [];
     case "return_q": return say("return");
     case "move_date": case "rebook_q": return say("moveDate");

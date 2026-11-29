@@ -235,7 +235,8 @@ const COVER: { tab: string; items: Item[] }[] = [
     ["A person", "Hands over with the conversation so far.", "live"],
     ["Wheelchair help", "Lower berth, wheelchair and porter at the station.", "live"],
     ["Groups above six", "Two tickets on the same train, said upfront.", "live"],
-    ["Concessions and quotas", "Ladies, Divyangjan and other quotas.", "next"],
+    ["Concessions", "Senior citizen and Divyangjan fare concessions, the saving said in words.", "live"],
+    ["Quotas", "Ladies quota, and lower berths held for seniors and women 45+.", "live"],
   ] },
   { tab: "Any language", items: [
     ["Ten languages", "Hindi, Bhojpuri, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati, Punjabi, English.", "live"],
@@ -251,7 +252,7 @@ function Coverage() {
   const all = COVER.flatMap((g) => g.items), live = all.filter((i) => i[2] === "live").length;
   return (
     <div className="cover">
-      <p className="cover-count"><b>{live}</b> situations covered, <b>{all.length - live}</b> coming next</p>
+      <p className="cover-count"><b>{live}</b> situations covered{all.length > live ? <>, <b>{all.length - live}</b> coming next</> : null}</p>
       <div className="cover-groups">
         {COVER.map((g) => (
           <div key={g.tab} className="cover-group">
