@@ -95,6 +95,9 @@ export function audioKey(text: string, lang: Lang, speaker: string | undefined, 
   for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = (Math.imul(b, 33) ^ c) >>> 0; }
   return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
 }
+function checkMode(): boolean {
+  try { return new URLSearchParams(window.location.search).get("record") === "check"; } catch { return false; }
+}
 export function recordMode(): boolean {
   try { return new URLSearchParams(window.location.search).get("record") === "1" || localStorage.getItem("railsaathi.record") === "1"; } catch { return false; }
 }
@@ -137,6 +140,11 @@ export async function speak(text: string, lang: Lang, opts: { muted?: boolean; r
   const gen = speakGen;
   await loadSaved();
   const key = audioKey(text, lang, opts.speaker, rate);
+  if (checkMode()) {
+    // Check mode (?record=check): list the lines that have no saved file, and move on at once.
+    if (!saved?.[key]) ((window as unknown as { __missing?: string[] }).__missing ??= []).push(`${lang}|${opts.speaker ?? "default"}|${text}`);
+    return;
+  }
   if (recordMode()) {
     // Record mode: make sure the line is saved (fetch it once if not), and move on at once without playing it.
     if (!saved?.[key] && getHealth().tts) { try { await sarvamSpeak(text, lang, rate, -1, opts.speaker); } catch { /* try the next line */ } }
