@@ -247,23 +247,27 @@ const COVER: { tab: string; items: Item[] }[] = [
 ];
 
 function Coverage() {
-  const [t, setT] = useState(0);
+  // Everything at once, as chips by stage of the journey: a glance, not a read. Details on hover.
   const all = COVER.flatMap((g) => g.items), live = all.filter((i) => i[2] === "live").length;
   return (
     <div className="cover">
-      <p className="cover-count"><b>{live}</b> situations covered in this prototype, <b>{all.length - live}</b> coming next.</p>
-      <div className="cover-tabs" role="tablist">
-        {COVER.map((g, k) => <button key={g.tab} role="tab" aria-selected={k === t} className={k === t ? "on" : ""} onClick={() => setT(k)}>{g.tab}</button>)}
-      </div>
-      <ul className="cover-list">
-        {COVER[t].items.map(([title, line, st]) => (
-          <li key={title}>
-            <i className={st} aria-label={st === "live" ? "Live" : "Next"} />
-            <div><b>{title}</b><span>{line}</span></div>
-            {st === "next" && <em>Next</em>}
-          </li>
+      <p className="cover-count"><b>{live}</b> situations covered, <b>{all.length - live}</b> coming next</p>
+      <div className="cover-groups">
+        {COVER.map((g) => (
+          <div key={g.tab} className="cover-group">
+            <h4>{g.tab}</h4>
+            <ul className="cover-list">
+              {g.items.map(([title, line, st]) => (
+                <li key={title} title={line} className={st}>
+                  <i className={st} aria-label={st === "live" ? "Live" : "Next"} />
+                  <b>{title}</b>
+                  {st === "next" && <em>Next</em>}
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
+      </div>
     </div>
   );
 }

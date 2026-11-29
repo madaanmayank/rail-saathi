@@ -87,7 +87,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const sugg = c.session && c.active && !sc.running && !c.busy ? suggestions(c.session) : [];
   const cue = sugg.length ? (
     <div className="suggest" aria-label="You could say">
-      <span>You could say</span>
+      <span>{c.micError ? "Mic is off here: tap an answer, or type" : "Tap to answer"}</span>
       {sugg.map((x) => <button key={x.text} onClick={() => void (x.digits ? c.sendDigits(x.text) : c.sendText(x.text))}>{x.digits ? `${x.text} (the SMS code)` : x.text}</button>)}
     </div>
   ) : null;
@@ -101,7 +101,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       </div>
     </div>
   );
-  const phone = <IPhone><CallApp c={c} scenario={sel} onStart={callMe} hint={stage === "try"} /></IPhone>;
+  const phone = <IPhone><CallApp c={c} scenario={sel} onStart={callMe} hint={stage === "try"} chips={cue} /></IPhone>;
 
   return (
     <main className="exp2">
@@ -132,28 +132,22 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && via === "call" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><h2>Book a ticket on a call</h2><p>Follow along. It takes a minute.</p></div>
+            <div><h2>Book a ticket on a call</h2><p>Tap <b>Start call</b>, then just talk.</p></div>
             <div className="head-actions">
               {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button>
                 : <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch a demo</button>}
               {region === "any" ? langToggle("Start in") : null}
             </div>
           </header>
-          <div className="tut" role="list">
-            <div role="listitem" className={`tut-step ${!c.session ? "on" : "done"}`}><i>{c.session ? "✓" : 1}</i><span>Tap <b>Start call</b> on the phone</span></div>
-            <div role="listitem" className={`tut-step ${c.session && !booked ? "on" : booked ? "done" : ""}`}><i>{booked ? "✓" : 2}</i><span>Book a ticket: say where you are going. It repeats the route back to be sure. Halfway, try another language.</span></div>
-          </div>
-          <div className="reg-row">
-            <span>Calling from</span>
+          <div className="reg-row" title="The area code of a number picks the language the call starts in. It follows you if you switch.">
+            <span>Call from</span>
             {REGIONS.map((r) => (
               <button key={r.id} className={region === r.id ? "on" : ""} disabled={busy} onClick={() => pickRegion(r.id)}>{r.label}<em>{r.note}</em></button>
             ))}
           </div>
-          <p className="reg-note">Calls start in Hindi. The area code of a number picks its local language, and it follows you if you switch.</p>
           <div className="try-grid">
             <section className="device-col">
               {phone}
-              {cue}
               {!c.session && <p className="fresh">{hasTicket ? <>You already have a record here. <button onClick={startFresh}>Start fresh</button> · </> : null}Prefer to watch? <button onClick={watch}>Play a demo</button> (the app and the caller, two voices)</p>}
             </section>
             <section className="desk-col"><Desk c={c} /></section>
@@ -219,7 +213,6 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
             </aside>
             <section className="device-col">
               {phone}
-              {cue}
             </section>
             <section className="desk-col"><Desk c={c} /><FeaturePanel c={c} /></section>
           </div>
@@ -255,7 +248,7 @@ function IPhone({ children }: { children: React.ReactNode }) {
 }
 
 // ---------------- the call app ----------------
-function CallApp({ c, scenario, onStart, hint }: { c: Conversation; scenario: Scenario; onStart: () => void; hint?: boolean }) {
+function CallApp({ c, scenario, onStart, hint, chips }: { c: Conversation; scenario: Scenario; onStart: () => void; hint?: boolean; chips?: React.ReactNode }) {
   const s = c.session;
   const lang: Lang = s?.lang ?? "hi";
   const T = ui(lang);
@@ -332,7 +325,8 @@ function CallApp({ c, scenario, onStart, hint }: { c: Conversation; scenario: Sc
           </div>
         </div>
       )}
-      {c.micError && inCall && !keys && <div className="mic-off">{T.micOff}</div>}
+      {inCall && !keys && chips}
+      {c.micError && inCall && !keys && !chips && <div className="mic-off">{T.micOff}</div>}
       {typing && inCall && <TypeLine placeholder={T.typeHere} send={T.send} onSend={(t) => c.sendText(t)} onClose={() => setTyping(false)} />}
 
       <footer className="call-controls">

@@ -1060,3 +1060,31 @@ html, body { overflow-x: clip; }
 .wm { background: #fff; border-radius: 7px; padding: 4px 6px; max-width: 88%; } .wm.me { align-self: flex-end; background: #d9fdd3; }
 .wm .vn { display: block; height: 6px; margin-bottom: 3px; background: repeating-linear-gradient(90deg, #075e54 0 2px, transparent 2px 4px); opacity: 0.45; border-radius: 2px; }
 .wm-chips { display: flex; flex-wrap: wrap; gap: 3px; } .wm-chips span { background: #fff; border-radius: 999px; padding: 2px 6px; font-size: 8.5px; }
+
+/* suggested replies inside the phone, right under the question */
+.call .suggest, .suggest { max-width: none; margin: 8px 14px 0; justify-content: center; }
+.suggest > span { text-align: center; font-size: 10.5px; }
+.suggest button { font-size: 12.5px; padding: 6px 11px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+
+/* coverage: a wall of chips, details on hover */
+.cover-list { display: flex !important; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.cover-list li { display: inline-flex !important; align-items: center; gap: 7px; padding: 8px 13px !important; border-radius: 999px !important; width: auto !important; }
+.cover-list li b { font-size: 14px; font-weight: 500; }
+.cover-list li.next { opacity: 0.6; }
+
+/* the call page header is one line of choices now */
+.reg-row { margin-bottom: 14px; }
+
+/* narrow screens: keep the nav on one line */
+@media (max-width: 640px) {
+  .nav { padding: 10px 14px; gap: 8px; }
+  .wordmark { white-space: nowrap; font-size: 15px; }
+  .status-pill { margin-right: 0; padding: 4px 9px; font-size: 11.5px; white-space: nowrap; }
+  .nav .text-btn { white-space: nowrap; font-size: 13px; }
+  .via-seg button { padding: 9px 16px; font-size: 14px; }
+}
+.cover-groups { display: grid; gap: 16px; max-width: 980px; margin: 0 auto; }
+.cover-group { display: grid; grid-template-columns: 130px 1fr; gap: 14px; align-items: start; }
+.cover-group h4 { margin: 9px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); text-align: right; }
+.cover-group .cover-list { justify-content: flex-start; }
+@media (max-width: 640px) { .cover-group { grid-template-columns: 1fr; gap: 6px; } .cover-group h4 { text-align: left; } }
