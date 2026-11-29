@@ -346,6 +346,7 @@ export async function handle(s: Session, input: UserInput, channel: Channel): Pr
   return turn;
 }
 
+const GREETING_RE = /^(hi+|hello|hey|hlo|namaste|namaskar|नमस्ते|नमस्कार|हेलो|हैलो|हाय|राम राम|ram ram|pranam|प्रणाम|নমস্কার|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|सत श्री अकाल|sat sri akal|வணக்கம்)[\s!.,।]*$/i;
 async function handleInner(s: Session, input: UserInput, channel: Channel): Promise<Turn> {
   let detected: Lang = s.lang;
   if (input.text) {
@@ -357,6 +358,8 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
   if (input.digits) return keypad(s, input.digits, channel);
 
   const text = input.text ?? "";
+  // A bare "hello" / "नमस्ते" in the opening steps just gets the question again (no model call, no "didn't catch that").
+  if (GREETING_RE.test(text.trim()) && ["collect", "greet"].includes(s.step) && !s.slots.to && !s.slots.from) return nextQuestion(s);
   const p = await understand(text, s.lang, { step: s.step, expecting: expecting(s), context: contextLine(s), history: s.log.slice(0, -1) }, iso(today()));
   s.lastParsed = p;
   // Open demo: anyone may try status, cancel, refund, move or return, even before booking. With no ticket, make a sample one.

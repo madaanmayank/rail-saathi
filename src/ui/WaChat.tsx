@@ -38,6 +38,8 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   const [heard, setHeard] = useState("");
   const [voiceOn, setVoiceOn] = useState(true);
   const [first, setFirst] = useState<{ text: string; voice: boolean } | null>(null);
+  const [booting, setBooting] = useState(false); // Rail Saathi is "recording" its first voice note
+  const booted = useRef(false);
   const [playing, setPlaying] = useState<number | null>(null);
   const voiceTexts = useRef(new Set<string>());
   const starting = useRef(false);
@@ -115,12 +117,23 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
     });
   };
 
-  const restart = () => { waiting.current = []; starting.current = false; stopSpeaking(); stopListening(); c.reset(); setFirst(null); spoken.current = 0; voiceTexts.current.clear(); cuts.current.clear(); resetNumber(WA_PHONE); };
+  // The chat opens with Rail Saathi writing first: a short pause, then the intro as a voice note.
+  const startChat = async () => {
+    if (starting.current) return;
+    starting.current = true; setBooting(true);
+    resetNumber(WA_PHONE);
+    await new Promise((r) => setTimeout(r, 1100));
+    await c.begin(WA_PHONE, { lang, sample: true });
+    setBooting(false); starting.current = false;
+  };
+  useEffect(() => { if (booted.current) return; booted.current = true; void startChat(); }, []);
+
+  const restart = () => { waiting.current = []; starting.current = false; stopSpeaking(); stopListening(); c.reset(); setFirst(null); spoken.current = 0; voiceTexts.current.clear(); cuts.current.clear(); void startChat(); };
 
   const st = STARTERS[lang];
   const b = s?.step === "booked" || s?.step === "return_q" ? s.booking : undefined;
   // Suggested replies under every answer: what a good answer looks like here, one tap to send. (Payment and the OTP have their own cards.)
-  const chips = !s ? [st.hello] : c.busy || s.step === "id_otp" || s.step === "paying" ? [] : suggestions(s).map((x) => x.text);
+  const chips = !s || !items.length || booting ? [] : c.busy || s.step === "id_otp" || s.step === "paying" ? [] : suggestions(s).map((x) => x.text);
 
   return (
     <div className="wa-stage">
@@ -128,13 +141,12 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
         <div className="wa-head">
           <IoArrowBack size={20} />
           <span className="wa-ava" aria-hidden><BsWhatsapp size={18} /></span>
-          <div><b>Rail Saathi <MdVerified size={14} className="wa-vf" /></b><small>{c.busy ? (lang === "en" ? "recording a voice note…" : "वॉइस नोट रिकॉर्ड कर रही है…") : "online"}</small></div>
+          <div><b>Rail Saathi <MdVerified size={14} className="wa-vf" /></b><small>{c.busy || booting ? (lang === "en" ? "recording a voice note…" : "वॉइस नोट रिकॉर्ड कर रही है…") : "online"}</small></div>
           <button className="wa-x" onClick={() => setVoiceOn((x) => !x)} aria-pressed={voiceOn} title={voiceOn ? "Auto-play on: each reply plays by itself" : "Auto-play off"} aria-label="Auto-play replies">{voiceOn ? <BsVolumeUpFill size={16} /> : <BsVolumeMuteFill size={16} />}</button>
           <IoVideocam size={20} /><IoCall size={18} /><BsThreeDotsVertical size={16} />
         </div>
         <div className="wa" ref={ref}>
           <div className="wa-day">{lang === "en" ? "Messages are simulated. Nothing is sent." : "यह संदेश नकली हैं, कुछ भेजा नहीं जाता।"}</div>
-          {!s && !first && <div className="wa-sys">{lang === "en" ? "Say hello to start, by voice note or text." : "शुरू करने के लिए नमस्ते भेजिए, बोलकर या लिखकर।"}</div>}
           {items.map((m) => (
             <motion.div key={m.id} className={`wa-msg ${m.who === "user" ? "me" : ""}`} {...pop}>
               {m.voice ? (
@@ -175,7 +187,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
               </div>
             </motion.div>
           )}
-          {c.busy && <div className="wa-msg wa-typing"><i /><i /><i /></div>}
+          {(c.busy || booting) && <div className="wa-msg wa-typing"><i /><i /><i /></div>}
         </div>
         {chips.length > 0 && <div className="wa-chips">{chips.map((x) => <button key={x} onClick={() => void send(x, false)}>{x}</button>)}</div>}
         <form className="wa-input" onSubmit={(e) => { e.preventDefault(); const t = v; setV(""); void send(t, false); }}>
@@ -188,7 +200,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
       <aside className="wa-side">
         <h3>WhatsApp, voice note by voice note</h3>
         <ol>
-          <li>Send <b>{st.hello}</b>. It replies with a short voice note: who it is and what it can do.</li>
+          <li>Rail Saathi writes first, with a short voice note: who it is and what it can do. You just reply.</li>
           <li>Say where you are going in one voice note. It asks only for what is missing, one question per reply.</li>
           <li>The IRCTC code comes by SMS, the payment as a UPI request, the ticket as a card here.</li>
         </ol>
