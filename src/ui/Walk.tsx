@@ -14,14 +14,46 @@ const STEPS: { id: Stage; label: string }[] = [
   { id: "more", label: "Use cases" },
 ];
 
+// A yellow station board, as on Indian Railways platforms: the Hindi name above the English one.
+export function Board({ hi, en, pf }: { hi: string; en: string; pf?: number }) {
+  return (
+    <div className="stn" aria-label={en}>
+      <div className="board"><div className="nm"><span className="hi">{hi}</span><span className="en">{en}</span></div>{pf ? <span className="pf">{pf}</span> : null}</div>
+      <div className="posts" aria-hidden><i /><i /></div>
+    </div>
+  );
+}
+
+export function TrainIcon() {
+  return (
+    <svg viewBox="0 0 200 40" aria-hidden width="70" height="14">
+      {[2, 66].map((x) => (
+        <g key={x}><rect x={x} y="6" width="60" height="22" rx="4" fill="#F4F4F2" stroke="#1A1A1A" strokeOpacity=".25" /><rect x={x} y="21" width="60" height="3" fill="#1C4BA0" />
+          {[6, 20, 34, 48].map((w) => <rect key={w} x={x + w} y="10" width="9" height="6" rx="1.5" fill="#2A3550" />)}
+          <circle cx={x + 12} cy="31" r="3.4" fill="#2A2B30" /><circle cx={x + 48} cy="31" r="3.4" fill="#2A2B30" /></g>
+      ))}
+      <path d="M130 6h44q18 0 24 18v4h-68z" fill="#F4F4F2" stroke="#1A1A1A" strokeOpacity=".25" /><path d="M130 21h66l1 3h-67z" fill="#1C4BA0" />
+      <path d="M176 9h4q8 0 12 9h-16z" fill="#2A3550" /><circle cx="144" cy="31" r="3.4" fill="#2A2B30" /><circle cx="182" cy="31" r="3.4" fill="#2A2B30" />
+    </svg>
+  );
+}
+
 export function Stepper({ stage, onGo }: { stage: Stage; onGo: (s: Stage) => void }) {
   const at = STEPS.findIndex((s) => s.id === stage);
   return (
     <nav className="stepper" aria-label="Sections">
-      <div className="tabs" role="tablist">
-        {STEPS.map((s, i) => (
-          <button key={s.id} role="tab" aria-selected={i === at} className={`tab ${i === at ? "on" : ""}`} onClick={() => onGo(s.id)}>{s.label}</button>
-        ))}
+      <div className="tabs-wrap">
+        <div className="tabs" role="tablist">
+          {STEPS.map((s, i) => (
+            <button key={s.id} role="tab" aria-selected={i === at} className={`tab ${i === at ? "on" : ""}`} onClick={() => onGo(s.id)}>{s.label}</button>
+          ))}
+        </div>
+        {/* the train rolls to the section you are on */}
+        <div className="tab-rail" aria-hidden>
+          <div className="track" />
+          {STEPS.map((s, i) => <i key={s.id} className={`stop ${i <= at ? "on" : ""}`} style={{ left: `${(i + 0.5) * (100 / STEPS.length)}%` }} />)}
+          <motion.div className="trn" animate={{ left: `${(at + 0.5) * (100 / STEPS.length)}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }}><TrainIcon /></motion.div>
+        </div>
       </div>
     </nav>
   );
@@ -385,7 +417,7 @@ export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
     <motion.div className="welcome" {...rise} transition={{ duration: 0.45 }}>
       <section className="wsec hero">
         <div className="hero-glow" aria-hidden />
-        <p className="eyebrow">Rail Saathi · built for India Runs on Voice</p>
+        <Board hi="प्रस्थान" en="DEPARTURE" />
         <h1>Indian Railways,<br />on a call or WhatsApp.</h1>
         <p className="lede">Just say where you want to go.</p>
         <HeroCall sound={sound} onToggle={() => setSound((v) => !v)} />
@@ -405,6 +437,7 @@ export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
 
       <section className="wsec cover-sec">
         <motion.div className="wsec-core" {...reveal}>
+          <Board hi="पूरी यात्रा" en="THE WHOLE JOURNEY" />
           <h2>Every step of<br />the journey.</h2>
           <Coverage />
         </motion.div>

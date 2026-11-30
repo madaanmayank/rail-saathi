@@ -8,7 +8,7 @@ import { hhmm, type Option } from "@/engine/rail";
 import { LANGS, type Lang } from "@/lang/languages";
 import { ui } from "@/lang/ui";
 import { SCENARIOS, useScenario, type Act, type Scenario } from "./Scenario";
-import { Intro, Stepper, TwoWays, type Stage } from "./Walk";
+import { Board, Intro, Stepper, TwoWays, type Stage } from "./Walk";
 import { BsWhatsapp } from "react-icons/bs";
 import { IoCall } from "react-icons/io5";
 import { setNoise } from "@/voice/speech";
@@ -129,6 +129,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
 
       {stage === "try" && !via && (
         <motion.div className="via-pick" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+          <Board hi="यात्रा शुरू" en="START YOUR TRIP" />
           <h2>How do you want to try it?</h2>
           <p>Pick one. You can switch any time from the tabs above.</p>
           <TwoWays onPick={pickVia} />
@@ -152,6 +153,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
                 </motion.section>
               ) : (
                 <motion.section key="pre" className="precall" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+                  <Board hi="कॉल करें" en="CALL" pf={1} />
                   <h2>Call Rail Saathi</h2>
                   <p className="pc-lede">Talk the way you would to a person. Book a ticket, check or cancel one, or track a train, in your own language.</p>
                   <div className="pc-actions">
@@ -189,7 +191,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && via === "wa" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><h2>Try it on WhatsApp</h2><p>Send a voice note or tap a reply. Rail Saathi writes first.</p></div>
+            <div><Board hi="व्हाट्सऐप" en="WHATSAPP" pf={2} /><h2>Try it on WhatsApp</h2><p>Send a voice note or tap a reply. Rail Saathi writes first.</p></div>
             {langToggle("Language")}
           </header>
           <WhatsAppStage key={lang} lang={lang} />
@@ -199,7 +201,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "more" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><h2>Use cases</h2><p>Pick a situation, then watch it play out or start the call and try it yourself.</p></div>
+            <div><Board hi="सभी स्थितियाँ" en="EVERY SITUATION" pf={3} /><h2>Use cases</h2><p>Pick a situation, then watch it play out or start the call and try it yourself.</p></div>
             {langToggle("Language")}
           </header>
           <div className={`exp-layout ${showDesk ? "" : "solo"}`}>
