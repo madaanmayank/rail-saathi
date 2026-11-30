@@ -84,6 +84,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
     const t = setTimeout(async () => {
       for (const x of queue) {
         if (stop) return;
+        if (x.id <= spoken.current) continue; // skipped because the caller already replied
         spoken.current = x.id;
         if (voiceOn) await play(x.id, x.text);
       }
@@ -100,6 +101,8 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   const send = async (text: string, voice: boolean) => {
     if (!text.trim()) return;
     stopSpeaking(); setPlaying(null);
+    // The caller has moved on: whatever the bot had not finished saying is skipped, only the reply to this message plays.
+    spoken.current = Math.max(spoken.current, ...items.filter((x) => x.who === "bot").map((x) => x.id));
     if (voice) voiceTexts.current.add(text);
     if (starting.current) { waiting.current.push(text); return; }
     if (!s) {
