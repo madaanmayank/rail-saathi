@@ -16,11 +16,12 @@ export default async function handler(req, res) {
         model: process.env.SARVAM_TTS_MODEL || "bulbul:v3",
         speaker: speaker || process.env.SARVAM_TTS_SPEAKER || "neha",
         pace,
+        output_audio_codec: "mp3",
       }),
     });
     const j = await r.json();
     if (!r.ok) return res.status(r.status).json({ error: j?.error?.message || "tts failed" });
-    return res.status(200).json({ audio: (j.audios || [])[0] || null });
+    return res.status(200).json({ audio: (j.audios || [])[0] || null, mime: "audio/mpeg" });
   } catch (e) {
     return res.status(502).json({ error: String(e) });
   }

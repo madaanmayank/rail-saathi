@@ -13,7 +13,10 @@ function load() {
       const [si, dep, arr, day, km] = flat.slice(i, i + 5);
       stops.push({ code: raw.stations[si][0], dep: dep < 0 ? null : dep, arr: arr < 0 ? null : arr, day, km });
     }
-    return { number, name, type, classes: CLS.filter(([, b]) => mask & b).map(([c]) => c), stops };
+    const classes = CLS.filter(([, b]) => mask & b).map(([c]) => c);
+    // Second Sitting is not in the 2016 data: ordinary Express, Mail and Superfast trains with a Sleeper (and Jan Shatabdi) carry it (simulated).
+    if (/^(Exp|Mail|SF|JShtb)$/.test(type) && (classes.includes("SL") || type === "JShtb")) classes.push("2S");
+    return { number, name, type, classes, stops };
   });
   net = { trains };
   return net;

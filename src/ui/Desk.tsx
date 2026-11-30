@@ -1,10 +1,12 @@
 // The booking window: the form an agent would fill, filling itself as the caller talks.
 // English throughout (this side is for the viewer); the phone stays in the caller's language.
+import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Conversation } from "./useConversation";
-import { classLabel, dateLabel, placeLabel, seatColour, type Session, type Step } from "@/dialog/engine";
+import { classLabel, dateLabel, placeLabel, quotaOf, seatColour, type Session, type Step } from "@/dialog/engine";
 import { hhmm, type Option } from "@/engine/rail";
 import { FEATURES, type FeatureId } from "@/dialog/features";
+import { concessionOf, concessionPct, paxFare } from "@/engine/concessions";
 
 const SECTIONS = ["IRCTC account", "Trip", "Train", "Passengers", "Payment", "Ticket"] as const;
 
@@ -18,15 +20,20 @@ export function stageOf(step: Step): number {
 }
 
 const fade = { initial: { opacity: 0, y: 4 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.25 } };
+// A row that was just heard: slides in with a green ring that fades, so a reviewer sees what changed.
+const pop = { initial: { opacity: 0, y: 8, boxShadow: "0 0 0 3px rgba(31, 157, 85, 0.6)" }, animate: { opacity: 1, y: 0, boxShadow: "0 0 0 0px rgba(31, 157, 85, 0)" }, transition: { duration: 1.1, ease: "easeOut" as const } };
 
 function Field({ label, value, live }: { label: string; value?: string | number | null; live?: boolean }) {
   return (
-    <div className={`field ${value ? "set" : ""} ${live && !value ? "live" : ""}`}>
+    // Re-mounts when the value changes, so a field that was just heard flashes once.
+    <motion.div key={value ? `v-${value}` : "empty"} className={`field ${value ? "set" : ""} ${live && !value ? "live" : ""}`}
+      initial={value ? { boxShadow: "0 0 0 3px rgba(31, 157, 85, 0.55)", scale: 1.04 } : false}
+      animate={{ boxShadow: "0 0 0 0px rgba(31, 157, 85, 0)", scale: 1 }} transition={{ duration: 0.9, ease: "easeOut" }}>
       <span>{label}</span>
       <AnimatePresence mode="popLayout">
         {value ? <motion.b key={String(value)} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }}>{value}</motion.b> : <i>{live ? "listening…" : "—"}</i>}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }
 
@@ -72,9 +79,28 @@ export default function Desk({ c }: { c: Conversation }) {
   const ended = s && ["ended", "handoff"].includes(s.step);
   const state = (i: number) => (!s ? "todo" : i === 0 ? (idStep ? "now" : idDone ? "done" : "todo") : i < now || (i === 5 && s.booking) ? "done" : i === now && !ended ? "now" : i === now ? "done" : "todo");
 
+  // Keep the step being filled in view: as the call moves on (trip, trains, passengers, payment), the panel scrolls to it.
+  const body = useRef<HTMLDivElement>(null);
+  const filled = s ? [s.slots.from, s.slots.to, s.slots.date, s.slots.pax, s.slots.cls, s.options?.length, s.passengers.length, s.booking?.pnr].join("|") : "";
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const t = window.setTimeout(() => {
+      const secs = el.querySelectorAll<HTMLElement>(".sec.now, .sec.done");
+      const target = el.querySelector<HTMLElement>(".sec.now") ?? secs[secs.length - 1];
+      if (!target) return;
+      const top = target.offsetTop - 12; // .desk-body is position: relative
+      el.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [now, filled]);
+
   return (
     <div className="desk">
-      <p className="desk-note"><b>Behind the call</b> · what the caller never sees</p>
+      <div className="desk-proto" role="note">
+        <span className="proto-tag">Prototype only</span>
+        <p><b>This panel is for reviewers.</b> It shows what the assistant is doing behind the call. A real caller only hears a phone call: they never see this screen.</p>
+      </div>
       <div className="desk-bar">
         <span className="lights"><i /><i /><i /></span>
         <span className="desk-title">Rail Saathi · Live call</span>
@@ -87,7 +113,7 @@ export default function Desk({ c }: { c: Conversation }) {
           </motion.div>
         </AnimatePresence>
       )}
-      <div className="desk-body">
+      <div className="desk-body" ref={body}>
         {!s && (
           <div className="desk-empty">
             <b>No forms. The caller just talks.</b>
@@ -180,8 +206,9 @@ function renderSection(i: number, s: Session, c: Conversation) {
           <div className="consent"><span>DigiLocker consent sent to the caller's WhatsApp.</span><button onClick={c.approveDigilocker}>Simulate approval</button></div>
         )}
         {s.passengers.map((p, k) => (
-          <motion.div key={p.name + k} className="prow" {...fade}>
+          <motion.div key={p.name + k} className="prow" {...pop}>
             <b>{p.name}</b><span>{p.age} · {p.gender === "F" ? "Female" : "Male"}{p.lower ? " · Lower berth" : ""}</span>
+            {concessionPct(p) > 0 && <motion.span className="disc" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 400, damping: 18, delay: 0.2 }}>{concessionOf(p) === "divyang" ? "Divyangjan" : "Senior"} −{concessionPct(p)}%</motion.span>}
             <span className="src">{p.verified ? "Saved passenger" : "Said on call"}</span>
           </motion.div>
         ))}
@@ -190,7 +217,10 @@ function renderSection(i: number, s: Session, c: Conversation) {
     );
   }
   if (i === 4) {
-    const total = (s.chosen?.fare ?? 0) * Math.max(1, s.passengers.length);
+    const base = s.chosen?.fare ?? 0;
+    const full = base * Math.max(1, s.passengers.length);
+    const total = s.passengers.length ? s.passengers.reduce((sum, p) => sum + paxFare(base, p, quotaOf(s)), 0) : full;
+    const saved = full - total;
     const read = !["readback"].includes(s.step);
     return (
       <>
@@ -199,6 +229,12 @@ function renderSection(i: number, s: Session, c: Conversation) {
           <Field label="Payment" value={s.booking ? "Paid by UPI" : s.step === "paying" ? "Waiting for UPI" : ""} live={s.step === "paying"} />
           <Field label="Amount" value={`₹${total}`} />
         </div>
+        {saved > 0 && (
+          <motion.div className="saving" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+            <b>Concession applied: −₹{saved}</b>
+            <span>{s.passengers.filter((p) => concessionPct(p) > 0).map((p) => `${p.name.split(" ")[0]} ${concessionOf(p) === "divyang" ? "Divyangjan" : "senior"} −${concessionPct(p)}%`).join(" · ")} · full fare ₹{full}</span>
+          </motion.div>
+        )}
         {s.step === "paying" && (
           <div className="consent"><span>{s.device === "feature" ? "UPI 123PAY request on the caller's phone" : "UPI link sent on WhatsApp"} for ₹{total}.</span>
             <button onClick={() => c.pay(true)}>Simulate payment</button><button className="ghost2" onClick={() => c.pay(false)}>Fail it</button></div>
@@ -224,13 +260,21 @@ function renderSection(i: number, s: Session, c: Conversation) {
 // For status, train location and cancel: the ticket as the record holds it, updated as the caller asks.
 function ServiceView({ s }: { s: Session }) {
   const b = s.booking ?? s.profile.bookings.find((x) => x.passengers.some((p) => !p.cancelled)) ?? s.profile.bookings[0];
-  const last = [...s.crm].reverse().find((n) => ["status", "location", "cancel", "refund", "waitlist", "delay"].includes(n.kind));
-  const label = ({ cancel: "Cancellation", location: "Train location", refund: "Refund status", waitlist: "Waitlist confirmed", delay: "Train delay alert" } as Record<string, string>)[last?.kind ?? ""] ?? "Ticket status";
+  const last = [...s.crm].reverse().find((n) => ["status", "location", "cancel", "refund", "waitlist", "delay", "complaint", "platform", "chart", "sample"].includes(n.kind));
+  const label = ({ cancel: "Cancellation", location: "Train location", refund: "Refund status", waitlist: "Waitlist confirmed", delay: "Train delay alert", complaint: "Complaint noted", platform: "Platform changed", chart: "Chart prepared", sample: "Ticket status" } as Record<string, string>)[last?.kind ?? ""] ?? "Ticket status";
+  if (last?.kind === "complaint") {
+    return (
+      <motion.section className="sec now" {...fade}>
+        <header><span className="num">✓</span><b>Complaint noted</b><span className="sec-state">Sent to Rail Madad</span></header>
+        <div className="sec-body"><div className="ticketrow"><div><span>Passed to</span><b>Rail Madad (139)</b></div><div><span>Caller was told</span><b>It is written down and sent; they can also call 139</b></div></div></div>
+      </motion.section>
+    );
+  }
   if (!b) return <div className="desk-empty"><b>No ticket on this number.</b><span>Nothing to look up.</span></div>;
   return (
     <motion.section className="sec now" {...fade}>
       <header>
-        <span className="num">✓</span><b>{label}</b><span className="sec-state">{last ? "Record updated" : "Looking up"}</span>
+        <span className="num">✓</span><b>{label}</b><span className="sec-state">{b.sample ? "Demo ticket" : last ? "Record updated" : "Looking up"}</span>
       </header>
       <div className="sec-body">
         <div className="ticketrow">

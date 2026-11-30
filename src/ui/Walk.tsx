@@ -1,25 +1,61 @@
 // The first-visit walkthrough for an evaluator: the idea, the languages, the railway journey it covers. Then try it.
 // Pictures and motion carry the meaning; text is a few words each.
 import { motion, AnimatePresence, useInView } from "framer-motion";
+import { LinkButtons } from "./Links";
 import { useEffect, useRef, useState } from "react";
+import { BsWhatsapp, BsCheck2All, BsEmojiSmile, BsPaperclip, BsCamera, BsThreeDotsVertical, BsPlayFill } from "react-icons/bs";
+import { IoCall, IoVideocam, IoArrowBack, IoTicketOutline, IoReceiptOutline, IoShieldCheckmarkOutline, IoLanguage, IoCallOutline } from "react-icons/io5";
+import { MdVerified, MdMic } from "react-icons/md";
 
 export type Stage = "intro" | "try" | "more";
 export type Via = "call" | "wa";
 const STEPS: { id: Stage; label: string }[] = [
-  { id: "intro", label: "Welcome" },
-  { id: "try", label: "Try it" },
-  { id: "more", label: "More" },
+  { id: "intro", label: "Overview" },
+  { id: "try", label: "Try it live" },
+  { id: "more", label: "Use cases" },
 ];
+
+// A yellow station board, as on Indian Railways platforms: the Hindi name above the English one.
+export function Board({ hi, en, pf }: { hi: string; en: string; pf?: number }) {
+  return (
+    <div className="stn" aria-label={en}>
+      <div className="board"><div className="nm"><span className="hi">{hi}</span><span className="en">{en}</span></div>{pf ? <span className="pf">{pf}</span> : null}</div>
+      <div className="posts" aria-hidden><i /><i /></div>
+    </div>
+  );
+}
+
+export function TrainIcon() {
+  return (
+    <svg viewBox="0 0 200 40" aria-hidden width="70" height="14">
+      {[2, 66].map((x) => (
+        <g key={x}><rect x={x} y="6" width="60" height="22" rx="4" fill="#F4F4F2" stroke="#1A1A1A" strokeOpacity=".25" /><rect x={x} y="21" width="60" height="3" fill="#1C4BA0" />
+          {[6, 20, 34, 48].map((w) => <rect key={w} x={x + w} y="10" width="9" height="6" rx="1.5" fill="#2A3550" />)}
+          <circle cx={x + 12} cy="31" r="3.4" fill="#2A2B30" /><circle cx={x + 48} cy="31" r="3.4" fill="#2A2B30" /></g>
+      ))}
+      <path d="M130 6h44q18 0 24 18v4h-68z" fill="#F4F4F2" stroke="#1A1A1A" strokeOpacity=".25" /><path d="M130 21h66l1 3h-67z" fill="#1C4BA0" />
+      <path d="M176 9h4q8 0 12 9h-16z" fill="#2A3550" /><circle cx="144" cy="31" r="3.4" fill="#2A2B30" /><circle cx="182" cy="31" r="3.4" fill="#2A2B30" />
+    </svg>
+  );
+}
 
 export function Stepper({ stage, onGo }: { stage: Stage; onGo: (s: Stage) => void }) {
   const at = STEPS.findIndex((s) => s.id === stage);
   return (
-    <nav className="stepper" aria-label="Walkthrough">
-      {STEPS.map((s, i) => (
-        <button key={s.id} className={`step ${i === at ? "on" : i < at ? "done" : ""}`} onClick={() => onGo(s.id)} aria-current={i === at}>
-          <i>{i < at ? "✓" : i + 1}</i><span>{s.label}</span>
-        </button>
-      ))}
+    <nav className="stepper" aria-label="Sections">
+      <div className="tabs-wrap">
+        <div className="tabs" role="tablist">
+          {STEPS.map((s, i) => (
+            <button key={s.id} role="tab" aria-selected={i === at} className={`tab ${i === at ? "on" : ""}`} onClick={() => onGo(s.id)}>{s.label}</button>
+          ))}
+        </div>
+        {/* the train rolls to the section you are on */}
+        <div className="tab-rail" aria-hidden>
+          <div className="track" />
+          {STEPS.map((s, i) => <i key={s.id} className={`stop ${i <= at ? "on" : ""}`} style={{ left: `${(i + 0.5) * (100 / STEPS.length)}%` }} />)}
+          <motion.div className="trn" animate={{ left: `${(at + 0.5) * (100 / STEPS.length)}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }}><TrainIcon /></motion.div>
+        </div>
+      </div>
     </nav>
   );
 }
@@ -226,7 +262,7 @@ const COVER: { tab: string; items: Item[] }[] = [
     ["Platform changed", "New platform, said before you reach the station.", "live"],
     ["Chart ready", "Who got a berth, and what RAC means, in plain words.", "live"],
   ] },
-  { tab: "Any situation", items: [
+  { tab: "Hard moments", items: [
     ["Unsure or unclear callers", "Guides with examples, never guesses.", "live"],
     ["Noisy station", "Asks to confirm what it heard.", "live"],
     ["Slow, repeat, wait", "Speaks slower, repeats, waits.", "live"],
@@ -235,7 +271,8 @@ const COVER: { tab: string; items: Item[] }[] = [
     ["A person", "Hands over with the conversation so far.", "live"],
     ["Wheelchair help", "Lower berth, wheelchair and porter at the station.", "live"],
     ["Groups above six", "Two tickets on the same train, said upfront.", "live"],
-    ["Concessions and quotas", "Ladies, Divyangjan and other quotas.", "next"],
+    ["Concessions", "Senior citizen and Divyangjan fare concessions, the saving said in words.", "live"],
+    ["Quotas", "Ladies quota, and lower berths held for seniors and women 45+.", "live"],
   ] },
   { tab: "Any language", items: [
     ["Ten languages", "Hindi, Bhojpuri, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati, Punjabi, English.", "live"],
@@ -246,28 +283,38 @@ const COVER: { tab: string; items: Item[] }[] = [
   ] },
 ];
 
+const STAGE_ICONS = [IoTicketOutline, IoReceiptOutline, IoCall, IoShieldCheckmarkOutline, IoLanguage];
 function Coverage() {
-  // Everything at once, as chips by stage of the journey: a glance, not a read. Details on hover.
+  // A journey, not a list: five stages across the top; open one to see what is inside.
+  const [t, setT] = useState(0);
   const all = COVER.flatMap((g) => g.items), live = all.filter((i) => i[2] === "live").length;
+  const g = COVER[t];
   return (
     <div className="cover">
-      <p className="cover-count"><b>{live}</b> situations covered, <b>{all.length - live}</b> coming next</p>
-      <div className="cover-groups">
-        {COVER.map((g) => (
-          <div key={g.tab} className="cover-group">
-            <h4>{g.tab}</h4>
-            <ul className="cover-list">
-              {g.items.map(([title, line, st]) => (
-                <li key={title} title={line} className={st}>
-                  <i className={st} aria-label={st === "live" ? "Live" : "Next"} />
-                  <b>{title}</b>
-                  {st === "next" && <em>Next</em>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+      <p className="cover-count"><b>{live}</b> situations covered{all.length > live ? <>, <b>{all.length - live}</b> coming next</> : null}</p>
+      <div className="jr" role="tablist" aria-label="Stages of the journey">
+        {COVER.map((x, k) => {
+          const Ic = STAGE_ICONS[k];
+          return (
+            <button key={x.tab} role="tab" aria-selected={k === t} className={`jr-node ${k === t ? "on" : ""} ${k < t ? "past" : ""}`} onClick={() => setT(k)}>
+              <span className="jr-ic"><Ic size={24} /></span>
+              <b>{x.tab}</b>
+              <small>{x.items.length} situations</small>
+            </button>
+          );
+        })}
       </div>
+      <AnimatePresence mode="wait">
+        <motion.ul key={g.tab} className="jr-panel" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
+          {g.items.map(([title, line, st]) => (
+            <li key={title} className={st}>
+              <i className={st} aria-label={st === "live" ? "Live" : "Next"} />
+              <div><b>{title}</b><span>{line}</span></div>
+              {st === "next" && <em>Next</em>}
+            </li>
+          ))}
+        </motion.ul>
+      </AnimatePresence>
     </div>
   );
 }
@@ -290,7 +337,7 @@ function FeaturePhone() {
     <div className="fphone" aria-hidden>
       <div className="fp-ear" />
       <div className="fp-screen">
-        <small>On call · 00:42</small>
+        <small><IoCall size={9} /> On call · 00:42</small>
         <b>Rail Saathi</b>
         <span className="fp-say">“पटना जाना है, 12 नवंबर, हम दो लोग”</span>
         <span className="fp-bot">दिल्ली से पटना। कौन सी क्लास?</span>
@@ -300,32 +347,64 @@ function FeaturePhone() {
     </div>
   );
 }
+const WAVE = [5, 9, 14, 8, 12, 17, 10, 6, 13, 16, 9, 7, 12, 15, 8, 5, 10, 13, 7, 4];
+function Voice({ me, secs, text }: { me?: boolean; secs: string; text: string }) {
+  return (
+    <div className={`wb ${me ? "me" : ""}`}>
+      <div className="wb-note">
+        <span className="wb-play"><BsPlayFill size={14} /></span>
+        <span className="wb-wave">{WAVE.map((h, i) => <i key={i} style={{ height: h }} />)}</span>
+        <span className="wb-dur">{secs}</span>
+      </div>
+      <p className="wb-tx">{text}</p>
+      <span className="wb-meta">9:41 {me && <BsCheck2All size={12} className="wb-ticks" />}</span>
+    </div>
+  );
+}
 function WaMini() {
   return (
     <div className="wamini" aria-hidden>
-      <div className="wm-head"><span>🚆</span><b>Rail Saathi</b><small>WhatsApp</small></div>
+      <div className="wm-head">
+        <IoArrowBack size={13} />
+        <span className="wm-ava"><BsWhatsapp size={11} /></span>
+        <div className="wm-who"><b>Rail Saathi <MdVerified size={9} className="wm-vf" /></b><small>online</small></div>
+        <IoVideocam size={12} /><IoCall size={11} /><BsThreeDotsVertical size={11} />
+      </div>
       <div className="wm-body">
-        <div className="wm me"><i className="vn" />नमस्ते</div>
-        <div className="wm"><i className="vn" />नमस्ते, मैं रेल साथी हूँ। बताइए, कहाँ जाना है?</div>
-        <div className="wm me"><i className="vn" />दिल्ली से पटना, 12 नवंबर, हम दो लोग</div>
-        <div className="wm"><i className="vn" />कौन सी क्लास? स्लीपर, थ्री एसी या टू एसी?</div>
+        <span className="wm-day">TODAY</span>
+        <Voice me secs="0:03" text="नमस्ते" />
+        <Voice secs="0:04" text="नमस्ते! बताइए, कहाँ जाना है?" />
+        <Voice me secs="0:06" text="दिल्ली से पटना, 12 नवंबर, हम दो लोग" />
+        <Voice secs="0:05" text="कौन सी क्लास? स्लीपर, थ्री एसी या टू एसी?" />
         <div className="wm-chips"><span>स्लीपर</span><span>थ्री एसी</span><span>सबसे सस्ता</span></div>
+      </div>
+      <div className="wm-input">
+        <span className="wm-field"><BsEmojiSmile size={11} /><i>Message</i><BsPaperclip size={11} /><BsCamera size={11} /></span>
+        <span className="wm-mic"><MdMic size={13} /></span>
       </div>
     </div>
   );
 }
-function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
+export function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
   return (
     <div className="twoways">
       <div className="tw call">
         <div className="tw-stage"><FeaturePhone /></div>
-        <div className="tw-text"><b>A phone call</b><span>Any phone, even a ₹1,000 keypad phone. Speak, and it books. UPI 123PAY for payment.</span>
-          <button className="btn-primary" onClick={() => onPick("call")}>Try the call</button></div>
+        <div className="tw-text">
+          <span className="tw-badge"><IoCall size={22} /></span>
+          <b>Just call</b>
+          <span>Any phone works, even a ₹1,000 keypad phone. Say where you’re going. No app, no login, nothing to type.</span>
+          <button className="btn-primary" onClick={() => onPick("call")}><IoCallOutline size={18} /> Hear it on a call</button>
+        </div>
       </div>
-      <div className="tw wa">
+      <div className="tw wapp">
         <div className="tw-stage"><WaMini /></div>
-        <div className="tw-text"><b>WhatsApp</b><span>Voice notes or text, one step at a time. The ticket arrives in the same chat.</span>
-          <button className="btn-primary wa" onClick={() => onPick("wa")}>Try WhatsApp</button></div>
+        <div className="tw-text">
+          <span className="tw-badge wapp"><BsWhatsapp size={22} /></span>
+          <b>Or send a voice note</b>
+          <span>Speak the way you would to family. It answers step by step, and your ticket lands in the same chat.</span>
+          <button className="btn-primary btn-wapp" onClick={() => onPick("wa")}><BsWhatsapp size={17} /> Chat on WhatsApp</button>
+        </div>
       </div>
     </div>
   );
@@ -339,15 +418,17 @@ export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
     <motion.div className="welcome" {...rise} transition={{ duration: 0.45 }}>
       <section className="wsec hero">
         <div className="hero-glow" aria-hidden />
-        <p className="eyebrow">Rail Saathi · built for India Runs on Voice</p>
+        <Board hi="प्रस्थान" en="DEPARTURE" />
         <h1>Indian Railways,<br />on a call or WhatsApp.</h1>
         <p className="lede">Just say where you want to go.</p>
+        <LinkButtons big />
         <HeroCall sound={sound} onToggle={() => setSound((v) => !v)} />
         <span className="scroll-cue" aria-hidden><i /></span>
       </section>
 
       <section className="wsec ways-sec">
-        <motion.h2 className="journey-h" {...reveal}>Call it, or<br />WhatsApp it.</motion.h2>
+        <motion.h2 className="journey-h" {...reveal}>Pick up the phone,<br />or send a voice note.</motion.h2>
+        <p className="ways-sub">The same assistant, in ten languages, on whatever your family already uses.</p>
         <TwoWays onPick={onNext} />
       </section>
 
@@ -358,12 +439,13 @@ export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
 
       <section className="wsec cover-sec">
         <motion.div className="wsec-core" {...reveal}>
-          <h2>Every situation,<br />written down.</h2>
+          <Board hi="पूरी यात्रा" en="THE WHOLE JOURNEY" />
+          <h2>Every step of<br />the journey.</h2>
           <Coverage />
         </motion.div>
       </section>
 
-      <button className="fab" onClick={() => onNext()}>Try it <span aria-hidden>→</span></button>
+      <button className="fab" onClick={() => onNext()}>Try it live <span aria-hidden>→</span></button>
     </motion.div>
   );
 }

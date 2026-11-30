@@ -80,14 +80,53 @@ async function browserSpeak(text: string, lang: Lang, rate: number, gen: number,
   });
 }
 
+// ---------- saved voice ----------
+// A line that has been spoken before is played from a file in public/audio/demo, never from the server. Scripted demos repeat the
+// same words every run, so after one recording pass they cost nothing. Record mode (?record=1, dev server only) saves new lines.
+let saved: Record<string, string> | null = null;
+let savedLoad: Promise<void> | null = null;
+function loadSaved(): Promise<void> {
+  savedLoad ??= fetch("/audio/demo/manifest.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((m) => { saved = m; });
+  return savedLoad;
+}
+export function audioKey(text: string, lang: Lang, speaker: string | undefined, rate: number): string {
+  const str = `${lang}|${speaker ?? "default"}|${rate.toFixed(2)}|${text}`;
+  let a = 2166136261, b = 5381;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = (Math.imul(b, 33) ^ c) >>> 0; }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+function checkMode(): boolean {
+  try { return new URLSearchParams(window.location.search).get("record") === "check"; } catch { return false; }
+}
+export function recordMode(): boolean {
+  try { return new URLSearchParams(window.location.search).get("record") === "1" || localStorage.getItem("railsaathi.record") === "1"; } catch { return false; }
+}
+async function saveClip(key: string, audio: string, ext = "mp3"): Promise<void> {
+  try { await fetch("/__demo-audio", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, audio, ext }) }); if (saved) saved[key] = `${key}.${ext}`; } catch { /* only the dev server can save */ }
+}
+const DEMO_SPEED = 1.12;
+function playFile(url: string, gen: number): Promise<boolean> {
+  if (gen !== speakGen) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const a = new Audio(url);
+    a.playbackRate = DEMO_SPEED; // saved demo voice plays 12% faster, pitch kept; no re-recording needed
+    currentAudio = a;
+    speakingResolve = () => resolve(true);
+    a.onended = () => { currentAudio = null; speakingResolve = null; resolve(true); };
+    a.onerror = () => { currentAudio = null; speakingResolve = null; resolve(false); };
+    a.play().catch(() => resolve(false));
+  });
+}
+
 async function sarvamSpeak(text: string, lang: Lang, rate: number, gen: number, speaker?: string): Promise<void> {
   const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang: LANGS[lang].bcp, pace: rate, speaker }) });
   if (!r.ok) { if (r.status === 402 || r.status === 401 || r.status === 403) voiceDown(r.status === 402 ? "Sarvam has no credits" : "Sarvam key rejected"); throw new Error("tts " + r.status); }
   const { audio } = await r.json();
   if (!audio) throw new Error("tts empty");
+  if (recordMode()) void saveClip(audioKey(text, lang, speaker, rate), audio);
   if (gen !== speakGen) return; // superseded while the audio was being made
   return new Promise((resolve) => {
-    const a = new Audio(`data:audio/wav;base64,${audio}`);
+    const a = new Audio(`data:audio/mpeg;base64,${audio}`);
     currentAudio = a;
     speakingResolve = resolve;
     a.onended = () => { currentAudio = null; speakingResolve = null; resolve(); };
@@ -101,6 +140,23 @@ export async function speak(text: string, lang: Lang, opts: { muted?: boolean; r
   const rate = opts.rate ?? 1;
   stopSpeaking(); // never two voices at once
   const gen = speakGen;
+  await loadSaved();
+  const key = audioKey(text, lang, opts.speaker, rate);
+  if (checkMode()) {
+    // Check mode (?record=check): list the lines that have no saved file, and move on at once.
+    if (!saved?.[key]) ((window as unknown as { __missing?: string[] }).__missing ??= []).push(`${lang}|${opts.speaker ?? "default"}|${text}`);
+    return;
+  }
+  if (recordMode()) {
+    // Record mode: make sure the line is saved (fetch it once if not), and move on at once without playing it.
+    if (!saved?.[key] && getHealth().tts) { try { await sarvamSpeak(text, lang, rate, -1, opts.speaker); } catch { /* try the next line */ } }
+    return;
+  }
+  const file = saved?.[key];
+  if (file) {
+    report("Voice output", "snapshot", "saved recording");
+    if (await playFile(`/audio/demo/${file}`, gen)) return;
+  }
   let liveFailed = false;
   await attempt(
     "Voice output",
@@ -257,4 +313,84 @@ export function setNoise(on: boolean): void {
   gain.gain.value = 0.18;
   src.connect(gain).connect(noiseCtx.destination);
   src.start();
+}
+
+
+// ---------- a voice note: records until the user sends it, then understands the whole thing ----------
+export interface Note { stop: () => Promise<string>; cancel: () => void }
+
+export function recordNote(lang: Lang, h: { onInterim?: (t: string) => void; onError?: (m: string) => void }): Note | null {
+  stopListening();
+  if (getHealth().stt && getMode() !== "mock" && "MediaRecorder" in window) return sarvamNote(lang, h);
+  if (!browserSttSupported()) { h.onError?.("no-stt"); return null; }
+  return browserNote(lang, h);
+}
+
+// Browser speech recognition, kept running through pauses; the text is handed over only when the user sends the note.
+function browserNote(lang: Lang, h: { onInterim?: (t: string) => void; onError?: (m: string) => void }): Note {
+  const SR = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+  const rec = new SR();
+  rec.lang = LANGS[lang].bcp;
+  rec.interimResults = true;
+  rec.continuous = true;
+  let text = "", interim = "", ending = false;
+  let done: ((t: string) => void) | null = null;
+  rec.onresult = (e: any) => {
+    interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) text += (text ? " " : "") + r[0].transcript.trim();
+      else interim += r[0].transcript;
+    }
+    h.onInterim?.((text + " " + interim).trim());
+  };
+  rec.onerror = (e: any) => { if (e.error !== "no-speech" && e.error !== "aborted") h.onError?.(e.error ?? "speech error"); };
+  // Chrome ends recognition on its own after a pause or a while: keep going until the user sends.
+  rec.onend = () => {
+    if (!ending) { try { rec.start(); } catch { /* already running */ } return; }
+    done?.((text + " " + interim).trim());
+  };
+  try { rec.start(); } catch (e) { h.onError?.(String(e)); }
+  return {
+    stop: () => new Promise((res) => { ending = true; done = res; rec.stop(); setTimeout(() => res((text + " " + interim).trim()), 1500); }),
+    cancel: () => { ending = true; done = () => {}; rec.abort(); },
+  };
+}
+
+// Sarvam: record the audio, and send the whole file for transcription when the user sends the note.
+function sarvamNote(lang: Lang, h: { onInterim?: (t: string) => void; onError?: (m: string) => void }): Note {
+  let recorder: MediaRecorder | null = null;
+  let stream: MediaStream | null = null;
+  let cancelled = false;
+  const chunks: Blob[] = [];
+  const ready = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((s) => {
+    if (cancelled) { s.getTracks().forEach((t) => t.stop()); return; }
+    stream = s;
+    recorder = new MediaRecorder(s);
+    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    recorder.start();
+  }).catch((e) => h.onError?.(String(e)));
+  const release = () => stream?.getTracks().forEach((t) => t.stop());
+  return {
+    stop: async () => {
+      await ready;
+      if (!recorder) return "";
+      const stopped = new Promise<void>((r) => { recorder!.onstop = () => r(); });
+      if (recorder.state === "recording") recorder.stop();
+      await stopped; release();
+      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      if (blob.size < 2000) return "";
+      try {
+        const r = await fetch(`/api/stt?lang=${LANGS[lang].bcp}`, { method: "POST", headers: { "content-type": blob.type }, body: blob });
+        if (!r.ok) throw new Error("stt " + r.status);
+        const j = await r.json();
+        report("Speech to text", "live", `Sarvam, heard ${j.language_code ?? "?"}`);
+        return String(j.transcript ?? "").trim();
+      } catch (err) {
+        report("Speech to text", "fallback", String((err as Error).message));
+        return "";
+      }
+    },
+    cancel: () => { cancelled = true; if (recorder?.state === "recording") recorder.stop(); release(); },
+  };
 }

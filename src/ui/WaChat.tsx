@@ -4,13 +4,15 @@
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { useConversation } from "./useConversation";
-import { listen, speak, stopListening, stopSpeaking } from "@/voice/speech";
+import { recordNote, speak, stopListening, stopSpeaking, type Note } from "@/voice/speech";
 import { classLabel, dateLabel, placeLabel } from "@/dialog/engine";
 import { hhmm } from "@/engine/rail";
 import { resetNumber } from "@/store/profiles";
-import { Mic, Play, Send } from "./icons";
+import { BsWhatsapp, BsCheck2All, BsEmojiSmile, BsPaperclip, BsCamera, BsThreeDotsVertical, BsPlayFill, BsPauseFill, BsVolumeUpFill, BsVolumeMuteFill } from "react-icons/bs";
+import { IoCall, IoVideocam, IoArrowBack, IoSend, IoTrashOutline } from "react-icons/io5";
+import { MdVerified, MdMic } from "react-icons/md";
 import type { Lang } from "@/lang/languages";
-import { suggestions } from "./suggest";
+import { useSuggestions } from "./suggest";
 
 // A number of its own, so a WhatsApp booking never mixes with the phone call demo.
 export const WA_PHONE = "98111 22334";
@@ -24,6 +26,9 @@ const STARTERS: Record<"hi" | "en", { hello: string; examples: string[] }> = {
 
 const GREETING = /^(hi+|hello|hey|hlo|namaste|namaskar|नमस्ते|नमस्कार|हेलो|हैलो|हाय|राम राम|ram ram|pranam|प्रणाम|সত্|নমস্কার|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|सत श्री अकाल|sat sri akal|வணக்கம்)[\s!.,।]*$/i;
 
+const WAVE = [5, 9, 14, 8, 12, 17, 10, 6, 13, 16, 9, 7, 12, 15, 8, 5, 10, 13, 7, 4, 9, 12];
+const clock = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: false });
+
 function secs(text: string) { return Math.max(2, Math.min(29, Math.round(text.length / 14))); }
 
 export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
@@ -31,8 +36,13 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   const [v, setV] = useState("");
   const [rec, setRec] = useState(false);
   const [heard, setHeard] = useState("");
+  const [recSecs, setRecSecs] = useState(0); // length of the voice note being recorded
+  const [sending, setSending] = useState(false); // the note was sent and is being turned into words
+  const note = useRef<Note | null>(null);
   const [voiceOn, setVoiceOn] = useState(true);
   const [first, setFirst] = useState<{ text: string; voice: boolean } | null>(null);
+  const [booting, setBooting] = useState(false); // Rail Saathi is "recording" its first voice note
+  const booted = useRef(false);
   const [playing, setPlaying] = useState<number | null>(null);
   const voiceTexts = useRef(new Set<string>());
   const starting = useRef(false);
@@ -82,7 +92,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
       starting.current = true;
       setFirst({ text, voice });
       resetNumber(WA_PHONE);
-      await c.begin(WA_PHONE, { lang });
+      await c.begin(WA_PHONE, { lang, sample: true });
       // "Hello" just opens the chat. Anything more ("Delhi to Patna, two of us") is also the first answer.
       if (!GREETING.test(text.trim())) await c.sendText(text, 0.9);
       starting.current = false;
@@ -98,46 +108,68 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
     void c.sendText(next, 0.9);
   }, [c.busy, c.lines.length]);
 
-  const record = () => {
-    if (rec) { stopListening(); setRec(false); return; }
+  // Like WhatsApp: tap the mic to start, speak as long as you like (pauses are fine), tap send to send the whole note, or the bin to throw it away.
+  useEffect(() => { if (!rec) return; setRecSecs(0); const t = setInterval(() => setRecSecs((x) => x + 1), 1000); return () => clearInterval(t); }, [rec]);
+  const startNote = () => {
     stopSpeaking(); setPlaying(null);
-    setRec(true); setHeard("");
-    listen((s?.lang ?? lang) as Lang, {
-      onInterim: (t) => setHeard(t),
-      onFinal: (t) => { setRec(false); setHeard(""); void send(t, true); },
-      onEnd: () => setRec(false),
-      onError: () => setRec(false),
-    });
+    const n = recordNote((s?.lang ?? lang) as Lang, { onInterim: (t) => setHeard(t), onError: () => { setRec(false); note.current = null; } });
+    if (!n) return;
+    note.current = n; setHeard(""); setRec(true);
   };
+  const sendNote = async () => {
+    const n = note.current; if (!n) return;
+    note.current = null; setSending(true);
+    const text = await n.stop();
+    setRec(false); setHeard(""); setSending(false);
+    if (text) void send(text, true);
+  };
+  const cancelNote = () => { note.current?.cancel(); note.current = null; setRec(false); setHeard(""); };
+  useEffect(() => () => { note.current?.cancel(); }, []);
 
-  const restart = () => { waiting.current = []; starting.current = false; stopSpeaking(); stopListening(); c.reset(); setFirst(null); spoken.current = 0; voiceTexts.current.clear(); cuts.current.clear(); resetNumber(WA_PHONE); };
+  // The chat opens with Rail Saathi writing first: a short pause, then the intro as a voice note.
+  const startChat = async () => {
+    if (starting.current) return;
+    starting.current = true; setBooting(true);
+    resetNumber(WA_PHONE);
+    await new Promise((r) => setTimeout(r, 1100));
+    await c.begin(WA_PHONE, { lang, sample: true });
+    setBooting(false); starting.current = false;
+  };
+  useEffect(() => { if (booted.current) return; booted.current = true; void startChat(); }, []);
+
+  const restart = () => { waiting.current = []; starting.current = false; stopSpeaking(); stopListening(); c.reset(); setFirst(null); spoken.current = 0; voiceTexts.current.clear(); cuts.current.clear(); void startChat(); };
 
   const st = STARTERS[lang];
   const b = s?.step === "booked" || s?.step === "return_q" ? s.booking : undefined;
   // Suggested replies under every answer: what a good answer looks like here, one tap to send. (Payment and the OTP have their own cards.)
-  const chips = !s ? [st.hello] : c.busy || s.step === "id_otp" || s.step === "paying" ? [] : suggestions(s).map((x) => x.text);
+  const suggested = useSuggestions(c);
+  const chips = !s || !items.length || booting || c.busy || s.step === "id_otp" || s.step === "paying" ? [] : suggested.map((x) => x.text);
 
   return (
     <div className="wa-stage">
       <div className="wa-phone">
         <div className="wa-head">
-          <span className="wa-ava" aria-hidden>🚆</span>
-          <div><b>Rail Saathi</b><small>{c.busy ? (lang === "en" ? "recording a voice note…" : "वॉइस नोट रिकॉर्ड कर रही है…") : "WhatsApp · +91 98111 22334"}</small></div>
-          <button className="wa-x" onClick={() => setVoiceOn((x) => !x)} aria-pressed={voiceOn}>{voiceOn ? "Auto-play on" : "Auto-play off"}</button>
+          <IoArrowBack size={20} />
+          <span className="wa-ava" aria-hidden><BsWhatsapp size={18} /></span>
+          <div><b>Rail Saathi <MdVerified size={14} className="wa-vf" /></b><small>{c.busy || booting ? (lang === "en" ? "recording a voice note…" : "वॉइस नोट रिकॉर्ड कर रही है…") : "online"}</small></div>
+          <button className="wa-x" onClick={() => setVoiceOn((x) => !x)} aria-pressed={voiceOn} title={voiceOn ? "Auto-play on: each reply plays by itself" : "Auto-play off"} aria-label="Auto-play replies">{voiceOn ? <BsVolumeUpFill size={16} /> : <BsVolumeMuteFill size={16} />}</button>
+          <IoVideocam size={20} /><IoCall size={18} /><BsThreeDotsVertical size={16} />
         </div>
         <div className="wa" ref={ref}>
           <div className="wa-day">{lang === "en" ? "Messages are simulated. Nothing is sent." : "यह संदेश नकली हैं, कुछ भेजा नहीं जाता।"}</div>
-          {!s && !first && <div className="wa-sys">{lang === "en" ? "Say hello to start, by voice note or text." : "शुरू करने के लिए नमस्ते भेजिए, बोलकर या लिखकर।"}</div>}
           {items.map((m) => (
             <motion.div key={m.id} className={`wa-msg ${m.who === "user" ? "me" : ""}`} {...pop}>
               {m.voice ? (
                 <>
-                  <button className={`wa-note ${playing === m.id ? "on" : ""}`} onClick={() => play(m.id, m.text)} aria-label="Play voice note">
-                    <Play size={13} /><span className="bars" /><em>0:{String(secs(m.text)).padStart(2, "0")}</em>
+                  <button className={`wa-note ${playing === m.id ? "on" : ""} ${m.who === "user" ? "mine" : ""}`} onClick={() => play(m.id, m.text)} aria-label="Play voice note">
+                    <span className="wa-pl">{playing === m.id ? <BsPauseFill size={16} /> : <BsPlayFill size={16} />}</span>
+                    <span className="wa-wv">{WAVE.map((h, i) => <i key={i} style={{ height: h }} />)}</span>
+                    <em>0:{String(secs(m.text)).padStart(2, "0")}</em>
                   </button>
                   <div className="wa-tx">{m.text}</div>
                 </>
               ) : m.text}
+              <span className="wa-time">{clock} {m.who === "user" && <BsCheck2All size={14} className="wa-ticks" />}</span>
             </motion.div>
           ))}
           {s?.step === "id_otp" && s.sms && (
@@ -165,20 +197,30 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
               </div>
             </motion.div>
           )}
-          {c.busy && <div className="wa-msg wa-typing"><i /><i /><i /></div>}
+          {(c.busy || booting) && <div className="wa-msg wa-typing"><i /><i /><i /></div>}
         </div>
         {chips.length > 0 && <div className="wa-chips">{chips.map((x) => <button key={x} onClick={() => void send(x, false)}>{x}</button>)}</div>}
         <form className="wa-input" onSubmit={(e) => { e.preventDefault(); const t = v; setV(""); void send(t, false); }}>
-          <input value={rec ? heard || (lang === "en" ? "Listening… tap the mic to stop" : "सुन रही हूँ… रोकने के लिए माइक दबाएँ") : v} onChange={(e) => setV(e.target.value)} disabled={rec}
-            placeholder={lang === "en" ? "Message, or tap the mic for a voice note" : "लिखिए, या वॉइस नोट के लिए माइक दबाइए"} aria-label="WhatsApp message" />
-          {v.trim() ? <button type="submit" aria-label="Send"><Send size={16} /></button>
-            : <button type="button" className={rec ? "rec" : ""} onClick={record} aria-label={rec ? "Stop recording" : "Record a voice note"}><Mic size={16} /></button>}
+          {rec || sending ? (
+            <div className="wa-rec">
+              <button type="button" className="wa-bin" onClick={cancelNote} disabled={sending} aria-label="Discard voice note"><IoTrashOutline size={20} /></button>
+              <span className="wa-dot" aria-hidden />
+              <span className="wa-clock">{Math.floor(recSecs / 60)}:{String(recSecs % 60).padStart(2, "0")}</span>
+              <span className="wa-live">{sending ? (lang === "en" ? "Sending…" : "भेज रही हूँ…") : heard || (lang === "en" ? "Recording… tap send when you are done" : "रिकॉर्ड हो रहा है… बोलकर पूरा करें, फिर भेजें")}</span>
+            </div>
+          ) : (
+            <div className="wa-pill"><span className="wa-in-ic"><BsEmojiSmile size={20} /></span><input value={v} onChange={(e) => setV(e.target.value)}
+              placeholder={lang === "en" ? "Message, or tap the mic for a voice note" : "लिखिए, या वॉइस नोट के लिए माइक दबाइए"} aria-label="WhatsApp message" /><span className="wa-in-ic"><BsPaperclip size={19} /><BsCamera size={19} /></span></div>
+          )}
+          {rec || sending ? <button type="button" onClick={() => void sendNote()} disabled={sending} aria-label="Send voice note"><IoSend size={18} /></button>
+            : v.trim() ? <button type="submit" aria-label="Send"><IoSend size={18} /></button>
+            : <button type="button" onClick={startNote} aria-label="Record a voice note"><MdMic size={22} /></button>}
         </form>
       </div>
       <aside className="wa-side">
         <h3>WhatsApp, voice note by voice note</h3>
         <ol>
-          <li>Send <b>{st.hello}</b>. It replies with a short voice note: who it is and what it can do.</li>
+          <li>Rail Saathi writes first, with a short voice note: who it is and what it can do. You just reply.</li>
           <li>Say where you are going in one voice note. It asks only for what is missing, one question per reply.</li>
           <li>The IRCTC code comes by SMS, the payment as a UPI request, the ticket as a card here.</li>
         </ol>

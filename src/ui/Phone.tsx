@@ -1,6 +1,6 @@
 // The demo: product story and steps on the left (English, for judges),
 // an iPhone 17 Pro on the right running the call (caller's language only).
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { useConversation, type Conversation } from "./useConversation";
 import { berthSummary, classLabel, dateLabel, journeyCard, localNames, placeLabel, seatColour, spokenTime, spokenTrain, type Session, type Step } from "@/dialog/engine";
@@ -8,13 +8,16 @@ import { hhmm, type Option } from "@/engine/rail";
 import { LANGS, type Lang } from "@/lang/languages";
 import { ui } from "@/lang/ui";
 import { SCENARIOS, useScenario, type Act, type Scenario } from "./Scenario";
-import { Intro, Stepper, type Stage } from "./Walk";
+import { Board, Intro, Stepper, TwoWays, type Stage } from "./Walk";
+import { BsWhatsapp } from "react-icons/bs";
+import { IoCall } from "react-icons/io5";
 import { setNoise } from "@/voice/speech";
 import { ServiceLog, Transcript, WhatsApp } from "./Panels";
 import Desk, { FeaturePanel } from "./Desk";
 import { YOUR_PHONE, getProfile, resetNumber } from "@/store/profiles";
 import { WhatsAppStage } from "./WaChat";
-import { suggestions } from "./suggest";
+import { DEMO_DAY, fillDates, pinClock } from "@/data/calendar";
+import { useSuggestions } from "./suggest";
 import type { Via } from "./Walk";
 import { Chat, Keypad, Mic, Phone as PhoneIcon, Play } from "./icons";
 
@@ -64,8 +67,11 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const hasTicket = !!mine?.bookings.length;
   const first = mine?.bookings[0]?.passengers.find((p) => !p.cancelled)?.name.split(" ")[0] ?? "Rohit";
   const phoneOf = (x: Scenario) => (x.id === "first" || (x.personal && hasTicket) ? yourPhone : x.phone);
-  const named = (acts?: Act[]) => acts?.map((a) => ("say" in a ? { ...a, say: a.say.replace("{name}", first) } : a));
-  const playable = (x: Scenario): Scenario => ({ ...x, phone: phoneOf(x), acts: named(x.acts)!, actsEn: named(x.actsEn) });
+  // A scripted demo never touches the visitor's own record: it plays on its own sample caller.
+  const demoPhoneOf = (x: Scenario) => (x.id === "first" ? "98765 00001" : x.phone);
+  const named = (acts?: Act[], en = false) => acts?.map((a) => ("say" in a ? { ...a, say: fillDates(a.say.replace("{name}", first), en ? "en" : "hi") } : a));
+  const demoActs = (acts: Act[] | undefined, en: boolean) => acts?.map((a) => ("say" in a ? { ...a, say: fillDates(a.say.replace("{name}", "Rohit"), en ? "en" : "hi") } : a));
+  const playable = (x: Scenario): Scenario => ({ ...x, phone: demoPhoneOf(x), acts: demoActs(x.acts, false)!, actsEn: demoActs(x.actsEn, true) });
   const prepare = (x: Scenario) => { if (x.id === "first" && stage !== "try") resetNumber(yourPhone); else if (phoneOf(x) !== yourPhone) resetNumber(x.phone); };
   // "Anywhere" starts in the chosen language (Hindi by default); a regional number starts in that region's own language.
   const lang2 = sel.id === "first" ? (region === "any" ? lang : undefined) : sel.actsEn ? lang : undefined;
@@ -77,20 +83,23 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
     setStage(to);
   };
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
-  const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback, opening: sel.opening }); };
-  const watch = () => { if (sel.id === "first") { sc.stop(); c.reset(); resetNumber(yourPhone); } else prepare(sel); void sc.play(playable(sel), lang); };
+  const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback, opening: sel.opening, sample: sel.id === "first" }); };
+  const watch = () => { sc.stop(); c.reset(); pinClock(DEMO_DAY); void sc.play(playable(sel), lang); };
   const startFresh = () => { sc.stop(); c.reset(); resetNumber(yourPhone); setSelId("first"); setStage("try"); };
   const pickRegion = (id: string) => { if (busy) return; c.reset(); setRegion(id); };
   const busy = !!sc.running || (!!c.session && c.active);
 
   // What the caller could say right now, under every answer: a tap says it.
-  const sugg = c.session && c.active && !sc.running && !c.busy ? suggestions(c.session) : [];
+  const claudeSugg = useSuggestions(c, !sc.running && !c.session?.demo);
+  const sugg = c.session && c.active && !sc.running && !c.busy ? claudeSugg : [];
   const cue = sugg.length ? (
     <div className="suggest" aria-label="You could say">
-      <span>{c.micError ? "Mic is off here: tap an answer, or type" : "Tap to answer"}</span>
+      <span>Prototype help · ideas for what to say, tap to say it</span>
       {sugg.map((x) => <button key={x.text} onClick={() => void (x.digits ? c.sendDigits(x.text) : c.sendText(x.text))}>{x.digits ? `${x.text} (the SMS code)` : x.text}</button>)}
     </div>
   ) : null;
+  // The prototype's behind-the-scenes panel appears only once the call is under way and the assistant has said something.
+  const showDesk = !!c.session && c.lines.some((l) => l.who === "bot");
   const pickVia = (v: Via) => { sc.stop(); c.reset(); setVia(v); };
   const booked = !!c.session?.crm.some((n) => n.kind === "booking");
 
@@ -101,7 +110,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       </div>
     </div>
   );
-  const phone = <IPhone><CallApp c={c} scenario={sel} onStart={callMe} hint={stage === "try"} chips={cue} /></IPhone>;
+  const phone = <IPhone><CallApp c={c} scenario={sel} onStart={callMe} hint={stage === "try"} /></IPhone>;
 
   return (
     <main className="exp2">
@@ -112,52 +121,67 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && (
         <div className="via-bar">
           <div className="via-seg" role="tablist" aria-label="How to try it">
-            <button role="tab" aria-selected={via === "call"} className={via === "call" ? "on" : ""} onClick={() => pickVia("call")}><PhoneIcon size={16} /> Phone call</button>
-            <button role="tab" aria-selected={via === "wa"} className={via === "wa" ? "on" : ""} onClick={() => pickVia("wa")}><span aria-hidden>💬</span> WhatsApp</button>
+            <button role="tab" aria-selected={via === "call"} className={via === "call" ? "on" : ""} onClick={() => pickVia("call")}><IoCall size={17} /> Phone call</button>
+            <button role="tab" aria-selected={via === "wa"} className={via === "wa" ? "on" : ""} onClick={() => pickVia("wa")}><BsWhatsapp size={16} /> WhatsApp</button>
           </div>
         </div>
       )}
 
       {stage === "try" && !via && (
         <motion.div className="via-pick" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+          <Board hi="यात्रा शुरू" en="START YOUR TRIP" />
           <h2>How do you want to try it?</h2>
-          <p>Same assistant, same languages. Pick one, and switch any time from the tabs above.</p>
-          <div className="via-cards">
-            <button onClick={() => pickVia("call")}><span className="ic" aria-hidden>📞</span><b>Phone call</b><em>Talk to it like calling a helpline. Works on any phone, even a keypad phone.</em></button>
-            <button onClick={() => pickVia("wa")}><span className="ic wa" aria-hidden>💬</span><b>WhatsApp</b><em>Send a voice note or a message. It answers one step at a time, with the ticket in the chat.</em></button>
-          </div>
+          <p>Pick one. You can switch any time from the tabs above.</p>
+          <TwoWays onPick={pickVia} />
         </motion.div>
       )}
 
       {stage === "try" && via === "call" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-          <header className="stage-head">
-            <div><h2>Book a ticket on a call</h2><p>Tap <b>Start call</b>, then just talk.</p></div>
-            <div className="head-actions">
-              {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button>
-                : <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch a demo</button>}
-              {region === "any" ? langToggle("Start in") : null}
-            </div>
-          </header>
-          <div className="reg-row" title="The area code of a number picks the language the call starts in. It follows you if you switch.">
-            <span>Call from</span>
-            {REGIONS.map((r) => (
-              <button key={r.id} className={region === r.id ? "on" : ""} disabled={busy} onClick={() => pickRegion(r.id)}>{r.label}<em>{r.note}</em></button>
-            ))}
-          </div>
+          {sc.running && (
+            <div className="demo-bar"><span><i /> Demo playing: the app and the caller, two voices</span><button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button></div>
+          )}
           <div className="try-grid">
             <section className="device-col">
               {phone}
-              {!c.session && <p className="fresh">{hasTicket ? <>You already have a record here. <button onClick={startFresh}>Start fresh</button> · </> : null}Prefer to watch? <button onClick={watch}>Play a demo</button> (the app and the caller, two voices)</p>}
+              {cue}
             </section>
-            <section className="desk-col"><Desk c={c} /></section>
+            <AnimatePresence mode="wait">
+              {showDesk ? (
+                <motion.section key="desk" className="desk-col" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
+                  <Desk c={c} />
+                </motion.section>
+              ) : (
+                <motion.section key="pre" className="precall" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+                  <Board hi="कॉल करें" en="CALL" pf={1} />
+                  <h2>Call Rail Saathi</h2>
+                  <p className="pc-lede">Talk the way you would to a person. Book a ticket, check or cancel one, or track a train, in your own language.</p>
+                  <div className="pc-actions">
+                    <button className="btn-primary big" onClick={callMe} disabled={busy}><IoCall size={18} /> Start call</button>
+                    <button className="btn-ghost big" onClick={watch} disabled={busy}><Play size={14} /> Watch a demo</button>
+                  </div>
+                  <div className="pc-opts">
+                    {region === "any" && langToggle("Language")}
+                    <label className="pc-select"><span>Calling from</span>
+                      <select value={region} disabled={busy} onChange={(e) => pickRegion(e.target.value)}>
+                        {REGIONS.map((r) => <option key={r.id} value={r.id}>{r.label} · starts in {r.note}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  {hasTicket && <p className="pc-note">You already have a ticket on this browser. <button onClick={startFresh}>Start fresh</button></p>}
+                  <button className="pc-more" onClick={() => go("more")}>
+                    <span><b>Looking for cancel, refund, alerts and more?</b><em>Open all use cases</em></span><span aria-hidden>→</span>
+                  </button>
+                </motion.section>
+              )}
+            </AnimatePresence>
           </div>
           {booked && (
             <motion.div className="done-bar" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
               <div><b>Ticket booked.</b><span>A record was saved in this browser, so it knows you next time.</span></div>
               <div className="head-actions">
                 <button className="btn-ghost" onClick={() => pickVia("wa")}>Try it on WhatsApp</button>
-                <button className="btn-primary" onClick={() => go("more")}>See what else it can do</button>
+                <button className="btn-primary" onClick={() => go("more")}>Open all use cases</button>
               </div>
             </motion.div>
           )}
@@ -167,7 +191,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && via === "wa" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><h2>Book on WhatsApp</h2><p>Same conversation, one voice note at a time.</p></div>
+            <div><Board hi="व्हाट्सऐप" en="WHATSAPP" pf={2} /><h2>Try it on WhatsApp</h2><p>Send a voice note or tap a reply. Rail Saathi writes first.</p></div>
             {langToggle("Language")}
           </header>
           <WhatsAppStage key={lang} lang={lang} />
@@ -177,10 +201,10 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "more" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><h2>What else it handles</h2><p>{hasTicket ? "These use the ticket you just booked." : "Book a ticket first, and these use yours."}</p></div>
+            <div><Board hi="सभी स्थितियाँ" en="EVERY SITUATION" pf={3} /><h2>Use cases</h2><p>Pick a situation, then watch it play out or start the call and try it yourself.</p></div>
             {langToggle("Language")}
           </header>
-          <div className="exp-layout">
+          <div className={`exp-layout ${showDesk ? "" : "solo"}`}>
             <aside className="cases" aria-label="Cases">
               {(["Your ticket", "We call you", "Tricky situations"] as const).map((g) => (
                 <div key={g} className="case-group">
@@ -213,8 +237,15 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
             </aside>
             <section className="device-col">
               {phone}
+              {cue}
             </section>
-            <section className="desk-col"><Desk c={c} /><FeaturePanel c={c} /></section>
+            <AnimatePresence>
+              {showDesk && (
+                <motion.section className="desk-col" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
+                  <Desk c={c} /><FeaturePanel c={c} />
+                </motion.section>
+              )}
+            </AnimatePresence>
           </div>
         </motion.div>
       )}
@@ -248,7 +279,7 @@ function IPhone({ children }: { children: React.ReactNode }) {
 }
 
 // ---------------- the call app ----------------
-function CallApp({ c, scenario, onStart, hint, chips }: { c: Conversation; scenario: Scenario; onStart: () => void; hint?: boolean; chips?: React.ReactNode }) {
+function CallApp({ c, scenario, onStart, hint }: { c: Conversation; scenario: Scenario; onStart: () => void; hint?: boolean }) {
   const s = c.session;
   const lang: Lang = s?.lang ?? "hi";
   const T = ui(lang);
@@ -325,22 +356,20 @@ function CallApp({ c, scenario, onStart, hint, chips }: { c: Conversation; scena
           </div>
         </div>
       )}
-      {inCall && !keys && chips}
-      {c.micError && inCall && !keys && !chips && <div className="mic-off">{T.micOff}</div>}
-      {typing && inCall && <TypeLine placeholder={T.typeHere} send={T.send} onSend={(t) => c.sendText(t)} onClose={() => setTyping(false)} />}
+      {c.micError && inCall && !keys && <div className="mic-off">{T.micOff}</div>}
 
       <footer className="call-controls">
         {inCall ? (
           <>
-            <div className="ctrl-row">
-              <CtrlBtn label={T.keypad} active={keys} onClick={() => setKeys(!keys)}><Keypad size={22} /></CtrlBtn>
-              <button className={`speak ${c.listening ? "on" : ""}`} onClick={() => (c.listening ? c.stopListening() : c.startListening())} aria-label={T.talk}>
-                <Mic size={30} />
-              </button>
-              <CtrlBtn label={T.keyboard} active={typing} onClick={() => setTyping(!typing)}><span className="aa">Aa</span></CtrlBtn>
-            </div>
             <div className="state-line">{state || T.talk}</div>
-            <button className="end" onClick={() => c.end()} aria-label={T.hangup}><PhoneIcon size={18} /><span>{T.hangup}</span></button>
+            <div className="call-bar">
+              <CtrlBtn label={c.listening ? "Mute" : "Unmute"} active={!c.listening} onClick={() => (c.listening ? c.stopListening() : c.startListening())}><Mic size={22} /></CtrlBtn>
+              <CtrlBtn label={T.keypad} active={keys} onClick={() => setKeys(!keys)}><Keypad size={22} /></CtrlBtn>
+              <button className="ctrl end-ctrl" onClick={() => c.end()} aria-label={T.hangup}>
+                <span className="ctrl-circle"><PhoneIcon size={22} /></span>
+                <span className="ctrl-label">{T.hangup}</span>
+              </button>
+            </div>
           </>
         ) : (
           <div className="ctrl-row">
@@ -372,8 +401,8 @@ function Idle({ scenario, onCall, hint }: { scenario: Scenario; onCall: () => vo
       </div>
       <div className="idle-case">
         <span>{scenario.id === "first" ? "You" : "Case"}</span>
-        <b>{scenario.title}</b>
-        <small>{scenario.callback ? "Rail Saathi calls them" : scenario.id === "first" ? "Your record is saved in this browser" : scenario.lang}</small>
+        <b>{scenario.id === "first" ? "Talk to Rail Saathi" : scenario.title}</b>
+        <small>{scenario.callback ? "Rail Saathi calls them" : scenario.id === "first" ? "Book, check, cancel or track" : scenario.lang}</small>
       </div>
       <button className={`big-call ${hint ? "pulse" : ""}`} onClick={onCall}><PhoneIcon size={22} /> {scenario.callback ? "Receive call" : "Start call"}</button>
     </div>

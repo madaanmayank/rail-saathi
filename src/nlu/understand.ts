@@ -28,7 +28,7 @@ export function placeId(name: string | null | undefined): string | undefined {
 
 function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   // Claude is trusted for what was said; rules only add what Claude doesn't return.
-  const out: Parsed = { intent: p.intent ?? "unknown", source: "llm", relations: rules.relations, assist: rules.assist, region: rules.region, self: rules.self, digits: rules.digits, candidates: rules.candidates };
+  const out: Parsed = { intent: p.intent ?? "unknown", source: "llm", relations: rules.relations, assist: rules.assist, divyang: rules.divyang, region: rules.region, self: rules.self, digits: rules.digits, candidates: rules.candidates };
   const from = placeId(p.from), to = placeId(p.to);
   if (from) out.from = from;
   if (to) out.to = to;
@@ -37,9 +37,9 @@ function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   if (p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date)) out.date = p.date;
   for (const k of ["pax", "choice", "age"] as const) if (typeof p[k] === "number" && p[k] > 0 && p[k] < 120) out[k] = p[k];
   if (typeof p.lower === "boolean") out.lower = p.lower || rules.lower;
-  if (rules.assist) out.lower = true;
+  if (rules.assist || rules.divyang) out.lower = true;
   if (["LB", "MB", "UB", "SL", "SU", "any"].includes(p.berth)) out.berth = p.berth; else if (rules.berth) out.berth = rules.berth;
-  if (p.cls && ["SL", "3A", "2A", "1A", "CC"].includes(p.cls)) out.cls = p.cls;
+  if (p.cls && ["SL", "3A", "2A", "1A", "CC", "2S"].includes(p.cls)) out.cls = p.cls;
   if (p.time && ["morning", "afternoon", "evening", "night", "any"].includes(p.time)) out.time = p.time;
   if (p.kind && ["any", "rajdhani", "fast"].includes(p.kind)) out.kind = p.kind;
   if (p.name) out.name = p.name;
@@ -59,13 +59,13 @@ function fromLlm(p: Record<string, any>, rules: Parsed): Parsed {
   return out;
 }
 
-export async function understand(text: string, lang: Lang, ctx: TurnContext, today: string): Promise<Parsed> {
+export async function understand(text: string, lang: Lang, ctx: TurnContext, today: string, offline = false): Promise<Parsed> {
   const rules = parse(text, lang, ctx.expecting);
   // Spoken OTP digits are exact; no need to wait for the model.
   if (ctx.expecting === "otp" && rules.digits && rules.digits.length >= 6) return rules;
   // Passenger details (name, age, gender) read cleanly by rules: no need to wait for the model.
   if (["pax_name", "pax_age", "pax_gender"].includes(ctx.step) && (rules.age || rules.gender || (rules.name && ctx.step === "pax_name"))) return rules;
-  const live = getHealth().llm
+  const live = !offline && getHealth().llm
     ? async () => {
         const r = await fetch("/api/nlu", {
           method: "POST",

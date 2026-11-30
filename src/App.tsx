@@ -4,6 +4,7 @@ import { checkHealth, getMode, onHealth, setMode, type Health, type Mode } from 
 import { isDemoClock, today } from "@/data/calendar";
 import { resetDemo } from "@/store/profiles";
 import { DATA_SOURCE } from "@/engine/rail";
+import { LinkButtons } from "@/ui/Links";
 import type { Conversation } from "@/ui/useConversation";
 
 export default function App() {
@@ -68,6 +69,7 @@ export default function App() {
             {mode !== "mock" && !health.tts && health.voiceIssue && health.voiceIssue !== "no key" ? <em>Sarvam: {health.voiceIssue}</em> : null}
           </button>
         )}
+        <LinkButtons />
         <button className="text-btn" onClick={() => setOpen(true)}>Under the hood</button>
       </header>
       <Experience key={key} drawer={drawer} liveLabel={liveLabel} />

@@ -2,7 +2,7 @@
 // Works with no API key. When an LLM key is set, /api/nlu is tried first and this is the fallback.
 import { CITIES, STATION_NAMES } from "@/data/places";
 import { findStations, rememberSpoken } from "@/data/stations";
-import { FESTIVALS, addDays, iso, today } from "@/data/calendar";
+import { FESTIVALS, addDays, iso, nextFestivalDate, today } from "@/data/calendar";
 import type { ClassCode, TimeOfDay, TrainKind } from "@/engine/rail";
 import { namedLanguage, type Lang } from "@/lang/languages";
 import { nearbyFor } from "@/data/regions";
@@ -30,6 +30,7 @@ export interface Parsed {
   region?: string; // a state or "home" said instead of a city
   relations?: { rel: string; gender: "M" | "F"; senior: boolean; child: boolean }[];
   assist?: boolean; // someone needs a wheelchair or help at the station
+  divyang?: boolean; // someone is Divyangjan (asks for the concession and a lower berth)
   self?: boolean; // caller included themselves ("main", "hum")
   digits?: string; // a long number said aloud (Aadhaar)
   berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; // berth preference
@@ -158,6 +159,14 @@ const MONTHS: [number, string[]][] = [
   [10, ["october", "oct", "अक्टूबर", "অক্টোবর", "ऑक्टोबर"]], [11, ["november", "nov", "नवंबर", "नवम्बर", "নভেম্বর", "नोव्हेंबर", "நவம்பர்", "నవంబర్", "ನವೆಂಬರ್", "નવેમ્બર", "ਨਵੰਬਰ"]],
   [12, ["december", "dec", "दिसंबर", "दिसम्बर", "ডিসেম্বর", "डिसेंबर", "டிசம்பர்", "డిసెంబర్", "ಡಿಸೆಂಬರ್", "ડિસેમ્બર", "ਦਸੰਬਰ"]],
   [1, ["january", "jan", "जनवरी", "জানুয়ারি", "जानेवारी", "ஜனவரி", "జనవరి", "ಜನವರಿ", "જાન્યુઆરી", "ਜਨਵਰੀ"]],
+  [2, ["february", "feb", "फरवरी", "फ़रवरी", "ফেব্রুয়ারি", "फेब्रुवारी", "பிப்ரவரி", "ఫిబ్రవరి", "ಫೆಬ್ರವರಿ", "ફેબ્રુઆરી", "ਫਰਵਰੀ"]],
+  [3, ["march", "मार्च", "মার্চ", "மார்ச்", "మార్చి", "ಮಾರ್ಚ್", "માર્ચ", "ਮਾਰਚ"]],
+  [4, ["april", "apr", "अप्रैल", "अप्रेल", "এপ্রিল", "एप्रिल", "ஏப்ரல்", "ఏప్రిల్", "ಏಪ್ರಿಲ್", "એપ્રિલ", "ਅਪ੍ਰੈਲ"]],
+  [5, ["may", "मई", "মে", "मे", "மே", "మే", "ಮೇ", "મે", "ਮਈ"]],
+  [6, ["june", "jun", "जून", "জুন", "जून", "ஜூன்", "జూన్", "ಜೂನ್", "જૂન", "ਜੂਨ"]],
+  [7, ["july", "jul", "जुलाई", "জুলাই", "जुलै", "ஜூலை", "జూలై", "ಜುಲೈ", "જુલાઈ", "ਜੁਲਾਈ"]],
+  [8, ["august", "aug", "अगस्त", "আগস্ট", "ऑगस्ट", "ஆகஸ்ட்", "ఆగస్టు", "ಆಗಸ್ಟ್", "ઑગસ્ટ", "ਅਗਸਤ"]],
+  [9, ["september", "sep", "sept", "सितंबर", "सितम्बर", "সেপ্টেম্বর", "सप्टेंबर", "செப்டம்பர்", "సెప్టెంబర్", "ಸೆಪ್ಟೆಂಬರ್", "સપ્ટેમ્બર", "ਸਤੰਬਰ"]],
 ];
 const WEEKDAYS: [number, string[]][] = [
   [0, ["sunday", "ravivar", "itwar", "रविवार", "इतवार", "রবিবার", "ஞாயிறு", "ఆదివారం", "ಭಾನುವಾರ", "રવિવાર", "ਐਤਵਾਰ"]],
@@ -184,7 +193,7 @@ function parseDate(rawText: string): string | undefined {
   const after = has(text, ["baad", "after", "बाद", "পরে", "नंतर", "பிறகு", "తర్వాత", "ನಂತರ", "પછી", "ਬਾਅਦ"]);
   for (const f of FESTIVALS) {
     if (f.aliases.some((a) => text.includes(a.toLowerCase()))) {
-      const d = new Date(f.date + "T00:00:00");
+      const d = new Date(nextFestivalDate(f) + "T00:00:00");
       return iso(addDays(d, before ? -3 : after ? 2 : 0));
     }
   }
@@ -298,12 +307,14 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
     else for (const [n, list] of [...TENS].reverse()) if (list.some((w) => text.split(" ").includes(w))) { out.age = n; break; }
   }
 
-  if (/wheel ?chair|व्हील ?चेयर|व्हीलचेयर|divyang|दिव्यांग|viklang|विकलांग|handicap|disabled|चल नहीं (पाते|पाती|सकते|सकती)|chal nahi (pate|pati|sakte|sakti)|হুইলচেয়ার|ਵ੍ਹੀਲਚੇਅਰ/i.test(text)) { out.assist = true; out.lower = true; }
+  if (/wheel ?chair|व्हील ?चेयर|व्हीलचेयर|चल नहीं (पाते|पाती|सकते|सकती)|chal nahi (pate|pati|sakte|sakti)|হুইলচেয়ার|ਵ੍ਹੀਲਚੇਅਰ/i.test(text)) { out.assist = true; out.lower = true; }
+  if (/divyang|दिव्यांग|viklang|विकलांग|handicap|disabled|disability|दिव्यांगजन|blind|visually impaired|दृष्टिहीन|नेत्रहीन|अंधे|अंधा|\bdeaf\b|অক্ষম|ਦਿਵਿਆਂਗ/i.test(text)) { out.divyang = true; out.lower = true; }
   if (has(text, ["neeche", "niche", "lower", "नीचे", "निचली", "नीचे वाली", "নিচে", "নিচের", "खालची", "खाली", "கீழ்", "కింద", "ಕೆಳಗಿನ", "ಕೆಳಗೆ", "નીચે", "ਹੇਠ", "ਥੱਲੇ"])) out.lower = true;
 
   if (has(text, ["3ac", "3 ac", "third ac", "thri ac", "three ac", "3a", "थर्ड एसी", "3 टियर", "थ्री एसी"])) out.cls = "3A";
   else if (has(text, ["2ac", "2 ac", "second ac", "two ac", "सेकंड एसी", "टू एसी"])) out.cls = "2A";
   else if (has(text, ["first ac", "1ac", "1 ac", "फर्स्ट एसी"])) out.cls = "1A";
+  else if (has(text, ["second sitting", "2s", "sitting", "सेकंड सिटिंग", "सेकेंड सिटिंग", "सेकण्ड सिटिंग", "सिटिंग", "बैठने वाली", "बैठकर"])) out.cls = "2S";
   else if (has(text, ["chair car", "चेयर कार"])) out.cls = "CC";
   else if (has(text, ["sleeper", "slipar", "स्लीपर", "স্লিপার", "ஸ்லீப்பர்", "స్లీపర్", "ಸ್ಲೀಪರ್", "સ્લીપર", "ਸਲੀਪਰ"])) out.cls = "SL";
   else if (has(text, ["ac", "एसी", "এসি", "ஏசி", "ఏసీ", "ಎಸಿ", "એસી", "ਏਸੀ"])) out.cls = "3A";
@@ -327,7 +338,7 @@ export function parse(raw: string, lang: Lang, expecting?: string): Parsed {
     const cleaned = raw
       .replace(/\b\d{1,3}\b/g, " ")
       .replace(new RegExp(`(^|\\s)(${ageWords}|साल|वर्ष|उम्र|उमर|saal|sal|baras|years?|yrs?|old|age|male|female|purush|mahila|aurat|aadmi|ladka|ladki|पुरुष|पुरूष|महिला|औरत|आदमी|लड़का|लड़की|ਮਰਦ|ਔਰਤ|ਮੁੰਡਾ|ਕੁੜੀ|ਸਾਲ|পুরুষ|মহিলা|ছেলে|মেয়ে|বছর|मुलगा|मुलगी|स्त्री|ஆண்|பெண்|పురుషుడు|స్త్రీ|ಪುರುಷ|ಮಹಿಳೆ|પુરુષ|સ્ત્રી)(?=\\s|$|,)`, "gi"), " ")
-      .split(/\s+/).filter((w) => !/^(mera|meri|uska|uski|unka|naam|name|is|hai|ji|जी|नाम|है|मेरा|मेरी|उसका|उसकी|उनका|উনার|নাম|আমার|my|his|her|the|of)$/i.test(w.replace(/[,।.]/g, ""))).join(" ")
+      .split(/\s+/).filter((w) => !/^(mera|meri|uska|uski|unka|naam|name|is|hai|ji|जी|नाम|है|मेरा|मेरी|उसका|उसकी|उनका|উনার|নাম|আমার|my|his|her|the|of|मैं|में|का|की|के|हूं|हूँ|हैं|वह|वो|यह|ये|साथ|मेरे|main|hoon|hun|ka|ki|am|i|she|he|they|with|woh|wo|vo|yeh|ye|বয়স|সাথে|বয়েস|வயது|வயசு)$/i.test(w.replace(/[,।.]/g, ""))).join(" ")
       .replace(/[,।.]/g, " ").replace(/\s+/g, " ").trim();
     if (cleaned) out.name = cleaned.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   }

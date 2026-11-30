@@ -238,12 +238,12 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     });
   }, []);
 
-  const sendText = useCallback(async (text: string, confidence = 0.9) => {
+  const sendText = useCallback(async (text: string, confidence = 0.9, spoken?: Promise<void>) => {
     const s = sRef.current;
     if (!s || !text.trim() || busyRef.current || !alive.current) return;
     const seq = callSeq.current;
     busyRef.current = true;
-    stopSpeaking();
+    if (!spoken) stopSpeaking(); // a demo caller is still talking: let them finish
     stopListening();
     setListening(false);
     setTalking(false);
@@ -268,6 +268,14 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
       if (seq !== callSeq.current) return;
       if (filler) await filler;
       if (seq !== callSeq.current) return;
+      // Demo: the panel fills in while the caller is still saying it, then the reply waits for them to finish.
+      if (spoken) {
+        await Promise.race([spoken, new Promise((r) => setTimeout(r, 700))]);
+        if (seq !== callSeq.current) return;
+        refresh();
+        await spoken;
+        if (seq !== callSeq.current) return;
+      }
       setBusy(false);
       busyRef.current = false;
       if (pendingText.current) { const more = pendingText.current; pendingText.current = ""; void sendText(more, confidence); return; }
@@ -295,12 +303,14 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     await sayTurn(turn);
   }, [channel]);
 
-  const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en"; callback?: boolean; opening?: Opening }) => {
+  const begin = useCallback(async (phone: string, opts?: { demo?: boolean; lang?: "hi" | "en"; callback?: boolean; opening?: Opening; sample?: boolean }) => {
     callSeq.current++;
     heard.current = ""; pendingText.current = ""; if (settleTimer.current) clearTimeout(settleTimer.current);
     stopSpeaking();
     const s = newSession(phone, device, opts?.lang);
     s.opening = opts?.opening;
+    s.sample = opts?.sample;
+    s.demo = !!opts?.demo;
     sRef.current = s;
     alive.current = true;
     setSession(s);
@@ -310,13 +320,8 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     nudged.current = false;
     line?.close(); line = null;
     demoRef.current = !!opts?.demo;
-    if (opts?.demo) {
-      // Demo: no microphone. The caller's lines are spoken by a second voice so both sides are heard.
-      if (getHealth().tts && getMode() !== "mock" && typeof AudioContext !== "undefined") {
-        const l = new LiveLine({ onSpeechStart: () => {}, onPartial: () => {}, onFinal: () => {}, onError: () => {} });
-        try { await l.openOutput(); line = l; } catch { l.close(); }
-      }
-    } else if (channel === "call") await openLine(s.lang);
+    // A demo has no microphone and does not stream: both voices (the assistant and the caller) are played from saved files when we have them.
+    if (!opts?.demo && channel === "call") await openLine(s.lang);
     await sayTurn(await startAsync(s, opts?.callback));
   }, [device, channel]);
 
@@ -354,9 +359,8 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
     const s = sRef.current;
     if (!s) return;
     setCallerTalking(true);
-    await speak(text, s.lang, { speaker: "shubh", pitch: 0.55 });
-    setCallerTalking(false);
-    await sendText(text, confidence);
+    const spoken = speak(text, s.lang, { speaker: "shubh", pitch: 0.55 }).then(() => setCallerTalking(false));
+    await sendText(text, confidence, spoken);
   }, [sendText]);
 
   const approveDigilocker = useCallback(async () => {
