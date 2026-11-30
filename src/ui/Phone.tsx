@@ -81,6 +81,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
     sc.stop(); c.reset();
     if (to === "more") setSelId("status"); else if (to === "try") setSelId("first");
     setStage(to);
+    window.scrollTo({ top: 0 }); // a new section always opens at its top
   };
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
   const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback, opening: sel.opening, sample: sel.id === "first" }); };

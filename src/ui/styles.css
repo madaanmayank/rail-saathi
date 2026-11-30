@@ -1394,7 +1394,8 @@ body { background: radial-gradient(900px 560px at 18% 30%, rgba(143, 160, 255, 0
 .via-pick .tw-text button { margin-top: 6px; padding: 10px 20px; }
 
 /* guide: a pulsing ring and a small tapping hand on the next thing to press */
-.nudge { position: relative; }
+.nudge:not(.fab) { position: relative; } /* the floating Try it live button stays fixed */
+.fab.nudge::after { bottom: auto; top: -24px; right: -28px; }
 .nudge::before { content: ""; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid #25D366; opacity: 0; animation: nudge-ring 1.6s ease-out infinite; pointer-events: none; }
 .sound.nudge::before, .fab.nudge::before { border-color: var(--accent); }
 .nudge::after { content: "👆"; position: absolute; right: -14px; bottom: -30px; font-size: 26px; line-height: 1; pointer-events: none; animation: nudge-tap 1.6s ease-in-out infinite; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25)); z-index: 5; }
