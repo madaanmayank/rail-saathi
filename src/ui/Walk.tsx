@@ -163,7 +163,7 @@ function IndiaMap({ city, origin }: { city: keyof typeof CITIES; origin?: keyof 
   );
 }
 
-function HeroCall({ sound, onToggle, onDone }: { sound: boolean; onToggle: () => void; onDone: () => void }) {
+function HeroCall({ sound, onToggle, onDone, hint }: { sound: boolean; onToggle: () => void; onDone: () => void; hint?: boolean }) {
   const [i, setI] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.6 });
@@ -182,7 +182,7 @@ function HeroCall({ sound, onToggle, onDone }: { sound: boolean; onToggle: () =>
       <div className="hc-row">
         <span className="hc-mic" aria-hidden><i /><i /></span>
         <div className="hc-bars" aria-hidden>{Array.from({ length: 18 }, (_, k) => <b key={k} style={{ animationDelay: `${(k % 7) * 0.11}s` }} />)}</div>
-        <SoundToggle on={sound} onToggle={onToggle} />
+        <SoundToggle on={sound} onToggle={onToggle} hint={hint} />
       </div>
       <div key={i} className="hc-say">
         {ex.words.map(([w, l], k) => (<span key={w + k} className={`w f-${l} hu-${l}`} style={{ animationDelay: `${0.05 + k * 0.07}s` }}>{w}</span>))}
@@ -321,9 +321,9 @@ function Coverage() {
   );
 }
 
-function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+function SoundToggle({ on, onToggle, hint }: { on: boolean; onToggle: () => void; hint?: boolean }) {
   return (
-    <button className={`sound ${on ? "on" : ""}`} onClick={onToggle} aria-pressed={on} aria-label={on ? "Turn sound off" : "Turn sound on"}>
+    <button className={`sound ${on ? "on" : ""} ${hint ? "nudge" : ""}`} onClick={onToggle} aria-pressed={on} aria-label={on ? "Turn sound off" : "Turn sound on"}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M11 5 6 9H3v6h3l5 4V5z" />
         {on ? <><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></> : <><path d="m16 9 5 6" /><path d="m21 9-5 6" /></>}
@@ -397,7 +397,7 @@ export function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
           <span className="tw-badge wapp"><BsWhatsapp size={22} /></span>
           <b>Send a voice note</b>
           <span>Speak the way you would to family. It answers step by step, and your ticket lands in the same chat.</span>
-          <button className="btn-primary btn-wapp" onClick={() => onPick("wa")}><BsWhatsapp size={17} /> Chat on WhatsApp</button>
+          <button className="btn-primary btn-wapp nudge" onClick={() => onPick("wa")}><BsWhatsapp size={17} /> Chat on WhatsApp</button>
         </div>
       </div>
       <div className="tw call">
@@ -415,6 +415,7 @@ export function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
 
 export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
   const [sound, setSound] = useState(false); // browsers block sound until the visitor taps; once on, every caller plays in turn, then it goes quiet
+  const [tapped, setTapped] = useState(false); // guide: first the sound button, then Try it live
   useEffect(() => { if (!sound) stopClip(); }, [sound]);
   useEffect(() => () => stopClip(), []);
   return (
@@ -424,7 +425,7 @@ export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
         
         <h1>Indian Railways,<br />on a call or WhatsApp.</h1>
         <p className="lede">Just say where you want to go.</p>
-        <HeroCall sound={sound} onToggle={() => setSound((v) => !v)} onDone={() => setSound(false)} />
+        <HeroCall sound={sound} onToggle={() => { setTapped(true); setSound((v) => !v); }} onDone={() => setSound(false)} hint={!tapped} />
         <span className="scroll-cue" aria-hidden><i /></span>
       </section>
 
@@ -447,7 +448,7 @@ export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
         </motion.div>
       </section>
 
-      <button className="fab" onClick={() => onNext()}>Try it live <span aria-hidden>→</span></button>
+      <button className={`fab ${tapped ? "nudge" : ""}`} onClick={() => onNext()}>Try it live <span aria-hidden>→</span></button>
     </motion.div>
   );
 }
