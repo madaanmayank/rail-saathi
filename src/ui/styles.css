@@ -1381,3 +1381,14 @@ body { background: radial-gradient(900px 560px at 18% 30%, rgba(143, 160, 255, 0
 :root { --nav-h: 57px; }
 .via-bar { top: calc(var(--nav-h) + 6px); }
 @media (max-width: 760px) { .nav { grid-template-columns: auto 1fr auto; } .nav .wordmark { font-size: 0; } .nav .stepper .tab { padding: 6px 10px; font-size: 12.5px; } }
+
+/* the chooser fits one screen: both ways and their buttons visible without scrolling */
+.via-pick { margin: 8px auto 24px; }
+.via-pick h2 { font-size: 28px; }
+.via-pick > p { margin-bottom: 0; }
+.via-pick .twoways { margin-top: 18px; gap: 24px; }
+.via-pick .tw-stage { min-height: 0; height: clamp(200px, calc(100vh - 470px), 330px); padding: 14px 20px; overflow: hidden; }
+.via-pick .tw-stage > * { transform: scale(var(--stage-scale, 0.82)); transform-origin: center; }
+.via-pick .tw-text { padding: 16px 22px 20px; gap: 6px; }
+.via-pick .tw-text span { font-size: 14px; line-height: 1.45; }
+.via-pick .tw-text button { margin-top: 6px; padding: 10px 20px; }

@@ -395,7 +395,7 @@ export function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
         <div className="tw-stage"><WaMini /></div>
         <div className="tw-text">
           <span className="tw-badge wapp"><BsWhatsapp size={22} /></span>
-          <b>Or send a voice note</b>
+          <b>Send a voice note</b>
           <span>Speak the way you would to family. It answers step by step, and your ticket lands in the same chat.</span>
           <button className="btn-primary btn-wapp" onClick={() => onPick("wa")}><BsWhatsapp size={17} /> Chat on WhatsApp</button>
         </div>
@@ -404,7 +404,7 @@ export function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
         <div className="tw-stage"><FeaturePhone /></div>
         <div className="tw-text">
           <span className="tw-badge"><IoCall size={22} /></span>
-          <b>Just call</b>
+          <b>Or just call</b>
           <span>Any phone works, even a ₹1,000 keypad phone. Say where you’re going. No app, no login, nothing to type.</span>
           <button className="btn-ghost" onClick={() => onPick("call")}><IoCallOutline size={18} /> Hear it on a call</button>
         </div>
