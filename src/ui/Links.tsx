@@ -5,7 +5,7 @@ import { MdSlideshow } from "react-icons/md";
 
 export const LINKS = {
   deck: (import.meta.env.VITE_DECK_URL as string | undefined) || "https://claude.ai/artifact/KoSXeZ3bzdwds776uthJBJ",
-  video: (import.meta.env.VITE_YOUTUBE_URL as string | undefined) || "",
+  video: (import.meta.env.VITE_YOUTUBE_URL as string | undefined) || "https://youtu.be/8HPHvLmWM30",
   code: "https://github.com/madaanmayank/rail-saathi",
 };
 
