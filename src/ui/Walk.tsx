@@ -1,7 +1,6 @@
 // The first-visit walkthrough for an evaluator: the idea, the languages, the railway journey it covers. Then try it.
 // Pictures and motion carry the meaning; text is a few words each.
 import { motion, AnimatePresence, useInView } from "framer-motion";
-import { LinkButtons } from "./Links";
 import { useEffect, useRef, useState } from "react";
 import { BsWhatsapp, BsCheck2All, BsEmojiSmile, BsPaperclip, BsCamera, BsThreeDotsVertical, BsPlayFill } from "react-icons/bs";
 import { IoCall, IoVideocam, IoArrowBack, IoTicketOutline, IoReceiptOutline, IoShieldCheckmarkOutline, IoLanguage, IoCallOutline } from "react-icons/io5";
@@ -49,12 +48,6 @@ export function Stepper({ stage, onGo }: { stage: Stage; onGo: (s: Stage) => voi
             <button key={s.id} role="tab" aria-selected={i === at} className={`tab ${i === at ? "on" : ""}`} onClick={() => onGo(s.id)}>{s.label}</button>
           ))}
         </div>
-        {/* the train rolls to the section you are on */}
-        <div className="tab-rail" aria-hidden>
-          <div className="track" />
-          {STEPS.map((s, i) => <i key={s.id} className={`stop ${i <= at ? "on" : ""}`} style={{ left: `${(i + 0.5) * (100 / STEPS.length)}%` }} />)}
-          <motion.div className="trn" animate={{ left: `${(at + 0.5) * (100 / STEPS.length)}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }}><TrainIcon /></motion.div>
-        </div>
       </div>
     </nav>
   );
@@ -65,12 +58,12 @@ const rise = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, ex
 // ---- saved audio: spoken once with the Sarvam voice and stored as files, so the page never calls a model ----
 let clip: HTMLAudioElement | null = null;
 function stopClip() { if (clip) { clip.pause(); clip = null; } }
-function playClip(id: string, onEnd?: () => void) {
+function playClip(id: string, onEnd?: () => void, onFail?: () => void) {
   stopClip();
   const a = new Audio(`/audio/welcome/${id}.mp3`);
   clip = a;
   if (onEnd) a.onended = onEnd;
-  void a.play().catch(() => { /* blocked or missing: stay silent */ });
+  void a.play().catch(() => { onFail?.(); /* blocked until the visitor interacts, or missing: carry on silently */ });
 }
 
 type L = "hi" | "en" | "ta" | "gu" | "pa" | "mr" | "bn" | "te" | "kn" | "ml";
@@ -165,12 +158,22 @@ function IndiaMap({ city, origin }: { city: keyof typeof CITIES; origin?: keyof 
   );
 }
 
-function HeroCall({ sound, onToggle }: { sound: boolean; onToggle: () => void }) {
+function HeroCall({ sound, onToggle, onDone }: { sound: boolean; onToggle: () => void; onDone: () => void }) {
   const [i, setI] = useState(0);
+  const [tries, setTries] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.6 });
-  // Muted: the sentence changes every few seconds. With sound on, it waits for the spoken sentence to finish, then moves on.
-  useEffect(() => { if (sound && inView) playClip(`hero-${HERO_VERSION}-${i}`, () => setTimeout(() => setI((n) => (n + 1) % HERO_SAYS.length), 800)); }, [sound, inView, i]);
+  // Sound is on by default: each sentence plays, then the next; after the last one the voices go quiet.
+  // Browsers hold sound until the first click or key, so a blocked clip is retried then.
+  useEffect(() => {
+    if (!(sound && inView)) return;
+    const next = () => { if (i === HERO_SAYS.length - 1) onDone(); setI((n) => (n + 1) % HERO_SAYS.length); };
+    playClip(`hero-${HERO_VERSION}-${i}`, () => setTimeout(next, 800), () => {
+      const retry = () => setTries((n) => n + 1);
+      window.addEventListener("pointerdown", retry, { once: true });
+      window.addEventListener("keydown", retry, { once: true });
+    });
+  }, [sound, inView, i, tries]);
   useEffect(() => { if (sound) return; const id = setInterval(() => setI((n) => (n + 1) % HERO_SAYS.length), 5600); return () => clearInterval(id); }, [sound]);
   const ex = HERO_SAYS[i];
   return (
@@ -388,16 +391,8 @@ function WaMini() {
 export function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
   return (
     <div className="twoways">
-      <div className="tw call">
-        <div className="tw-stage"><FeaturePhone /></div>
-        <div className="tw-text">
-          <span className="tw-badge"><IoCall size={22} /></span>
-          <b>Just call</b>
-          <span>Any phone works, even a ₹1,000 keypad phone. Say where you’re going. No app, no login, nothing to type.</span>
-          <button className="btn-primary" onClick={() => onPick("call")}><IoCallOutline size={18} /> Hear it on a call</button>
-        </div>
-      </div>
-      <div className="tw wapp">
+      <div className="tw wapp preferred">
+        <span className="pref-tag">Preferred</span>
         <div className="tw-stage"><WaMini /></div>
         <div className="tw-text">
           <span className="tw-badge wapp"><BsWhatsapp size={22} /></span>
@@ -406,23 +401,31 @@ export function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
           <button className="btn-primary btn-wapp" onClick={() => onPick("wa")}><BsWhatsapp size={17} /> Chat on WhatsApp</button>
         </div>
       </div>
+      <div className="tw call">
+        <div className="tw-stage"><FeaturePhone /></div>
+        <div className="tw-text">
+          <span className="tw-badge"><IoCall size={22} /></span>
+          <b>Just call</b>
+          <span>Any phone works, even a ₹1,000 keypad phone. Say where you’re going. No app, no login, nothing to type.</span>
+          <button className="btn-ghost" onClick={() => onPick("call")}><IoCallOutline size={18} /> Hear it on a call</button>
+        </div>
+      </div>
     </div>
   );
 }
 
 export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
-  const [sound, setSound] = useState(false); // sound is off until the visitor turns it on
+  const [sound, setSound] = useState(true); // voices play on arrival, then go quiet after the last one
   useEffect(() => { if (!sound) stopClip(); }, [sound]);
   useEffect(() => () => stopClip(), []);
   return (
     <motion.div className="welcome" {...rise} transition={{ duration: 0.45 }}>
       <section className="wsec hero">
         <div className="hero-glow" aria-hidden />
-        <Board hi="प्रस्थान" en="DEPARTURE" />
+        
         <h1>Indian Railways,<br />on a call or WhatsApp.</h1>
         <p className="lede">Just say where you want to go.</p>
-        <LinkButtons big />
-        <HeroCall sound={sound} onToggle={() => setSound((v) => !v)} />
+        <HeroCall sound={sound} onToggle={() => setSound((v) => !v)} onDone={() => setSound(false)} />
         <span className="scroll-cue" aria-hidden><i /></span>
       </section>
 

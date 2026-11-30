@@ -57,30 +57,44 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   useEffect(() => { c.setMuted(true); c.setHandsFree(false); return () => { stopSpeaking(); stopListening(); }; }, []);
   useEffect(() => { ref.current?.scrollTo({ top: 1e6, behavior: "smooth" }); }, [c.lines.length, s?.step, c.busy]);
 
-  // Group the bot's lines into one voice note per reply.
+  // Group the bot's lines into one voice note per reply. A long reply (payment done, then the ticket) is split
+  // at sentence ends into notes of a listenable length, each with its own voice.
+  const MAX = 170;
   const items: { who: "bot" | "user"; text: string; voice: boolean; id: number }[] = [];
   if (first) items.push({ who: "user", text: first.text, voice: first.voice, id: -1 });
   c.lines.forEach((l, i) => {
-    const last = items[items.length - 1];
-    if (l.who === "bot" && last?.who === "bot" && !cuts.current.has(i)) last.text += " " + l.text;
-    else items.push({ who: l.who, text: l.text, voice: l.who === "bot" || voiceTexts.current.has(l.text), id: l.id });
+    if (l.who !== "bot") { items.push({ who: l.who, text: l.text, voice: voiceTexts.current.has(l.text), id: l.id }); return; }
+    const parts = l.text.match(/[^।.!?？]+[।.!?？]*\s*/g) ?? [l.text];
+    let k = 0;
+    for (const part of parts) {
+      const last = items[items.length - 1];
+      // one line of the reply can become a few notes; separate lines are separate notes, so each gets its voice
+      if (k > 0 && last?.who === "bot" && (last.text + " " + part).trim().length <= MAX) last.text = (last.text + " " + part.trim()).trim();
+      else items.push({ who: "bot", text: part.trim(), voice: true, id: l.id * 100 + k });
+      k++;
+    }
   });
 
-  // A new reply plays by itself, like opening a voice note.
-  const lastBot = [...items].reverse().find((x) => x.who === "bot");
+  // New replies play by themselves, one after another, like opening voice notes.
+  const queue = items.filter((x) => x.who === "bot" && x.id > spoken.current);
+  const tail = queue[queue.length - 1];
   useEffect(() => {
-    if (!lastBot || c.busy || lastBot.id === spoken.current) return;
-    const t = setTimeout(() => {
-      spoken.current = lastBot.id;
-      if (voiceOn) play(lastBot.id, lastBot.text);
+    if (!queue.length || c.busy) return;
+    let stop = false;
+    const t = setTimeout(async () => {
+      for (const x of queue) {
+        if (stop) return;
+        spoken.current = x.id;
+        if (voiceOn) await play(x.id, x.text);
+      }
     }, 350);
-    return () => clearTimeout(t);
-  }, [lastBot?.id, lastBot?.text, c.busy, voiceOn]);
+    return () => { stop = true; clearTimeout(t); };
+  }, [tail?.id, tail?.text, c.busy, voiceOn]);
 
-  const play = (id: number, text: string) => {
-    if (playing === id) { stopSpeaking(); setPlaying(null); return; }
+  const play = (id: number, text: string): Promise<void> => {
+    if (playing === id) { stopSpeaking(); setPlaying(null); return Promise.resolve(); }
     setPlaying(id);
-    void speak(text, (s?.lang ?? lang) as Lang).then(() => setPlaying((p) => (p === id ? null : p)));
+    return speak(text, (s?.lang ?? lang) as Lang).then(() => setPlaying((p) => (p === id ? null : p)));
   };
 
   const send = async (text: string, voice: boolean) => {

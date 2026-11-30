@@ -106,7 +106,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   const langToggle = (label: string) => (
     <div className="seg-wrap"><span>{label}</span>
       <div className="seg" role="group" aria-label="Language">
-        {(["en", "hi"] as const).map((l) => <button key={l} className={lang === l ? "on" : ""} disabled={busy} onClick={() => setLang(l)}>{l === "hi" ? "Hindi" : "English"}</button>)}
+        {(["hi", "en"] as const).map((l) => <button key={l} className={lang === l ? "on" : ""} disabled={busy} onClick={() => setLang(l)}>{l === "hi" ? "Hindi" : "English"}</button>)}
       </div>
     </div>
   );
@@ -121,8 +121,8 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && (
         <div className="via-bar">
           <div className="via-seg" role="tablist" aria-label="How to try it">
+            <button role="tab" aria-selected={via === "wa"} className={via === "wa" ? "on" : ""} onClick={() => pickVia("wa")}><BsWhatsapp size={16} /> WhatsApp <em className="seg-pref">Preferred</em></button>
             <button role="tab" aria-selected={via === "call"} className={via === "call" ? "on" : ""} onClick={() => pickVia("call")}><IoCall size={17} /> Phone call</button>
-            <button role="tab" aria-selected={via === "wa"} className={via === "wa" ? "on" : ""} onClick={() => pickVia("wa")}><BsWhatsapp size={16} /> WhatsApp</button>
           </div>
         </div>
       )}
@@ -157,8 +157,8 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
                   <h2>Call Rail Saathi</h2>
                   <p className="pc-lede">Talk the way you would to a person. Book a ticket, check or cancel one, or track a train, in your own language.</p>
                   <div className="pc-actions">
-                    <button className="btn-primary big" onClick={callMe} disabled={busy}><IoCall size={18} /> Start call</button>
-                    <button className="btn-ghost big" onClick={watch} disabled={busy}><Play size={14} /> Watch a demo</button>
+                    <button className="btn-ghost big" onClick={callMe} disabled={busy}><IoCall size={18} /> Start call</button>
+                    <button className="btn-primary big" onClick={watch} disabled={busy}><Play size={14} /> Watch a demo</button>
                   </div>
                   <div className="pc-opts">
                     {region === "any" && langToggle("Language")}
@@ -363,7 +363,7 @@ function CallApp({ c, scenario, onStart, hint }: { c: Conversation; scenario: Sc
           <>
             <div className="state-line">{state || T.talk}</div>
             <div className="call-bar">
-              <CtrlBtn label={c.listening ? "Mute" : "Unmute"} active={!c.listening} onClick={() => (c.listening ? c.stopListening() : c.startListening())}><Mic size={22} /></CtrlBtn>
+              <CtrlBtn label={c.micMuted ? "Unmute" : "Mute"} active={c.micMuted} onClick={() => { const m = !c.micMuted; c.setMicMuted(m); if (!m && !c.speaking && !c.busy) c.startListening(); }}><Mic size={22} /></CtrlBtn>
               <CtrlBtn label={T.keypad} active={keys} onClick={() => setKeys(!keys)}><Keypad size={22} /></CtrlBtn>
               <button className="ctrl end-ctrl" onClick={() => c.end()} aria-label={T.hangup}>
                 <span className="ctrl-circle"><PhoneIcon size={22} /></span>

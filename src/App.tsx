@@ -62,15 +62,7 @@ export default function App() {
         <span className="wordmark"><span className="mark">🚆</span>Rail Saathi</span>
         <span className="spacer" />
         {isDemoClock() && <span className="nav-meta">Demo date · {today().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}</span>}
-        {health?.checked && (
-          // What is really live right now, so a demo never surprises: understanding, and which voice.
-          <button className={`status-pill ${mode === "mock" ? "off" : health.tts ? "on" : "half"}`} onClick={() => setOpen(true)} title={liveLabel}>
-            <i aria-hidden />{mode === "mock" ? "Offline demo" : `${health.llm ? health.llmName : "Rules"} · ${health.tts ? "Sarvam voice" : "Browser voice"}`}
-            {mode !== "mock" && !health.tts && health.voiceIssue && health.voiceIssue !== "no key" ? <em>Sarvam: {health.voiceIssue}</em> : null}
-          </button>
-        )}
         <LinkButtons />
-        <button className="text-btn" onClick={() => setOpen(true)}>Under the hood</button>
       </header>
       <Experience key={key} drawer={drawer} liveLabel={liveLabel} />
     </>
