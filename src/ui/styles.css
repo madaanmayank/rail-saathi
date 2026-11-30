@@ -1402,3 +1402,6 @@ body { background: radial-gradient(900px 560px at 18% 30%, rgba(143, 160, 255, 0
 @keyframes nudge-ring { 0% { transform: scale(0.96); opacity: 0.9; } 100% { transform: scale(1.18); opacity: 0; } }
 @keyframes nudge-tap { 0%, 100% { transform: translate(0, 0); } 45% { transform: translate(-6px, -8px); } 55% { transform: translate(-6px, -8px) scale(0.9); } }
 @media (prefers-reduced-motion: reduce) { .nudge::before, .nudge::after { animation: none; } .nudge::before { opacity: 0.8; } }
+/* in the chat the mic sits at the screen's bottom-right edge: the hand points down at it from above, inside the screen */
+.wa-input button.nudge::after { content: "👇"; right: 6px; bottom: auto; top: -40px; font-size: 26px; }
+.wa-input button.nudge::before { inset: -4px; border-radius: 50%; }
