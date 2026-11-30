@@ -1394,10 +1394,18 @@ body { background: radial-gradient(900px 560px at 18% 30%, rgba(143, 160, 255, 0
 .via-pick .tw-text button { margin-top: 6px; padding: 10px 20px; }
 
 /* guide: a pulsing ring and a small tapping hand on the next thing to press */
-.nudge { position: relative; }
+.nudge:not(.fab) { position: relative; } /* the floating Try it live button stays fixed */
+.fab.nudge::after { bottom: auto; top: -24px; right: -28px; }
 .nudge::before { content: ""; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid #25D366; opacity: 0; animation: nudge-ring 1.6s ease-out infinite; pointer-events: none; }
 .sound.nudge::before, .fab.nudge::before { border-color: var(--accent); }
 .nudge::after { content: "👆"; position: absolute; right: -14px; bottom: -30px; font-size: 26px; line-height: 1; pointer-events: none; animation: nudge-tap 1.6s ease-in-out infinite; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25)); z-index: 5; }
 @keyframes nudge-ring { 0% { transform: scale(0.96); opacity: 0.9; } 100% { transform: scale(1.18); opacity: 0; } }
 @keyframes nudge-tap { 0%, 100% { transform: translate(0, 0); } 45% { transform: translate(-6px, -8px); } 55% { transform: translate(-6px, -8px) scale(0.9); } }
 @media (prefers-reduced-motion: reduce) { .nudge::before, .nudge::after { animation: none; } .nudge::before { opacity: 0.8; } }
+/* in the chat the mic sits at the screen's bottom-right edge: the hand points down at it from above, inside the screen */
+.wa-input button.nudge::after { content: "👇"; right: 6px; bottom: auto; top: -40px; font-size: 26px; }
+.wa-input button.nudge::before { inset: -4px; border-radius: 50%; }
+
+/* the phone always fits the first fold, whatever the screen height */
+.exp2 .iphone { --h: max(460px, min(760px, calc(100vh - 185px))); }
+.wa-phone { height: max(440px, min(680px, calc(100vh - var(--wa-top, 260px) - 20px))); }

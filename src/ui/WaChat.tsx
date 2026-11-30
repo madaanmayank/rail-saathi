@@ -95,6 +95,9 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
 
   // Point at the mic once the bot has finished its voice note, until the visitor records their first one.
   const hintMic = !noted && !rec && !c.busy && playing === null && items.length > 0 && items[items.length - 1].who === "bot";
+  // shown only once things have been quiet for a moment, so it does not flicker between two voice notes
+  const [hintOn, setHintOn] = useState(false);
+  useEffect(() => { if (!hintMic) { setHintOn(false); return; } const t = setTimeout(() => setHintOn(true), 900); return () => clearTimeout(t); }, [hintMic]);
 
   const play = (id: number, text: string): Promise<void> => {
     if (playing === id) { stopSpeaking(); setPlaying(null); return Promise.resolve(); }
@@ -236,7 +239,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
           )}
           {rec || sending ? <button type="button" onClick={() => void sendNote()} disabled={sending} aria-label="Send voice note"><IoSend size={18} /></button>
             : v.trim() ? <button type="submit" aria-label="Send"><IoSend size={18} /></button>
-            : <button type="button" onClick={startNote} aria-label="Record a voice note" className={hintMic ? "nudge" : ""}><MdMic size={22} /></button>}
+            : <button type="button" onClick={startNote} aria-label="Record a voice note" className={hintOn ? "nudge" : ""}><MdMic size={22} /></button>}
         </form>
       </div>
       <aside className="wa-side">

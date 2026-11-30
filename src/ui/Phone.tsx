@@ -81,6 +81,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
     sc.stop(); c.reset();
     if (to === "more") setSelId("status"); else if (to === "try") setSelId("first");
     setStage(to);
+    window.scrollTo({ top: 0 }); // a new section always opens at its top
   };
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
   const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback, opening: sel.opening, sample: sel.id === "first" }); };
@@ -190,7 +191,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && via === "wa" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><Board hi="व्हाट्सऐप" en="WHATSAPP" pf={2} /><h2>Try it on WhatsApp</h2><p>Send a voice note or tap a reply. Rail Saathi writes first.</p></div>
+            <div><h2>Try it on WhatsApp</h2><p>Send a voice note or tap a reply. Rail Saathi writes first.</p></div>
             {langToggle("Language")}
           </header>
           <WhatsAppStage key={lang} lang={lang} />
