@@ -1,6 +1,7 @@
 // The first-visit walkthrough for an evaluator: the idea, the languages, the railway journey it covers. Then try it.
 // Pictures and motion carry the meaning; text is a few words each.
 import { motion, AnimatePresence, useInView } from "framer-motion";
+import { LinkButtons } from "./Links";
 import { useEffect, useRef, useState } from "react";
 import { BsWhatsapp, BsCheck2All, BsEmojiSmile, BsPaperclip, BsCamera, BsThreeDotsVertical, BsPlayFill } from "react-icons/bs";
 import { IoCall, IoVideocam, IoArrowBack, IoTicketOutline, IoReceiptOutline, IoShieldCheckmarkOutline, IoLanguage, IoCallOutline } from "react-icons/io5";
@@ -420,6 +421,7 @@ export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
         <Board hi="प्रस्थान" en="DEPARTURE" />
         <h1>Indian Railways,<br />on a call or WhatsApp.</h1>
         <p className="lede">Just say where you want to go.</p>
+        <LinkButtons big />
         <HeroCall sound={sound} onToggle={() => setSound((v) => !v)} />
         <span className="scroll-cue" aria-hidden><i /></span>
       </section>
