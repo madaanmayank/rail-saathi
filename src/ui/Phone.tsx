@@ -191,7 +191,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && via === "wa" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <header className="stage-head">
-            <div><Board hi="व्हाट्सऐप" en="WHATSAPP" pf={2} /><h2>Try it on WhatsApp</h2><p>Send a voice note or tap a reply. Rail Saathi writes first.</p></div>
+            <div><h2>Try it on WhatsApp</h2><p>Send a voice note or tap a reply. Rail Saathi writes first.</p></div>
             {langToggle("Language")}
           </header>
           <WhatsAppStage key={lang} lang={lang} />
