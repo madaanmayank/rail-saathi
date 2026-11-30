@@ -1344,3 +1344,5 @@ body { background: radial-gradient(900px 560px at 18% 30%, rgba(143, 160, 255, 0
 .tab-rail .stop.on { background: var(--accent); }
 .tab-rail .trn { position: absolute; bottom: 4px; transform: translateX(-50%); line-height: 0; }
 .stepper { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* The demo bar floats at the bottom, so starting a demo never pushes the phone down. */
+.demo-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30; margin: 0; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.35); }
