@@ -55,16 +55,24 @@ Simulated: seats, fares, IRCTC booking and account OTP, UPI, DigiLocker-free pas
 
 ## Try it
 
-**Run it locally. No keys needed.**
+**One command, no keys needed.**
 
 ```bash
-git clone <this repo>
+git clone https://github.com/madaanmayank/rail-saathi.git
 cd rail-saathi
+docker compose up --build
+```
+
+Then open http://localhost:5173 in Chrome.
+
+Without Docker (Node 20+):
+
+```bash
 npm install
 npm run dev
 ```
 
-Open the address it prints (http://localhost:5173) in Chrome. The page walks you through three steps: a short welcome, **Try it** (book a ticket by voice, in any language), and **More** (status, cancel, move a date, return, outbound calls and tricky situations, using the ticket you just booked). Your booking is saved in your browser, so the next cases know you.
+The site has three tabs: **Overview**, **Try it live** (WhatsApp voice notes, the preferred way, or a phone call; each has a "Watch a demo") and **Use cases** (status, cancel, refunds, alerts we call you with, and tricky situations, each one playable). Your booking is saved in your browser, so the next cases know you.
 
 Without any keys it runs as an "Offline demo": understanding is rule-based, voice uses the browser's own speech (Chrome or Edge works best, and you can type instead), and the welcome page plays pre-saved audio.
 

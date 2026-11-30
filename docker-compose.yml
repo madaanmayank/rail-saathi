@@ -1,0 +1,13 @@
+# Start with: docker compose up --build   then open http://localhost:5173
+# No keys are needed: without them the app runs in offline demo mode
+# (rule-based understanding, browser voice, and the saved demo voice).
+# To go live, put ANTHROPIC_API_KEY and/or SARVAM_API_KEY in a .env file next to this one (see .env.example).
+services:
+  app:
+    build: .
+    ports:
+      - "5173:5173"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+    restart: unless-stopped
