@@ -8,7 +8,7 @@ type Key =
   | "searching" | "found" | "st_avl" | "st_rac" | "st_wl" | "st_regret" | "opt" | "pick"
   | "no_confirmed" | "alt_nearby" | "alt_further" | "alt_earlier" | "alt_otherdate" | "alt_otherclass" | "alt_pick"
   | "tatkal_offer" | "tatkal_set" | "pax_saved" | "pax_name" | "pax_next" | "pax_age" | "pax_gender" | "digilocker_offer" | "digilocker_done"
-  | "readback" | "pin_ask" | "pin_wrong" | "pay_link" | "pay_123" | "pay_reminder" | "pay_failed" | "booked"
+  | "readback" | "pin_ask" | "pin_wrong" | "pay_link" | "pay_123" | "pay_who" | "pay_who_again" | "pay_family_sent" | "pay_reminder" | "pay_failed" | "booked"
   | "repeat" | "keypad_two" | "which_station" | "silence" | "bye_wa" | "handoff" | "change_what" | "no_trains"
   | "wa_hello" | "wa_which" | "st_maybe" | "st_hard" | "wait_ok" | "price_info" | "price_later" | "help_to" | "help_from" | "help_date" | "help_pax"
   | "help_name" | "help_age" | "help_pref" | "help_choice" | "help_yesno" | "region_pick" | "stop_ok" | "pin_no_speak" | "aadhaar_ask" | "aadhaar_retry"
@@ -80,6 +80,9 @@ const hi: Table = {
   pin_wrong: "दोबारा कोशिश कीजिए।",
   pay_link: "अब {total} रुपये भरने हैं। व्हाट्सऐप पर यूपीआई का लिंक भेज दिया है, उसे खोलकर पैसे भर दीजिए। मैं लाइन पर हूँ।",
   pay_123: "अब {total} रुपये भरने हैं। आपके फ़ोन पर यूपीआई का संदेश आया होगा, उसे पूरा कर दीजिए। मैं लाइन पर हूँ।",
+  pay_who: "ठीक है, कोई और भर देगा। जो पैसे भरेंगे, उनका मोबाइल नंबर बोल दीजिए।",
+  pay_who_again: "नंबर पूरा नहीं सुना। दस अंक का मोबाइल नंबर बोलिए, या बटन से दबा दीजिए।",
+  pay_family_sent: "{num} वाले नंबर पर {total} रुपये का यूपीआई लिंक भेज दिया है। सीट आधे घंटे रुकी रहेगी। पैसे आते ही टिकट आपके फ़ोन पर आ जाएगा।",
   pay_reminder: "पैसे अभी नहीं आए। संदेश फिर से भेज दिया है।",
   pay_failed: "पैसे नहीं कटे। कोई बात नहीं, सीट अभी रुकी हुई है, फिर से संदेश भेज रही हूँ।",
   booked: "आपका टिकट बन गया। पीएनआर {pnr}। टिकट व्हाट्सऐप पर भेज दिया है।",
@@ -280,6 +283,9 @@ const en: Table = {
   pin_wrong: "That PIN is wrong. Try once more.",
   pay_link: "I've sent a UPI link for {total} rupees on WhatsApp.",
   pay_123: "Pay {total} rupees with UPI 123PAY on your phone. I'll wait.",
+  pay_who: "Okay, someone else will pay. Tell me their mobile number.",
+  pay_who_again: "I didn't get the whole number. Say the ten digits, or type them.",
+  pay_family_sent: "I've sent a UPI link for {total} rupees to the number ending {num}. The seat is held for 30 minutes. Once they pay, the ticket comes to your phone.",
   pay_reminder: "Payment hasn't come yet. I've sent the link again.",
   pay_failed: "Payment didn't go through. The seat is still there, sending a new link.",
   booked: "Ticket booked. PNR {pnr}. {berths}. The ticket is on WhatsApp.",

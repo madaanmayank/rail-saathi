@@ -120,6 +120,22 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: "payer", group: "Tricky situations", title: "Someone else pays", lang: "Hindi", phone: "98100 00021", channel: "call",
+    blurb: "No UPI on this phone. The link goes to a brother in the city; the ticket still comes here.",
+    acts: [
+      { say: "हम दो लोग हैं, दिल्ली से पटना 15 नवंबर को जाना है" }, { confirm: true }, { say: "स्लीपर" }, { pickTrain: true },
+      { say: "राजू कुमार 28 पुरुष, मुन्ना कुमार 24 पुरुष" },
+      { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 },
+      { say: "पैसे मेरा भाई भरेगा, वो दिल्ली में है" }, { say: "98112 34567" }, { wait: 1200 }, { pay: true },
+    ],
+    actsEn: [
+      { say: "We are two people, from Delhi to Patna on 15 November" }, { confirm: true }, { say: "Sleeper" }, { pickTrain: true },
+      { say: "Raju Kumar 28 male, Munna Kumar 24 male" },
+      { yesUntil: "id_otp" }, { wait: 900 }, { keys: "OTP" }, { wait: 900 },
+      { say: "My brother will pay, he is in Delhi" }, { say: "98112 34567" }, { wait: 1200 }, { pay: true },
+    ],
+  },
+  {
     id: "wheelchair", group: "Tricky situations", title: "Needs a wheelchair", lang: "Hindi", phone: "98100 00008", channel: "call",
     blurb: "Lower berth, and a wheelchair with a porter at the station, without being asked.",
     acts: [
