@@ -118,7 +118,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
 
       {stage === "intro" && <Intro onNext={(v?: Via) => { if (v) setVia(v); go("try"); }} />}
 
-      {stage === "try" && (
+      {stage === "try" && via && (
         <div className="via-bar">
           <div className="via-seg" role="tablist" aria-label="How to try it">
             <button role="tab" aria-selected={via === "wa"} className={via === "wa" ? "on" : ""} onClick={() => pickVia("wa")}><BsWhatsapp size={16} /> WhatsApp <em className="seg-pref">Preferred</em></button>
@@ -129,9 +129,8 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
 
       {stage === "try" && !via && (
         <motion.div className="via-pick" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-          <Board hi="यात्रा शुरू" en="START YOUR TRIP" />
           <h2>How do you want to try it?</h2>
-          <p>Pick one. You can switch any time from the tabs above.</p>
+          <p>Pick one. You can switch any time.</p>
           <TwoWays onPick={pickVia} />
         </motion.div>
       )}

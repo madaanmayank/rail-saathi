@@ -36,6 +36,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   const [v, setV] = useState("");
   const [rec, setRec] = useState(false);
   const [heard, setHeard] = useState("");
+  const [noted, setNoted] = useState(false); // the visitor has recorded a voice note at least once
   const [recSecs, setRecSecs] = useState(0); // length of the voice note being recorded
   const [sending, setSending] = useState(false); // the note was sent and is being turned into words
   const note = useRef<Note | null>(null);
@@ -92,6 +93,9 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
     return () => { stop = true; clearTimeout(t); };
   }, [tail?.id, tail?.text, c.busy, voiceOn]);
 
+  // Point at the mic once the bot has finished its voice note, until the visitor records their first one.
+  const hintMic = !noted && !rec && !c.busy && playing === null && items.length > 0 && items[items.length - 1].who === "bot";
+
   const play = (id: number, text: string): Promise<void> => {
     if (playing === id) { stopSpeaking(); setPlaying(null); return Promise.resolve(); }
     setPlaying(id);
@@ -128,6 +132,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
   // Like WhatsApp: tap the mic to start, speak as long as you like (pauses are fine), tap send to send the whole note, or the bin to throw it away.
   useEffect(() => { if (!rec) return; setRecSecs(0); const t = setInterval(() => setRecSecs((x) => x + 1), 1000); return () => clearInterval(t); }, [rec]);
   const startNote = () => {
+    setNoted(true);
     stopSpeaking(); setPlaying(null);
     const n = recordNote((s?.lang ?? lang) as Lang, { onInterim: (t) => setHeard(t), onError: () => { setRec(false); note.current = null; } });
     if (!n) return;
@@ -231,7 +236,7 @@ export function WhatsAppStage({ lang }: { lang: "hi" | "en" }) {
           )}
           {rec || sending ? <button type="button" onClick={() => void sendNote()} disabled={sending} aria-label="Send voice note"><IoSend size={18} /></button>
             : v.trim() ? <button type="submit" aria-label="Send"><IoSend size={18} /></button>
-            : <button type="button" onClick={startNote} aria-label="Record a voice note"><MdMic size={22} /></button>}
+            : <button type="button" onClick={startNote} aria-label="Record a voice note" className={hintMic ? "nudge" : ""}><MdMic size={22} /></button>}
         </form>
       </div>
       <aside className="wa-side">
