@@ -60,9 +60,11 @@ export default function App() {
     <>
       <header className="nav">
         <span className="wordmark"><span className="mark">🚆</span>Rail Saathi</span>
-        <span className="spacer" />
-        {isDemoClock() && <span className="nav-meta">Demo date · {today().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}</span>}
-        <LinkButtons />
+        <div id="nav-center" className="nav-center" />
+        <div className="nav-right">
+          {isDemoClock() && <span className="nav-meta">Demo date · {today().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}</span>}
+          <LinkButtons />
+        </div>
       </header>
       <Experience key={key} drawer={drawer} liveLabel={liveLabel} />
     </>
