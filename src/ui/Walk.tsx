@@ -1,6 +1,7 @@
 // The first-visit walkthrough for an evaluator: the idea, the languages, the railway journey it covers. Then try it.
 // Pictures and motion carry the meaning; text is a few words each.
 import { motion, AnimatePresence, useInView } from "framer-motion";
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { BsWhatsapp, BsCheck2All, BsEmojiSmile, BsPaperclip, BsCamera, BsThreeDotsVertical, BsPlayFill } from "react-icons/bs";
 import { IoCall, IoVideocam, IoArrowBack, IoTicketOutline, IoReceiptOutline, IoShieldCheckmarkOutline, IoLanguage, IoCallOutline } from "react-icons/io5";
@@ -40,7 +41,10 @@ export function TrainIcon() {
 
 export function Stepper({ stage, onGo }: { stage: Stage; onGo: (s: Stage) => void }) {
   const at = STEPS.findIndex((s) => s.id === stage);
-  return (
+  // The tabs live in the middle of the top bar, on the same row as the logo and the links.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setSlot(document.getElementById("nav-center")); }, []);
+  const tabs = (
     <nav className="stepper" aria-label="Sections">
       <div className="tabs-wrap">
         <div className="tabs" role="tablist">
@@ -51,6 +55,7 @@ export function Stepper({ stage, onGo }: { stage: Stage; onGo: (s: Stage) => voi
       </div>
     </nav>
   );
+  return slot ? createPortal(tabs, slot) : null;
 }
 
 const rise = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 } };
