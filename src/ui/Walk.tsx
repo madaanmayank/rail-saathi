@@ -165,20 +165,14 @@ function IndiaMap({ city, origin }: { city: keyof typeof CITIES; origin?: keyof 
 
 function HeroCall({ sound, onToggle, onDone }: { sound: boolean; onToggle: () => void; onDone: () => void }) {
   const [i, setI] = useState(0);
-  const [tries, setTries] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.6 });
-  // Sound is on by default: each sentence plays, then the next; after the last one the voices go quiet.
-  // Browsers hold sound until the first click or key, so a blocked clip is retried then.
+  // With sound on, each caller plays, then the next; after the last one the voices go quiet.
   useEffect(() => {
     if (!(sound && inView)) return;
     const next = () => { if (i === HERO_SAYS.length - 1) onDone(); setI((n) => (n + 1) % HERO_SAYS.length); };
-    playClip(`hero-${HERO_VERSION}-${i}`, () => setTimeout(next, 800), () => {
-      const retry = () => setTries((n) => n + 1);
-      window.addEventListener("pointerdown", retry, { once: true });
-      window.addEventListener("keydown", retry, { once: true });
-    });
-  }, [sound, inView, i, tries]);
+    playClip(`hero-${HERO_VERSION}-${i}`, () => setTimeout(next, 800), () => setTimeout(next, 4000));
+  }, [sound, inView, i]);
   useEffect(() => { if (sound) return; const id = setInterval(() => setI((n) => (n + 1) % HERO_SAYS.length), 5600); return () => clearInterval(id); }, [sound]);
   const ex = HERO_SAYS[i];
   return (
@@ -334,7 +328,7 @@ function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
         <path d="M11 5 6 9H3v6h3l5 4V5z" />
         {on ? <><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></> : <><path d="m16 9 5 6" /><path d="m21 9-5 6" /></>}
       </svg>
-      <span>{on ? "Sound on" : "Hear it"}</span>
+      <span>{on ? "Sound on" : "Tap to hear callers"}</span>
     </button>
   );
 }
@@ -420,7 +414,7 @@ export function TwoWays({ onPick }: { onPick: (v: Via) => void }) {
 }
 
 export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
-  const [sound, setSound] = useState(true); // voices play on arrival, then go quiet after the last one
+  const [sound, setSound] = useState(false); // browsers block sound until the visitor taps; once on, every caller plays in turn, then it goes quiet
   useEffect(() => { if (!sound) stopClip(); }, [sound]);
   useEffect(() => () => stopClip(), []);
   return (
