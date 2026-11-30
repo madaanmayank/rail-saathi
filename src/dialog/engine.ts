@@ -16,7 +16,7 @@ export type Channel = "call" | "app" | "wa";
 export type Step =
   | "greet" | "resume_q" | "returning_q" | "collect" | "confirm_place" | "pref" | "options" | "alt" | "tatkal_q"
   | "pax_saved_q" | "digilocker_q" | "digilocker_wait" | "pax_name" | "pax_age" | "pax_gender" | "readback" | "change"
-  | "pin" | "paying" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard"
+  | "pin" | "paying" | "pay_family" | "booked" | "ended" | "handoff" | "wa_cancel_q" | "wa_confirm_heard"
   | "id_aadhaar" | "id_otp" | "id_pin1" | "id_pin2" | "region_pick" | "id_confirm" | "wl_q" | "retry_q" | "cls" | "berth" | "change_confirm" | "return_q" | "route_confirm" | "move_date" | "rebook_q";
 
 export interface Slots { from?: string; to?: string; date?: string; pax?: number; lower?: boolean; cls?: ClassCode; berth?: "LB" | "MB" | "UB" | "SL" | "SU" | "any"; time?: TimeOfDay | "any"; kind?: TrainKind }
@@ -77,6 +77,7 @@ export interface Session {
   regionPlace?: string;
   relations: NonNullable<Parsed["relations"]>;
   sms?: { text: string; at: number };
+  payer?: string; // someone else's number that the UPI link went to
   kyc?: Passenger & { last4: string };
   features: Partial<Record<FeatureId, string>>;
   // What the call is about, when the screen knows it (a demo case): picks a greeting that fits instead of one line for every call.
@@ -441,7 +442,7 @@ async function handleInner(s: Session, input: UserInput, channel: Channel): Prom
 }
 
 // Steps where the exact wording matters (identity, read-back, money, cancellation): never rephrased.
-const FIXED_WORDING: Step[] = ["pax_name", "pax_age", "pax_gender", "id_confirm", "id_otp", "id_aadhaar", "id_pin1", "id_pin2", "pin", "readback", "paying", "wa_cancel_q", "digilocker_wait"];
+const FIXED_WORDING: Step[] = ["pay_family", "pax_name", "pax_age", "pax_gender", "id_confirm", "id_otp", "id_aadhaar", "id_pin1", "id_pin2", "pin", "readback", "paying", "wa_cancel_q", "digilocker_wait"];
 
 // Fixed lines (identity, read-back) are translated once per language and remembered.
 const TRANSLATED = new Map<string, string[]>();
@@ -1121,8 +1122,15 @@ async function route(s: Session, p: Parsed, input: UserInput): Promise<Turn | nu
     }
     case "digilocker_wait": return { say: [] };
     case "paying":
-      if (/baad mein|बाद में|paise nahi|पैसे नहीं|abhi nahi|अभी नहीं|beta dega|बेटा देगा|later/.test(s.lastUser ?? "")) return say(s, "pay_later");
+      if (FAMILY_PAYS.test(s.lastUser ?? "")) return askPayer(s);
+      if (/baad mein|बाद में|paise nahi|पैसे नहीं|abhi nahi|अभी नहीं|later/.test(s.lastUser ?? "")) return say(s, "pay_later");
       return say(s, s.device === "feature" ? "pay_123" : "pay_link", { total: total(s) });
+    case "pay_family": {
+      const num = tenDigits(p.digits ?? s.lastUser ?? "");
+      if (num) return sendToPayer(s, num);
+      if (p.intent === "no") { s.step = "paying"; return say(s, s.device === "feature" ? "pay_123" : "pay_link", { total: total(s) }); }
+      return say(s, "pay_who_again");
+    }
     case "wa_cancel_q": {
       if (p.intent === "yes") return doCancel(s);
       if (p.intent === "no") { s.step = "booked"; s.cancelTarget = undefined; return say(s, "ok"); }
@@ -1161,6 +1169,7 @@ function sendOtp(s: Session, resend: boolean): Turn {
 }
 
 function keypad(s: Session, d: string, channel: Channel): Turn | Promise<Turn> {
+  if (s.step === "pay_family") { const num = tenDigits(d); return num ? sendToPayer(s, num) : say(s, "pay_who_again"); }
   if (s.step === "id_aadhaar") {
     if (d.length !== 12) return say(s, "aadhaar_retry");
     report("Aadhaar number entered", "mock", `XXXX XXXX ${d.slice(-4)}`);
@@ -1501,6 +1510,30 @@ function startPayment(s: Session): Turn {
   return say(s, s.device === "feature" ? "pay_123" : "pay_link", { total: total(s) });
 }
 
+// Someone else pays: a son in the city, a relative, an employer. The caller says so during payment,
+// gives that person's number, and the UPI link goes there. The ticket still comes to the caller.
+const FAMILY_PAYS = /(भाई|भैया|बेटा|बेटे|बेटी|पापा|पिताजी|पति|पत्नी|दीदी|चाचा|मालिक|सेठ|ठेकेदार|बबुआ|घर ?वाले|कोई और|दूसरा)\S*\s.*?(भरेगा|भरेगी|भरेंगे|भर देगा|भर देगी|भर देंगे|देगा|देगी|देंगे|करेगा|करेगी)|(bhai|bhaiya|beta|bete|beti|papa|pati|didi|malik|seth|thekedar|ghar wale)\S*\s.*?(bharega|bharegi|bhar dega|dega|degi|karega)|\b(brother|sister|son|daughter|wife|husband|father|dad|mother|mom|uncle|boss|employer|family|someone else|somebody else)\b.*\bwill pay\b|\bsomeone else\b|\banother number\b|(দাদা|ছেলে|মেয়ে|ভাই).*দেবে|(ભાઈ|દીકરો|દીકરી).*(ભરશે|આપશે)|(ਪੁੱਤ|ਭਰਾ).*(ਦੇਵੇਗਾ|ਭਰੇਗਾ)|(மகன்|மகள்|அண்ணன்).*(கட்டுவார்|கட்டுவான்|செலுத்துவார்)|(కొడుకు|అన్న).*కడతాడు|(ಮಗ|ಅಣ್ಣ).*ಕಟ್ಟುತ್ತಾನೆ/i;
+function tenDigits(text: string): string | undefined {
+  const d = toAsciiDigits(text).replace(/\D/g, "");
+  const m = d.match(/[6-9]\d{9}$/) ?? d.match(/[6-9]\d{9}/);
+  return m?.[0];
+}
+function askPayer(s: Session): Turn {
+  s.step = "pay_family";
+  report("Someone else will pay", "mock", "Asking for their number");
+  return say(s, "pay_who");
+}
+function sendToPayer(s: Session, num: string): Turn {
+  s.step = "paying";
+  s.payer = num;
+  const shown = num.replace(/(\d{5})(\d{5})/, "$1 $2");
+  wa(s, "bot", `UPI ₹${total(s)} → ${shown}`, "pay");
+  report("UPI link sent to the payer", "mock", `₹${total(s)} to ${shown}, on WhatsApp and SMS`);
+  crm(s, "payment", `Payer is someone else: UPI link for ₹${total(s)} sent to ${shown}. Seat held 30 minutes.`);
+  feat(s, "upi", `Someone else pays: the UPI link for ₹${total(s)} went to ${shown}, and the ticket still comes to the caller.`);
+  return say(s, "pay_family_sent", { num: num.slice(-4).split("").join(" "), total: total(s) });
+}
+
 const BERTH_TYPES = ["SU", "LB", "MB", "UB", "LB", "MB", "UB", "SL"];
 function allocate(o: Option, pax: Passenger[], want?: string): BookedPassenger[] {
   const coachPrefix = o.cls === "SL" ? "S" : o.cls === "3A" ? "B" : o.cls === "2A" ? "A" : o.cls === "1A" ? "H" : "C";
@@ -1595,6 +1628,7 @@ export function berthSummary(b: Booking): string {
 export function silence(s: Session): Turn {
   if (["ended", "handoff", "booked", "return_q", "digilocker_wait"].includes(s.step)) return { say: [] };
   if (s.step === "paying") return say(s, "pay_reminder");
+  if (s.step === "pay_family") return say(s, "pay_who");
   s.silences += 1;
   if (s.silences === 1) return say(s, "silence");
   return leaveForWhatsApp(s);

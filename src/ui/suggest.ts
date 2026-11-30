@@ -24,6 +24,8 @@ const S: Record<string, Record<L, string[]>> = {
   after: { hi: ["टिकट कन्फर्म हुआ?", "ट्रेन कहाँ है?", "एक टिकट कैंसल करना है"], en: ["Is my ticket confirmed?", "Where is the train?", "Cancel one ticket"] },
   pick: { hi: ["पहला", "दूसरा"], en: ["The first", "The second"] },
   moveDate: { hi: ["3 नवंबर", "अगले हफ्ते"], en: ["3 November", "Next week"] },
+  paying: { hi: ["पैसे मेरा भाई भरेगा", "बेटा भरेगा, दूसरे नंबर से"], en: ["My brother will pay", "Someone else will pay"] },
+  payer: { hi: ["98112 34567"], en: ["98112 34567"] },
   cancelWho: { hi: ["सबका", "सिर्फ एक का"], en: ["Everyone", "Just one"] },
 };
 
@@ -50,6 +52,8 @@ export function suggestions(s: Session | null): Suggestion[] {
     case "pax_gender": return say("gender");
     case "id_otp": return s.otp ? [{ text: s.otp, digits: true }] : [];
     case "return_q": return say("return");
+    case "paying": return say("paying");
+    case "pay_family": return say("payer");
     case "move_date": case "rebook_q": return say("moveDate");
     case "confirm_place": case "region_pick": return say("pick");
     case "wa_cancel_q": case "wl_q": case "retry_q": case "route_confirm": case "change_confirm": case "id_confirm": return say("yesno");
