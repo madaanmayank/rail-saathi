@@ -121,6 +121,8 @@ const ORDINALS: [number, string[]][] = [
 
 const FROM_MARK = ["se", "say", "from", "से", "থেকে", "पासून", "हून", "இலிருந்து", "லிருந்து", "నుండి", "ఇంద", "ಇಂದ", "ನಿಂದ", "થી", "ਤੋਂ"];
 
+const COMMON_WORDS = /^(सकते|सकता|सकती|सकें|सके|कर|करें|करो|करिए|दीजिए|दीजिये|दो|चाहिए|जाना|आना|रहे|रहा|रही|बुक|टिकट|ठीक|यही|वही|हमें|मुझे|sakte|sakta|sakti|kar|karo|dijiye|chahiye|jana|book|ticket|theek|yahi)$/i;
+
 function findPlaces(text: string): { id: string; idx: number; from: boolean }[] {
   const hits: { id: string; idx: number; len: number }[] = [];
   for (const [code, s] of Object.entries(STATION_NAMES))
@@ -136,6 +138,8 @@ function findPlaces(text: string): { id: string; idx: number; from: boolean }[] 
   // Any other station in India, matched by sound (रोहतक, Rohtak).
   for (const h of findStations(text)) {
     if (hits.some((x) => h.idx < x.idx + x.len && x.idx < h.idx + h.len)) continue;
+    // Everyday words that happen to sound like a small station ("सकते" ~ Sakti) are never places.
+    if (COMMON_WORDS.test(text.slice(h.idx, h.idx + h.len).trim())) continue;
     rememberSpoken(h.id, h.label);
     hits.push({ id: h.id, idx: h.idx, len: h.len });
   }

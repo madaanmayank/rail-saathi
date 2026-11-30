@@ -58,6 +58,9 @@ export class LiveLine {
 
   constructor(private h: LiveHandlers) {}
 
+  // Mute is for the caller's microphone only: the assistant keeps talking.
+  setMicMuted(muted: boolean) { this.stream?.getAudioTracks().forEach((t) => { t.enabled = !muted; }); }
+
   // Voice output only, no microphone: for the scripted demo, where the caller's lines are spoken by a second voice.
   async openOutput(): Promise<void> {
     for (const old of LiveLine.all) old.close();

@@ -1,5 +1,5 @@
 // The conversation. One state machine serves the phone call, the app and WhatsApp.
-import { alternates, ensureRoute, hhmm, pnr, search, tatkalOption, type ClassCode, type Option, type TimeOfDay, type TrainKind } from "@/engine/rail";
+import { alternates, ensureRoute, hhmm, pnr, search, stopsFor, tatkalOption, type ClassCode, type Option, type TimeOfDay, type TrainKind } from "@/engine/rail";
 import { addDays, daysBetween, iso, today } from "@/data/calendar";
 import { CITIES, STATION_NAMES, cityLabel, cityOf, stationLabel } from "@/data/places";
 import { LANGS, detectLanguage, regionFor, type Lang } from "@/lang/languages";
@@ -715,10 +715,15 @@ async function tripChange(s: Session, p: Parsed): Promise<Turn | null> {
   const inPassengerStep = ["pax_name", "pax_age", "pax_gender"].includes(s.step);
   if (s.step === "region_pick") return null; // answering the station question, not changing the trip
   if (inPassengerStep && !wantsChange) return null; // a name like "Gaya" or "Kamla" is a name, not a station
+  // "ठीक है, आप यही टिकट बुक कर सकते हैं" is a yes, not a new destination.
+  const agrees = p.intent === "yes" || /बुक कर|book kar|book it|यही|yahi|ठीक है|theek hai|thik hai|\bok\b|okay|हाँ|haan|चलेगा|chalega/.test(lu);
+  if (agrees && !wantsChange) return null;
   if (p.nearby && !inPassengerStep) { mergeSlots(s, p); return offerNearby(s, p.nearby); }
   const upd: Slots = {};
-  if (p.to && p.to !== s.slots.to) upd.to = p.to;
-  if (p.from && p.from !== s.slots.from) upd.from = p.from;
+  // Only a real station or city counts; a stray word ("सकते") must never become a destination.
+  const real = (x?: string) => !!x && stopsFor(x).length > 0;
+  if (real(p.to) && p.to !== s.slots.to) upd.to = p.to;
+  if (real(p.from) && p.from !== s.slots.from) upd.from = p.from;
   if (!inPassengerStep && p.date && p.date !== s.slots.date && s.slots.date) upd.date = p.date;
   if (!inPassengerStep && wantsChange && p.pax && p.pax !== s.slots.pax) upd.pax = p.pax;
   // In the trip questions themselves, new values are normal answers, not changes.

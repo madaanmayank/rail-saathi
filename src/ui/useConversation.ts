@@ -67,6 +67,8 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   const [busy, setBusy] = useState(false);
   const [events, setEvents] = useState<ServiceEvent[]>([]);
   const [muted, setMuted] = useState(false);
+  const [micMuted, setMicMutedState] = useState(false); // the caller's mic; never silences the assistant
+  const micMutedRef = useRef(false);
   const [handsFree, setHandsFree] = useState(true);
   const [noisy, setNoisy] = useState(false);
   const [micError, setMicError] = useState(false);
@@ -203,7 +205,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
 
   const startListening = useCallback(() => {
     const s = sRef.current;
-    if (!s || !alive.current || line) return; // the live line is always listening
+    if (!s || !alive.current || line || micMutedRef.current) return; // the live line is always listening; a muted mic hears nothing
     stopSpeaking();
     setListening(true);
     setInterim("");
@@ -390,6 +392,7 @@ export function useConversation(channel: Channel, device: "feature" | "smart") {
   useEffect(() => () => { stopSpeaking(); stopListening(); line?.close(); line = null; }, []);
 
   return {
+    micMuted, setMicMuted: (m: boolean) => { micMutedRef.current = m; setMicMutedState(m); line?.setMicMuted(m); if (m) { stopListening(); setListening(false); } },
     micError, session, lines, interim, speaking, listening, talking, busy, events, muted, setMuted, handsFree, setHandsFree, noisy, setNoisy,
     begin, end, reset, sendText, callerSays, callerTalking, sendDigits, startListening, stopListening: () => { stopListening(); setListening(false); }, approveDigilocker, pay, waSend,
     active: alive.current, langName: session ? LANGS[session.lang].native : "",
