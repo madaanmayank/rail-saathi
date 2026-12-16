@@ -418,6 +418,13 @@ export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
   const [tapped, setTapped] = useState(false); // guide: first the sound button, then Try it live
   useEffect(() => { if (!sound) stopClip(); }, [sound]);
   useEffect(() => () => stopClip(), []);
+  // On a phone the floating Try it live button would sit on top of the first example: it appears once the visitor scrolls.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 320);
+    on(); window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   return (
     <motion.div className="welcome" {...rise} transition={{ duration: 0.45 }}>
       <section className="wsec hero">
@@ -448,7 +455,7 @@ export function Intro({ onNext }: { onNext: (v?: Via) => void }) {
         </motion.div>
       </section>
 
-      <button className={`fab ${tapped ? "nudge" : ""}`} onClick={() => onNext()}>Try it live <span aria-hidden>→</span></button>
+      <button className={`fab ${tapped ? "nudge" : ""} ${scrolled ? "shown" : ""}`} onClick={() => onNext()}>Try it live <span aria-hidden>→</span></button>
     </motion.div>
   );
 }

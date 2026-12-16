@@ -1409,3 +1409,167 @@ body { background: radial-gradient(900px 560px at 18% 30%, rgba(143, 160, 255, 0
 /* the phone always fits the first fold, whatever the screen height */
 .exp2 .iphone { --h: max(460px, min(760px, calc(100vh - 185px))); }
 .wa-phone { height: max(440px, min(680px, calc(100vh - var(--wa-top, 260px) - 20px))); }
+
+/* =====================================================================
+   Phones (640px and narrower). One block, component by component, so the
+   desktop layout above stays exactly as it is.
+   ===================================================================== */
+.case-detail-m { display: none; }
+.demo-more { font-style: normal; }
+@media (max-width: 640px) {
+  /* page */
+  body { font-size: 15px; background-attachment: scroll; }
+  input, select, textarea { font-size: 16px !important; } /* iOS zooms into any field under 16px */
+  .exp2 { padding: 14px 16px 40px; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+
+  /* top bar: logo and links on one row, the three section tabs full width under them */
+  .nav { grid-template-columns: 1fr auto; grid-template-areas: "logo links" "tabs tabs"; gap: 6px 8px; padding: 8px 12px 10px; }
+  .nav .wordmark { grid-area: logo; font-size: 16px; }
+  .nav-right { grid-area: links; gap: 4px; }
+  .nav-center { grid-area: tabs; justify-self: stretch; }
+  .nav .stepper, .nav .stepper .tabs-wrap { display: flex; width: 100%; }
+  .nav .stepper .tabs { display: flex; width: 100%; }
+  .nav .stepper .tab { flex: 1; padding: 8px 6px; font-size: 14px; white-space: nowrap; }
+  .nav .linkbtns .lb { padding: 5px; }
+  .nav .lb-ic { width: 28px; height: 28px; border-radius: 8px; font-size: 15px; }
+  :root { --nav-h: 100px; }
+
+  /* overview: no full-screen sections, just steady spacing */
+  .welcome { padding-bottom: 96px; }
+  .wsec, .wsec.hero { min-height: 0; padding: 28px 0; }
+  .wsec.hero { padding-top: 18px; gap: 12px; }
+  .wsec.hero h1 { font-size: 38px; }
+  .wsec.hero .lede { font-size: 17px; margin: 0; }
+  .wsec.langs, .wsec.journey-sec { padding: 44px 0; }
+  .scroll-cue { display: none; }
+  .hero-block { width: 100%; gap: 14px; margin-top: 8px; }
+  .imap { width: 100%; max-width: 360px; height: 220px; }
+  .hero-call { width: 100%; padding: 16px; gap: 12px; }
+  .hc-row { flex-wrap: wrap; gap: 12px; }
+  .hc-bars { flex: 1; }
+  .hero-call .sound { position: relative; order: 3; width: 100%; justify-content: center; padding: 10px 14px; }
+  .hero-call .sound span { display: inline; }
+  .hero-call .sound.nudge::after { right: 10px; bottom: -22px; }
+  .hc-say { font-size: 18px; min-height: 0; flex-wrap: wrap; gap: 2px 8px; }
+  .fab { bottom: calc(16px + env(safe-area-inset-bottom)); padding: 13px 28px; font-size: 15px; }
+  .fab { transition: opacity 0.25s, transform 0.25s; }
+  .fab:not(.shown) { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(16px); }
+
+  /* overview: call or WhatsApp cards */
+  .journey-h, .wsec-core h2 { font-size: 30px; }
+  .ways-sub { font-size: 16px; margin-top: 10px; }
+  .twoways { gap: 18px; margin-top: 22px; width: 100%; }
+  .tw-stage { height: 300px; }
+  .tw .fphone, .tw .wamini { transform: scale(1); }
+  .tw-text { padding: 18px 20px 22px; }
+  .tw-text b { font-size: 19px; }
+  .tw-text span { font-size: 14.5px; }
+  .tw:hover, .via-cards button:hover { transform: none; }
+
+  /* overview: the journey timeline */
+  .journey-sec { gap: 30px; }
+  .tl-list { gap: 40px; width: 100%; }
+  .tl-text b { font-size: 21px; }
+  .tl-text span { font-size: 14.5px; }
+  .tl-list li { grid-template-columns: 34px minmax(0, 1fr); }
+  .tl-visual .pv, .tl-visual .bk { width: 100%; max-width: none; }
+
+  /* overview: every situation, by stage */
+  .wsec-core { gap: 22px; }
+  .jr { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 12px 0 0; overflow: visible; }
+  .jr-node { padding: 0 0 4px; gap: 6px; }
+  .jr-ic { width: 52px; height: 52px; border-radius: 17px; }
+  .jr-ic svg { width: 21px; height: 21px; }
+  .jr-node b { font-size: 12px; line-height: 1.2; }
+  .jr-panel { gap: 10px; margin-top: 18px; }
+  .jr-panel li { padding: 14px 16px; border-radius: 16px; }
+  .jr-panel li b { font-size: 15px; }
+  .jr-panel li span { font-size: 13.5px; }
+
+  /* try it: the chooser */
+  .via-pick { margin: 6px auto 24px; }
+  .via-pick h2 { font-size: 26px; }
+  .via-pick .tw-stage { height: 250px; }
+
+  /* try it: the WhatsApp / phone call switch, full width */
+  .via-bar { margin: 0 0 16px; }
+  .via-seg { display: flex; width: 100%; }
+  .via-seg button { flex: 1; justify-content: center; padding: 10px 8px; font-size: 14.5px; white-space: nowrap; gap: 6px; }
+  .seg-pref { font-size: 9.5px; padding: 2px 6px; margin-left: 2px; }
+
+  /* try it: the call. Text and buttons first, then the call screen. */
+  .try-grid, .try-grid.solo { gap: 20px; }
+  .device-col, .try-grid .device-col { justify-self: stretch; align-items: stretch; scroll-margin-top: calc(var(--nav-h) + 10px); }
+  .precall { order: -1; gap: 14px; padding: 0; max-width: none; }
+  .precall .stn { display: none; }
+  .precall h2 { font-size: 30px; }
+  .pc-lede { font-size: 16px; }
+  .pc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+  .pc-actions .big { margin: 0; justify-content: center; padding: 13px 12px; font-size: 15px; }
+  .pc-opts { gap: 10px; margin: 0; }
+  .pc-select { flex-direction: column; align-items: stretch; gap: 6px; }
+  .pc-select select { width: 100%; padding: 11px 12px; }
+  .seg-wrap .seg button { padding: 7px 18px; font-size: 14px; }
+  .pc-more { margin-top: 4px; padding: 16px 18px; }
+
+  /* the call screen: on a phone it is the screen itself, so no phone drawn around it */
+  .exp2 .iphone, .iphone { --h: auto; width: 100%; height: min(680px, calc(100svh - var(--nav-h) - 84px)); min-height: 460px; aspect-ratio: auto; padding: 0; border-radius: 28px; background: none; box-shadow: 0 0 0 1px var(--hair), 0 24px 50px -28px rgba(0, 0, 0, 0.4); }
+  .iphone .hw, .iphone .statusbar, .iphone .home-ind { display: none; }
+  .iphone-glass { background: #f2f2f7; padding: 0; border-radius: 28px; }
+  .iphone-screen { inset: 0; border-radius: 28px; padding-top: 14px; }
+  .idle2 { padding: 18px 18px 22px; justify-content: space-between; }
+  .exp2 .iphone:has(.idle2) { height: 430px; min-height: 0; }
+  .call-controls { padding-bottom: 18px; }
+  .keysheet { padding-bottom: 22px; }
+  .device-col .suggest { max-width: none; margin: 4px 0 0; }
+  .device-col .suggest button { font-size: 14px; padding: 9px 14px; }
+
+  /* demo playing: a slim bar along the bottom */
+  .demo-bar { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); transform: none; border-radius: 18px; padding: 8px 8px 8px 16px; font-size: 13.5px; gap: 10px; }
+  .demo-more { display: none; }
+  .demo-bar .btn-primary { flex: none; }
+  .done-bar { bottom: 10px; padding: 14px; gap: 12px; }
+  .done-bar .head-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .done-bar .head-actions button { justify-content: center; padding: 10px 8px; font-size: 13.5px; }
+
+  /* reviewer panel under the call */
+  .desk-proto { gap: 10px; padding: 12px 14px; flex-direction: column; }
+  .desk-proto p { font-size: 13px; }
+  .desk { max-height: none; }
+  .desk-bar { padding: 9px 12px; gap: 8px; }
+  .desk-title { font-size: 12.5px; }
+  .desk-status { min-width: 0; }
+  .desk-body { padding: 12px; }
+
+  /* use cases: each group scrolls sideways, the chosen case opens under its row */
+  .stage-head { margin-bottom: 18px; gap: 12px; }
+  .stage-head h2 { font-size: 28px; }
+  .stage-head .stn { display: none; }
+  .exp-layout, .exp-layout.solo { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .exp-layout > *, .try-grid > * { min-width: 0; }
+  .case-group { margin-bottom: 14px; }
+  .case-row { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .case-row::-webkit-scrollbar { display: none; }
+  .case-row .case { flex: none; margin: 0; border-radius: 999px; scroll-snap-align: start; }
+  .case-row .case-main { padding: 9px 15px; border-radius: 999px; white-space: nowrap; }
+  .case-row .case.on { background: var(--ink); box-shadow: none; }
+  .case-row .case.on .case-main { color: #fff; }
+  .case-row .case-open { display: none; }
+  .case-detail-m { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 14px 16px; background: var(--surface); border-radius: 16px; box-shadow: var(--soft-shadow); }
+  .case-detail-m b { font-size: 16px; }
+  .case-detail-m p { margin: 0 0 6px; font-size: 14px; color: var(--ink-3); }
+  .case-detail-m .case-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .case-detail-m .case-actions button { justify-content: center; padding: 11px 10px; font-size: 14px; }
+
+  /* WhatsApp page */
+  .wa-stage { gap: 20px; }
+  .wa-phone { height: min(640px, calc(100svh - var(--nav-h) - 40px)); min-height: 480px; }
+  .wa-phone .wa-chips button { font-size: 14px; padding: 7px 12px; }
+}
+@media (max-width: 360px) {
+  .nav .stepper .tab { font-size: 13px; }
+  .via-seg button { font-size: 13.5px; }
+  .seg-pref { display: none; }
+  .wsec.hero h1 { font-size: 34px; }
+}

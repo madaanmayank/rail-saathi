@@ -83,9 +83,14 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
     setStage(to);
     window.scrollTo({ top: 0 }); // a new section always opens at its top
   };
+  // On a phone the call screen sits below the text: bring it into view when a call or a demo starts.
+  const showPhone = () => {
+    if (!window.matchMedia("(max-width: 640px)").matches) return;
+    requestAnimationFrame(() => document.querySelector(".device-col")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const choose = (id: string) => { if (sc.running) return; if (c.session) c.reset(); setSelId(id); };
-  const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback, opening: sel.opening, sample: sel.id === "first" }); };
-  const watch = () => { sc.stop(); c.reset(); pinClock(DEMO_DAY); void sc.play(playable(sel), lang); };
+  const callMe = () => { sc.stop(); prepare(sel); void c.begin(phoneOf(sel), { lang: lang2, callback: sel.callback, opening: sel.opening, sample: sel.id === "first" }); showPhone(); };
+  const watch = () => { sc.stop(); c.reset(); pinClock(DEMO_DAY); void sc.play(playable(sel), lang); showPhone(); };
   const startFresh = () => { sc.stop(); c.reset(); resetNumber(yourPhone); setSelId("first"); setStage("try"); };
   const pickRegion = (id: string) => { if (busy) return; c.reset(); setRegion(id); };
   const busy = !!sc.running || (!!c.session && c.active);
@@ -101,9 +106,25 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
   ) : null;
   // The prototype's behind-the-scenes panel appears only once the call is under way and the assistant has said something.
   const showDesk = !!c.session && c.lines.some((l) => l.who === "bot");
-  const pickVia = (v: Via) => { sc.stop(); c.reset(); setVia(v); };
+  // On a phone the reviewer panel opens under the call screen and the text above it goes away: keep the call screen in view.
+  // (after the text's exit animation, so the jump is measured from the final layout)
+  useEffect(() => { if (!showDesk) return; const t = window.setTimeout(showPhone, 450); return () => window.clearTimeout(t); }, [showDesk]);
+  const pickVia = (v: Via) => { sc.stop(); c.reset(); setVia(v); window.scrollTo({ top: 0 }); };
   const booked = !!c.session?.crm.some((n) => n.kind === "booking");
 
+  const caseDetail = (x: Scenario) => (
+    <>
+      <p>{x.blurb}</p>
+      <div className="case-actions">
+        {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button> : (
+          <>
+            <button className="btn-primary" onClick={callMe} disabled={busy}><PhoneIcon size={14} /> {x.callback ? "Receive call" : "Start call"}</button>
+            <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch demo</button>
+          </>
+        )}
+      </div>
+    </>
+  );
   const langToggle = (label: string) => (
     <div className="seg-wrap"><span>{label}</span>
       <div className="seg" role="group" aria-label="Language">
@@ -139,7 +160,7 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
       {stage === "try" && via === "call" && (
         <motion.div className="try" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           {sc.running && (
-            <div className="demo-bar"><span><i /> Demo playing: the app and the caller, two voices</span><button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button></div>
+            <div className="demo-bar"><span><i /> Demo playing<em className="demo-more">: the app and the caller, two voices</em></span><button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button></div>
           )}
           <div className="try-grid">
             <section className="device-col">
@@ -209,29 +230,21 @@ export default function Experience({ drawer, liveLabel }: { drawer: (c: Conversa
               {(["Your ticket", "We call you", "Tricky situations"] as const).map((g) => (
                 <div key={g} className="case-group">
                   <h3>{g}</h3>
-                  {SCENARIOS.filter((x) => x.group === g).map((x) => {
-                    const on = x.id === selId;
-                    return (
-                      <div key={x.id} className={`case ${on ? "on" : ""}`}>
-                        <button className="case-main" onClick={() => choose(x.id)} disabled={!!sc.running && !on}>
-                          <span className="case-t"><b>{x.title}</b></span>
-                        </button>
-                        {on && (
-                          <div className="case-open">
-                            <p>{x.blurb}</p>
-                            <div className="case-actions">
-                              {sc.running ? <button className="btn-primary" onClick={() => { sc.stop(); c.end(); }}>Stop demo</button> : (
-                                <>
-                                  <button className="btn-primary" onClick={callMe} disabled={busy}><PhoneIcon size={14} /> {x.callback ? "Receive call" : "Start call"}</button>
-                                  <button className="btn-ghost" onClick={watch} disabled={busy}><Play size={12} /> Watch demo</button>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                  <div className="case-row">
+                    {SCENARIOS.filter((x) => x.group === g).map((x) => {
+                      const on = x.id === selId;
+                      return (
+                        <div key={x.id} className={`case ${on ? "on" : ""}`}>
+                          <button className="case-main" onClick={() => choose(x.id)} disabled={!!sc.running && !on}>
+                            <span className="case-t"><b>{x.title}</b></span>
+                          </button>
+                          {on && <div className="case-open">{caseDetail(x)}</div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {/* phones: the cases scroll sideways, and the chosen one opens under its row */}
+                  {sel.group === g && <div className="case-detail-m"><b>{sel.title}</b>{caseDetail(sel)}</div>}
                 </div>
               ))}
             </aside>
